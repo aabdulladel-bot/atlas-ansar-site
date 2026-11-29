@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>طلبات الأطلس</title>
+<style>
+  :root { --bg:#f4f6f5; --surface:#fff; --ink:#14211d; --muted:#5d6b66; --line:#d9e1de; --accent:#0e6b57; --gold:#a87a1f;
+    --ok:#1f7a4d; --bad:#b3261e; --warn:#9a5b00; --soft:#eef4f2; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0b1412; --surface:#13201d; --ink:#e8f1ee; --muted:#9db0aa;
+    --line:#26403a; --accent:#5fd3b8; --gold:#e4bb62; --ok:#6fd49b; --bad:#ff8a80; --warn:#f0b35a; --soft:#182a26; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.7 "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:12px; padding:12px 16px; background:var(--surface); border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0; flex:1; }
+  .wrap { max-width:1180px; margin:0 auto; padding:16px; }
+  .login { max-width:360px; margin:12vh auto; background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:22px; display:grid; gap:12px; }
+  .login h1 { font-size:19px; margin:0; }
+  input, select, textarea { width:100%; border:1px solid var(--line); border-radius:10px; padding:9px 11px; background:var(--surface); }
+  textarea { resize:vertical; min-height:60px; }
+  .btn { border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:999px; padding:8px 18px; cursor:pointer; font-weight:700; }
+  .btn.ghost { background:transparent; color:var(--accent); }
+  .btn.bad { background:var(--bad); border-color:var(--bad); }
+  .btn.warn { background:transparent; color:var(--warn); border-color:var(--warn); }
+  .btn[disabled] { opacity:.55; cursor:wait; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  .tabs button { border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:5px 13px; cursor:pointer; }
+  .tabs button[aria-pressed="true"] { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .banner { border:1px solid var(--warn); color:var(--warn); border-radius:12px; padding:10px 14px; margin-bottom:12px; background:var(--surface); }
+  .grid { display:grid; grid-template-columns: 340px 1fr; gap:16px; align-items:start; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .list { display:grid; gap:8px; }
+  .item { text-align:start; width:100%; border:1px solid var(--line); background:var(--surface); border-radius:12px; padding:10px 12px; cursor:pointer; display:grid; gap:2px; }
+  .item[aria-current="true"] { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .item b { font-size:15px; }
+  .meta { color:var(--muted); font-size:13px; }
+  .chip { display:inline-block; border-radius:999px; padding:1px 9px; font-size:12.5px; border:1px solid var(--line); margin-inline-end:4px; }
+  .chip.review { border-color:var(--gold); color:var(--gold); } .chip.error { border-color:var(--bad); color:var(--bad); }
+  .chip.approved { border-color:var(--ok); color:var(--ok); } .chip.rejected { color:var(--muted); }
+  .chip.needs_info { border-color:var(--warn); color:var(--warn); }
+  .chip.rec-اعتماد { background:var(--ok); color:#fff; border-color:var(--ok); }
+  .chip.rec-رفض { background:var(--bad); color:#fff; border-color:var(--bad); }
+  .chip.rec-طلب { background:var(--warn); color:#fff; border-color:var(--warn); }
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:18px; min-height:200px; }
+  .panel h2 { margin:0 0 4px; font-size:20px; }
+  .panel h3 { margin:20px 0 8px; font-size:15.5px; color:var(--accent); }
+  dl { display:grid; grid-template-columns:max-content 1fr; gap:4px 14px; margin:0; }
+  dt { color:var(--muted); } dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .files { display:flex; flex-wrap:wrap; gap:10px; }
+  .files a { display:block; width:150px; border:1px solid var(--line); border-radius:10px; overflow:hidden; text-decoration:none; color:var(--ink); font-size:13px; text-align:center; background:var(--soft); }
+  .files img { display:block; width:100%; height:150px; object-fit:cover; background:#ccc; }
+  .files span { display:block; padding:6px; }
+  .flags li { color:var(--bad); }
+  .inj { border:2px solid var(--bad); color:var(--bad); border-radius:12px; padding:10px 12px; font-weight:700; }
+  .degree { font-size:16px; } .degree b { color:var(--accent); }
+  .doc { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px; background:var(--soft); }
+  .doc q { display:block; margin-top:6px; quotes:none; font-family:"Traditional Arabic", serif; font-size:17px; }
+  .edit { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:10px; }
+  .edit label { display:grid; gap:3px; font-size:13.5px; color:var(--muted); }
+  .edit .wide { grid-column: 1 / -1; }
+  @media (max-width: 560px) { .edit { grid-template-columns:1fr; } }
+  .acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .msg { margin-top:10px; min-height:1.2em; }
+  .msg.err { color:var(--bad); } .msg.ok { color:var(--ok); }
+  .empty { color:var(--muted); text-align:center; padding:40px 10px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(() => {
+  const app = document.getElementById('app');
+  const KEY = 'atlas-admin';
+  let pw = ''; try { pw = sessionStorage.getItem(KEY) || ''; } catch {}
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const KIND = { strengthen: 'إثبات نسب أسرة', branch: 'إضافة فرع', family: 'إضافة أسرة', place: 'إضافة موضع' };
+  const STATUS = { queued: 'ينتظر القراءة', analyzing: 'قيد القراءة', review: 'للمراجعة', error: 'تعذّرت القراءة', approved: 'معتمد', rejected: 'مرفوض', needs_info: 'يحتاج مستندًا', uploading: 'لم يكتمل' };
+  const ACTION = { update_family: 'تحديث درجة الأسرة', add_branch: 'إضافة فرع', add_family: 'إضافة أسرة جديدة', add_place: 'إضافة موضع', no_change: 'بلا تغيير' };
+  const TABS = [['open', 'للمراجعة', ['review', 'error', 'queued', 'analyzing']], ['needs_info', 'تحتاج مستندًا', ['needs_info']], ['approved', 'معتمدة', ['approved']], ['rejected', 'مرفوضة', ['rejected']], ['all', 'الكل', null]];
+  let state = { tab: 'open', items: [], counts: {}, sel: null, ref: null, fams: null };
+  const date = t => new Date(t).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' });
+
+  async function api(path, opts = {}) {
+    const r = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), authorization: 'Bearer ' + pw } });
+    if (r.status === 401) { logout(); throw new Error('كلمة المرور غير صحيحة'); }
+    const ct = r.headers.get('content-type') || '';
+    const data = ct.includes('json') ? await r.json() : r;
+    if (!r.ok) throw new Error((data && data.error) || 'خطأ ' + r.status);
+    return data;
+  }
+  function logout() { pw = ''; try { sessionStorage.removeItem(KEY); } catch {} login(); }
+
+  function login(msg = '') {
+    app.innerHTML = `<form class="login" id="lf"><h1>طلبات أطلس الأنصار</h1><label>كلمة المرور<input type="password" id="pw" autocomplete="current-password" required></label><button class="btn">دخول</button><div class="msg err">${esc(msg)}</div></form>`;
+    document.getElementById('lf').onsubmit = async e => {
+      e.preventDefault(); pw = document.getElementById('pw').value;
+      try { await load(); try { sessionStorage.setItem(KEY, pw); } catch {} } catch (err) { login(err.message); }
+    };
+    document.getElementById('pw').focus();
+  }
+
+  async function load() {
+    const data = await api('/api/admin/submissions');
+    state.items = data.items; state.counts = data.counts; state.ai = data.ai; state.publish = data.publish;
+    if (!state.fams) state.fams = await api('/api/admin/families');
+    shell();
+  }
+
+  function shell() {
+    const n = keys => keys ? keys.reduce((a, k) => a + (state.counts[k] || 0), 0) : Object.entries(state.counts).filter(([k]) => k !== 'uploading').reduce((a, [, v]) => a + v, 0);
+    const tab = TABS.find(t => t[0] === state.tab);
+    const items = state.items.filter(i => !tab[2] || tab[2].includes(i.status));
+    app.innerHTML = `<header><h1>طلبات أطلس الأنصار</h1><button class="btn ghost" id="rf">تحديث</button><button class="btn ghost" id="lo">خروج</button></header>
+      <div class="wrap">
+        ${!state.ai ? '<div class="banner">مفتاح القراءة الآلية غير مضبوط بعد، فالطلبات تنتظر ولا تُقرأ.</div>' : ''}
+        ${!state.publish ? '<div class="banner">مفتاح النشر إلى GitHub غير مضبوط بعد، فلا يمكن الاعتماد.</div>' : ''}
+        <div class="tabs">${TABS.map(t => `<button type="button" data-tab="${t[0]}" aria-pressed="${t[0] === state.tab}">${t[1]} · ${n(t[2])}</button>`).join('')}</div>
+        <div class="grid"><div class="list">${items.length ? items.map(row).join('') : '<p class="empty">لا طلبات هنا</p>'}</div>
+        <div class="panel" id="panel"><p class="empty">اختر طلبًا من القائمة</p></div></div>
+      </div>`;
+    document.getElementById('rf').onclick = () => load().then(() => state.sel && open(state.sel));
+    document.getElementById('lo').onclick = logout;
+    app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; shell(); });
+    app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => open(b.dataset.id));
+    if (state.sel && items.some(i => i.id === state.sel)) open(state.sel);
+  }
+  const label = (kind, name, fam) => kind === 'branch' ? `${name || '—'} · فرع من ${fam || '—'}` : kind === 'family' ? (name || '—') : (fam || name || '—');
+  const recChip = r => r ? `<span class="chip rec-${esc(r.split(' ')[0])}">${esc(r)}</span>` : '';
+  const row = i => `<button type="button" class="item" data-id="${i.id}" aria-current="${i.id === state.sel}">
+      <b>${esc(label(i.kind, i.family_name, i.family_label))}</b>
+      <span class="meta">${esc(KIND[i.kind] || i.kind)} · ${esc(i.ref)} · ${date(i.created_at)}</span>
+      <span><span class="chip ${esc(i.status)}">${esc(STATUS[i.status] || i.status)}</span>${recChip(i.recommendation)}</span></button>`;
+
+  async function open(id) {
+    state.sel = id;
+    app.querySelectorAll('.item').forEach(b => b.setAttribute('aria-current', b.dataset.id === id));
+    const panel = document.getElementById('panel');
+    panel.innerHTML = '<p class="empty">…</p>';
+    let s;
+    try { s = await api('/api/admin/submissions/' + id); } catch (e) { panel.innerHTML = `<p class="msg err">${esc(e.message)}</p>`; return; }
+    const a = s.analysis && s.analysis.report;
+    const ch = (a && a.proposed_change) || {};
+    const famOpts = state.fams.families.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
+    const degOpts = state.fams.degrees.map(d => `<option>${esc(d)}</option>`).join('');
+    const decided = ['approved', 'rejected'].includes(s.status);
+    const contact = s.contact || '';
+    const link = /@/.test(contact) ? `mailto:${contact}` : /^[+\d\s-]{7,}$/.test(contact) ? `https://wa.me/${contact.replace(/[^\d]/g, '')}` : '';
+    panel.innerHTML = `
+      <h2>${esc(label(s.kind, s.family_name, s.family && s.family.name))}</h2>
+      <div class="meta">${esc(s.ref)} · ${esc(KIND[s.kind])} · ${date(s.created_at)} · <span class="chip ${esc(s.status)}">${esc(STATUS[s.status] || s.status)}</span></div>
+      <h3>الطلب كما كتبه صاحبه</h3>
+      <dl>
+        ${s.family ? `<dt>الأسرة في الأطلس</dt><dd>${esc(s.family.name)} · ${esc(s.family.degree || '')}</dd>` : ''}
+        ${s.family_name && (!s.family || s.family_name !== s.family.name) ? `<dt>الاسم المكتوب</dt><dd>${esc(s.family_name)}</dd>` : ''}
+        <dt>سلسلة النسب</dt><dd>${esc(s.lineage || '—')}</dd>
+        <dt>وصف المستند</dt><dd>${esc(s.source_desc || '—')}</dd>
+        <dt>التواصل</dt><dd>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(contact)}</a>` : esc(contact)}</dd>
+      </dl>
+      <h3>المستندات</h3>
+      <div class="files" id="files">${s.files.length ? s.files.map(f => `<a href="#" data-file="${f.n}" data-type="${esc(f.type)}">${f.type.startsWith('image/') ? '<img alt="">' : ''}<span>${f.type === 'application/pdf' ? 'PDF' : 'صورة'} ${f.n + 1}</span></a>`).join('') : '<p class="meta">حُذفت المستندات</p>'}</div>
+      ${report(s, a)}
+      ${decided ? `<h3>القرار</h3><p>${esc(STATUS[s.status])}${s.decision && s.decision.note ? ' · ' + esc(s.decision.note) : ''}${s.status === 'approved' ? '<br><span class="meta">أُرسل التغيير للنشر، ويظهر في الموقع خلال دقائق.</span>' : ''}</p>` : `
+      <h3>التغيير المقترح على الأطلس</h3>
+      <p class="meta">راجع الحقول وعدّلها إن لزم، فما يُعتمد هو ما في هذه الحقول.</p>
+      <form class="edit" id="ed">
+        <label>نوع التغيير<select id="e_action">${['update_family', 'add_branch', 'add_family', 'add_place'].map(k => `<option value="${k}">${ACTION[k]}</option>`).join('')}</select></label>
+        <label>درجة الإثبات<select id="e_degree"><option value="">—</option>${degOpts}</select></label>
+        <label id="l_fam">الأسرة<select id="e_family"><option value="">—</option>${famOpts}</select></label>
+        <label id="l_par">الأسرة الأم<select id="e_parent"><option value="">—</option>${famOpts}</select></label>
+        <label id="l_name">الاسم<input id="e_name"></label>
+        <label id="l_tribe">القبيلة<input id="e_tribe"></label>
+        <label id="l_belly">البطن<input id="e_belly"></label>
+        <label id="l_comp">الجد الصحابي<input id="e_comp"></label>
+        <label class="wide">أساس الإثبات (جملة تظهر في الأطلس)<input id="e_grounds"></label>
+        <label class="wide">ملاحظة تظهر في بطاقة الأسرة<textarea id="e_note" rows="2"></textarea></label>
+        <label class="wide">المواضع (افصل بينها بفاصلة)<input id="e_places" list="plist"><datalist id="plist">${state.fams.places.map(p => `<option value="${esc(p)}">`).join('')}</datalist></label>
+        <label class="wide">ملاحظة القرار (لك وحدك)<textarea id="e_dnote" rows="2"></textarea></label>
+      </form>
+      <div class="acts">
+        <button class="btn" id="b_ok">اعتمد وانشر</button>
+        <button class="btn warn" id="b_more">اطلب مستندًا إضافيًا</button>
+        <button class="btn bad" id="b_no">ارفض</button>
+        <button class="btn ghost" id="b_re">أعد القراءة الآلية</button>
+      </div>`}
+      <div class="msg" id="msg"></div>`;
+    loadFiles(s);
+    if (decided) return;
+    const kindToAction = { strengthen: 'update_family', branch: 'add_branch', family: 'add_family', place: 'add_place' };
+    const v = (id, val) => { const el = document.getElementById(id); if (el && val != null) el.value = val; };
+    v('e_action', a && a.proposed_action !== 'no_change' ? a.proposed_action : kindToAction[s.kind]);
+    v('e_degree', ch.degree || (a && a.proposed_degree !== 'بلا تغيير' ? a.proposed_degree : ''));
+    v('e_family', ch.family_id || s.family_id || '');
+    v('e_parent', ch.parent_id || (s.kind === 'branch' ? s.family_id : '') || '');
+    v('e_name', ch.name || (s.kind === 'branch' || s.kind === 'family' ? s.family_name : ''));
+    v('e_tribe', ch.tribe); v('e_belly', ch.belly); v('e_comp', ch.companion);
+    v('e_grounds', ch.grounds_ar); v('e_note', ch.note_ar); v('e_places', (ch.places || []).join('، '));
+    const sync = () => {
+      const k = document.getElementById('e_action').value;
+      const show = (id, on) => { document.getElementById(id).hidden = !on; };
+      show('l_fam', k === 'update_family' || k === 'add_place'); show('l_par', k === 'add_branch');
+      ['l_name', 'l_tribe', 'l_belly', 'l_comp'].forEach(id => show(id, k === 'add_branch' || k === 'add_family'));
+    };
+    document.getElementById('e_action').onchange = sync; sync();
+    const msg = (t, ok) => { const m = document.getElementById('msg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); };
+    const busy = on => panel.querySelectorAll('.acts button').forEach(b => { b.disabled = on; });
+    const decide = async body => {
+      busy(true);
+      try {
+        await api(`/api/admin/submissions/${id}/decision`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        await load(); open(id);
+      } catch (e) { msg(e.message); busy(false); }
+    };
+    document.getElementById('b_ok').onclick = () => {
+      const g = id => document.getElementById(id).value.trim();
+      const action = g('e_action');
+      const change = { family_id: g('e_family'), parent_id: g('e_parent'), name: g('e_name'), tribe: g('e_tribe'), belly: g('e_belly'),
+        companion: g('e_comp'), degree: g('e_degree'), grounds_ar: g('e_grounds'), note_ar: g('e_note'),
+        places: g('e_places').split(/[،,]/).map(x => x.trim()).filter(Boolean) };
+      const who = action === 'add_branch' || action === 'add_family' ? change.name : (state.fams.families.find(f => f.id === change.family_id) || {}).name;
+      if (!confirm(`${ACTION[action]}: ${who || '—'}\nالدرجة: ${change.degree || 'بلا تغيير'}\n\nيُنشر هذا في الموقع. هل تعتمده؟`)) return;
+      decide({ action: 'approve', change_action: action, change, note: g('e_dnote') });
+    };
+    document.getElementById('b_more').onclick = () => decide({ action: 'needs_info', note: document.getElementById('e_dnote').value });
+    document.getElementById('b_no').onclick = () => { if (confirm('رفض الطلب؟')) decide({ action: 'reject', note: document.getElementById('e_dnote').value }); };
+    document.getElementById('b_re').onclick = async () => {
+      busy(true); msg('تُقرأ المستندات الآن، وقد يستغرق ذلك دقيقة أو أكثر…', true);
+      try { await api(`/api/admin/submissions/${id}/analyze`, { method: 'POST' }); await load(); open(id); }
+      catch (e) { msg(e.message); busy(false); }
+    };
+  }
+
+  function report(s, a) {
+    if (!a) {
+      const why = s.status === 'error' ? `تعذّرت القراءة الآلية: ${esc(s.analysis_error || '')}` : s.status === 'analyzing' ? 'تُقرأ المستندات الآن…' : 'لم تُقرأ المستندات بعد.';
+      return `<h3>تقرير القراءة الآلية</h3><p class="meta">${why}</p>`;
+    }
+    return `<h3>تقرير القراءة الآلية</h3>
+      ${a.injection_detected ? '<p class="inj">في المستند نص يحاول توجيه القراءة الآلية. تعامل مع الطلب بحذر.</p>' : ''}
+      <p>${recChip(a.recommendation)} <span class="chip">${esc(a.claim_supported)}</span> <span class="chip">المطابقة: ${esc(a.match_confidence)}</span> <span class="chip">ذكر الأنصار: ${esc(a.ansari_mention)}</span></p>
+      <p class="degree">${esc(a.current_degree || 'بلا درجة')} ← <b>${esc(a.proposed_degree)}</b></p>
+      <p>${esc(a.summary_ar)}</p>
+      ${a.red_flags && a.red_flags.length ? `<h3>علامات الخطر</h3><ul class="flags">${a.red_flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+      ${a.documents && a.documents.length ? `<h3>ما في المستندات</h3>${a.documents.map(d => `<div class="doc"><b>الملف ${d.file_index}: ${esc(d.document_type)}</b> <span class="meta">${esc(d.date_as_written || 'بلا تاريخ')} · ${esc(d.issuer || 'جهة غير مذكورة')} · ${esc(d.legibility)}</span>${d.key_passage ? `<q>${esc(d.key_passage)}</q>` : ''}</div>`).join('')}` : ''}
+      ${a.names_chain && a.names_chain.length ? `<h3>سلسلة الأسماء في المستند</h3><p>${a.names_chain.map(esc).join(' ← ')}</p>` : ''}
+      <h3>التعليل</h3><p>${esc(a.reasoning_ar)}</p>
+      <p class="meta">قرأه ${esc(s.analysis.model)} · ${date(s.analysis.at)}</p>`;
+  }
+
+  async function loadFiles(s) {
+    for (const el of document.querySelectorAll('#files [data-file]')) {
+      try {
+        const r = await api(`/api/admin/submissions/${s.id}/files/${el.dataset.file}`);
+        const url = URL.createObjectURL(await r.blob());
+        el.href = url; el.target = '_blank'; el.rel = 'noopener';
+        const img = el.querySelector('img'); if (img) img.src = url;
+      } catch { el.querySelector('span').textContent += ' (تعذّر التحميل)'; }
+    }
+  }
+
+  if (pw) load().catch(e => login(e.message)); else login();
+})();
+</script>
+</body>
+</html>
