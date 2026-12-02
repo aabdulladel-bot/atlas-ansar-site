@@ -603,7 +603,8 @@ function landHas(mask, x, y, dpr) {
   function drawLibCats() {
     const counts = new Map();
     D.studies.forEach(b => { const k = catKey(b); counts.set(k, (counts.get(k) || 0) + 1); });
-    const keys = [...counts.keys()].sort((a, c) => counts.get(c) - counts.get(a) || a.localeCompare(c, 'ar'));
+    const first = new Map(); D.studies.forEach((b, i) => { const k = catKey(b); if (!first.has(k)) first.set(k, i); });
+    const keys = [...counts.keys()].sort((a, c) => (a === 'أخرى') - (c === 'أخرى') || first.get(a) - first.get(c));
     $('#libCats').innerHTML = [`<button type="button" class="chipb" data-lc="" aria-pressed="${!libCat}">الكل · ${D.studies.length}</button>`]
       .concat(keys.map(k => `<button type="button" class="chipb" data-lc="${esc(k)}" aria-pressed="${libCat === k}">${esc(k)} · ${counts.get(k)}</button>`)).join('');
   }
