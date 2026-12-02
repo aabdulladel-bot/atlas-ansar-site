@@ -898,7 +898,7 @@ function landHas(mask, x, y, dpr) {
     const parent = f.par ? byId[f.par] : null;
     const sec = (h, body) => body ? `<div class="pd-sec"><h4>${h}</h4>${body}</div>` : '';
     const chips = `<div class="pd-sec">${f.t ? `<span class="chipb" style="border-color:${TRIBE_C8(f.t)}">${esc(f.t)}</span> ` : ''}${f.b ? `<span class="chipb">${esc(f.b)}${f.sub ? ' › ' + esc(f.sub) : ''}</span> ` : '<span class="chipb nob">البطن: غير منسوب في السجل</span> '}${f.c ? `<span class="chipb">الجدّ المذكور: ${esc(f.c)}</span>` : ''}</div>`;
-    const basis = `<p>${esc(f.bs || 'لم يُذكر نوع الثبوت')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<small>موضع ${esc(String(f.ln))} من الكتاب</small>` : ''}`;
+    const basis = `<p>${esc(f.bs || 'لم يُذكر نوع الثبوت')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<small>موضع ${esc(String(f.ln))} من الكتاب</small>` : ''}<p><button type="button" class="pd-adddoc" data-adddoc="${esc(fid)}">عندك وثيقة لهذه الأسرة؟ أرسلها</button></p>`;
     const places = (f.s || []).map(x => `<li>${esc(x.p || '')}${x.c ? '، ' + esc(x.c) : ''}${x.k ? ` <small>· ${esc(x.k)}</small>` : ''}</li>`).join('');
     beginLayer(f.n);
     $('#pdBody').innerHTML = chips +
@@ -1144,6 +1144,7 @@ function landHas(mask, x, y, dpr) {
     const rd = e.target.closest('[data-rid]'); if (rd) { closePerson(); showRecById(rd.dataset.rid); return; }
     const pp = e.target.closest('[data-pp]'); if (pp) { openPerson(pp.dataset.pp); return; }
     const fm = e.target.closest('[data-fmap]'); if (fm) { closePerson(); openFam(fm.dataset.fmap); return; }
+    const ad = e.target.closest('[data-adddoc]'); if (ad) { closePerson(); if (window.atlasAddDoc) window.atlasAddDoc(ad.dataset.adddoc); return; }
     const fi = e.target.closest('[data-fam]'); if (fi) { openFamLayer(fi.dataset.fam); }
   });
   $('#pdlg').addEventListener('click', e => { if (e.target.closest('[data-close]')) closePerson(); });
