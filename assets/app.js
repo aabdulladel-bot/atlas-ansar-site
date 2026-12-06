@@ -610,18 +610,40 @@ function landHas(mask, x, y, dpr) {
   }
   $('#libCats').addEventListener('click', e => { const b = e.target.closest('[data-lc]'); if (!b) return; libCat = b.dataset.lc; applyLib(); });
   drawLibCats();
-  function drawRing() {
-    $('#ring').innerHTML = books.map(b => `<div class="bk"><span class="spine"></span><span class="bc">${esc(b.cat)}</span><span class="bt">${esc(b.title)}</span><span class="ba">${esc(b.author || 'المؤلف غير مثبت')}${b.year ? ' · ' + esc(b.year) : ''}</span></div>`).join('');
-    layoutRing();
-  }
+  /* الحلقة تعرض نافذة من ١٣ بطاقة حول الكتاب الحالي، لا كل الكتب: كل بطاقة ثلاثية الأبعاد طبقة مستقلة في ذاكرة الرسوم،
+     ومع مئات الكتب كان سفاري على الجوال يُغلق الصفحة لنفاد الذاكرة */
+  const RING_SLOTS = 13, RING_STEP = 360 / RING_SLOTS, RING_R = Math.round(100 / Math.tan(Math.PI / RING_SLOTS)) + 24;
+  const ringBase = `translateZ(${-RING_R}px)`;
+  let ringBusy = false;
+  const bookCard = b => `<div class="bk"><span class="spine"></span><span class="bc">${esc(b.cat)}</span><span class="bt">${esc(b.title)}</span><span class="ba">${esc(b.author || 'المؤلف غير مثبت')}${b.year ? ' · ' + esc(b.year) : ''}</span></div>`;
+  function drawRing() { layoutRing(); }
   function layoutRing() {
-    if (!books.length) { $('#ring').innerHTML = ''; $('#bookNote').textContent = 'لا كتب تطابق البحث'; return; }
-    const n = books.length, step = 360 / n, radius = Math.round(100 / Math.tan(Math.PI / n)) + 24;
-    [...$('#ring').children].forEach((el, i) => { el.style.transform = `rotateY(${i * step}deg) translateZ(${radius}px)`; el.classList.toggle('on', i === ri); });
-    $('#ring').style.transform = `translateZ(${-radius}px) rotateY(${-ri * step}deg)`;
+    const ring = $('#ring');
+    if (!books.length) { ring.innerHTML = ''; $('#bookNote').textContent = 'لا كتب تطابق البحث'; return; }
+    const n = books.length, back = Math.min(6, Math.floor((n - 1) / 2)), fwd = Math.min(6, n - 1 - back);
+    const ks = []; for (let k = -back; k <= fwd; k++) ks.push(k);
+    ring.innerHTML = ks.map(k => bookCard(books[(ri + k + n) % n])).join('');
+    [...ring.children].forEach((el, j) => { el.style.transform = `rotateY(${ks[j] * RING_STEP}deg) translateZ(${RING_R}px)`; el.classList.toggle('on', ks[j] === 0); });
+    ring.style.transform = ringBase;
     const b = books[ri]; $('#bookNote').textContent = [b.src, b.note].filter(Boolean).join(' · ');
   }
-  const rgo = d => { if (!books.length) return; ri = (ri + d + books.length) % books.length; layoutRing(); };
+  const rgo = d => {
+    if (!books.length || ringBusy) return;
+    const ring = $('#ring');
+    const settle = () => {
+      ri = (ri + d + books.length) % books.length;
+      ring.style.transition = 'none';
+      layoutRing();
+      void ring.offsetWidth;
+      ring.style.transition = '';
+      ringBusy = false;
+    };
+    if (reduce || books.length < 2) { settle(); return; }
+    ringBusy = true;
+    ring.style.transition = 'transform .45s cubic-bezier(.2,.8,.2,1)';
+    ring.style.transform = `${ringBase} rotateY(${-d * RING_STEP}deg)`;
+    setTimeout(settle, 470);
+  };
   $('#rprev').addEventListener('click', () => rgo(-1));
   $('#rnext').addEventListener('click', () => rgo(1));
   swipe($('#ringbox'), d => rgo(d > 0 ? -1 : 1));
@@ -3572,11 +3594,14 @@ function landHas(mask, x, y, dpr) {
     const fallback = () => { b.textContent = url; };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fallback); else fallback();
   });
-  (function openFamFromHash() {
+  function openFamFromHash(delay) {
     const m = location.hash.match(/^#fam-(.+)$/); if (!m) return;
     const f = D.fams.find(x => famHashKey8(x.id) === location.hash.slice(1)); if (!f) return;
-    setTimeout(() => openFamLayer(f.id), 350);
-  })();
+    setTimeout(() => openFamLayer(f.id), delay);
+  }
+  openFamFromHash(350);
+  /* رابط أسرة يُفتح والصفحة مفتوحة أصلًا: يتغير الرابط فقط، فتُفتح البطاقة هنا */
+  window.addEventListener('hashchange', () => openFamFromHash(0));
 
 
   /* السردية: الخط الزمني يتبع القراءة، وأزرار كل فصل تفتح ما يقابله في الأطلس */
