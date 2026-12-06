@@ -171,11 +171,13 @@ function landHas(mask, x, y, dpr) {
 
     function frame(now) {
       raf = 0;
-      if (!vis) return;
+      // لا رسم خلف نافذة الخريطة المفتوحة: تبقى قدرة الجهاز لحركة الخريطة
+      if (!vis || !document.getElementById('sheet').hidden) return;
       draw(now);
       if (!RM && tNow(now) < END + 0.5) raf = requestAnimationFrame(frame);
     }
     function kick() { if (!raf && vis && !RM) raf = requestAnimationFrame(frame); }
+    addEventListener('atlas:mapclose', kick);
     function redraw() { draw(performance.now()); }
     function refresh() { layout(); draw(performance.now()); kick(); }
 
@@ -469,6 +471,15 @@ function landHas(mask, x, y, dpr) {
     }
     return d;
   }
+  /* اليابسة والحدود تُرسم مرة واحدة بخط ثابت السماكة، ويُعاد رسم الطبقة العليا وحدها */
+  function mapLayer(svg, html) {
+    let ov = svg.querySelector(':scope > g.mov');
+    if (!ov || !svg.querySelector(':scope > g.mbase')) {
+      svg.innerHTML = `<g class="mbase"><path class="land" d="${D.land}" vector-effect="non-scaling-stroke" style="stroke-width:.8px"/><path class="border" d="${D.border}" vector-effect="non-scaling-stroke" style="stroke-width:.6px"/></g><g class="mov"></g>`;
+      ov = svg.querySelector(':scope > g.mov');
+    }
+    ov.innerHTML = html;
+  }
   function paint(svg, big) {
     const f = curFam();
     /* قبل أن يختار الزائر موضعًا تظهر المدن كلها، ولا يُرسم مسار أي أسرة */
@@ -483,7 +494,7 @@ function landHas(mask, x, y, dpr) {
     if (big) MV.lastVB = vb;
     svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' '));
     const k = vb[2] / bw;
-    let html = `<path class="land" d="${D.land}" style="stroke-width:${.8 * k}px"/><path class="border" d="${D.border}" style="stroke-width:${.6 * k}px"/>`;
+    let html = '';
     const rOf = p => (wide && big ? 2.2 + Math.sqrt(p.f.length) * 1.1 : big ? 3.4 + Math.sqrt(p.f.length) * 1.6 : 3) * k;
     html += here.map(p => `<circle class="pin${!quiet && key(p.p, p.c) === st.place ? ' here' : ''}${big ? ' hit' : ''}" data-k="${esc(key(p.p, p.c))}" cx="${p.x}" cy="${p.y}" r="${rOf(p)}"><title>${esc(p.p)} · ${p.f.length} أسرة</title></circle>`).join('');
     if (f && f.o && !quiet) {
@@ -501,7 +512,7 @@ function landHas(mask, x, y, dpr) {
     if (wide) {
       if (big) html += placeLabelHTML(here.slice().sort((a, b) => b.f.length - a.f.length).slice(0, 8).map(p => ({ x: p.x, y: p.y - 9 * k, t: p.p })), 12 * k, 3 * k);
     }
-    svg.innerHTML = html;
+    mapLayer(svg, html);
   }
   function drawMaps() {
     if (typeof drawTopCities8 === 'function') drawTopCities8();
@@ -525,7 +536,7 @@ function landHas(mask, x, y, dpr) {
     setMapMode(typeof m === 'string' ? m : 'city'); $('#closeMap').focus();
     requestAnimationFrame(() => { drawMaps(); bubbleSync(); });
   }
-  function closeMap() { $('#sheet').hidden = true; $('#mini').hidden = false; drawMaps(); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function closeMap() { $('#sheet').hidden = true; $('#mini').hidden = false; drawMaps(); dispatchEvent(new Event('atlas:mapclose')); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
   $('#openMap').addEventListener('click', () => openMap('all'));
   $('#mini').addEventListener('click', () => openMap('all'));
   $('#closeMap').addEventListener('click', closeMap);
@@ -547,7 +558,6 @@ function landHas(mask, x, y, dpr) {
     if (MV.lastVB && !MV.on) { const vb = MV.lastVB; MV.cx = vb[0] + vb[2] / 2; MV.cy = vb[1] + vb[3] / 2; MV.w = vb[2]; MV.on = true; }
     selectPlace(k);
   });
-  $('#bigSvg').addEventListener('dblclick', () => { MV.on = false; drawMaps(); });
 
   /* search */
   const norm = s => String(s || '').replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
@@ -1123,11 +1133,13 @@ function landHas(mask, x, y, dpr) {
 
     function frame(now) {
       raf = 0;
-      if (!vis) return;
+      // لا رسم خلف نافذة الخريطة المفتوحة: تبقى قدرة الجهاز لحركة الخريطة
+      if (!vis || !document.getElementById('sheet').hidden) return;
       draw(now);
       if (!RM) raf = requestAnimationFrame(frame);
     }
     function kick() { if (!raf && vis && !RM) raf = requestAnimationFrame(frame); else if (RM) draw(performance.now()); }
+    addEventListener('atlas:mapclose', kick);
     function refresh() { layout(); draw(performance.now()); kick(); }
 
     host.addEventListener('pointermove', e => {
@@ -1386,11 +1398,12 @@ function landHas(mask, x, y, dpr) {
     drawTBars();
     const f = curFam();
     const extra = f && LS3.route === 'sel' ? routePts(f) : [];
-    const vb = viewOf6(fit(focus.concat(extra), 30, 200, bw / bh));
+    LS8.baseVB = fit(focus.concat(extra), 30, 200, bw / bh);
+    const vb = viewOf6(LS8.baseVB);
     LS8.lastVB = vb;
     svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' '));
     const k = vb[2] / bw;
-    let html = `<path class="land" d="${D.land}" style="stroke-width:${.8 * k}px"/><path class="border" d="${D.border}" style="stroke-width:${.6 * k}px"/>`;
+    let html = '';
     if (LS3.route === 'all') html += routeAllSVG(k);
     CLUSTERS = [];
     const clNames = [], placedL = [];
@@ -1421,7 +1434,7 @@ function landHas(mask, x, y, dpr) {
     const geoHTML = geoLabels6(k, placedL), seenL = new Set();
     const clHTML = clusterNames8(clNames, k, placedL, seenL);
     html += labels6(vis, k, placedL, seenL) + recOverlay6(k) + clHTML + geoHTML + spiderSVG8(k);
-    svg.innerHTML = html;
+    mapLayer(svg, html);
     $('#ylab').textContent = (LS.yfrom > 0 ? 'من ' + cLabel(LS.yfrom) + ' ' : '') + (LS.year >= 15 ? (LS.yfrom > 0 ? 'إلى الآن' : 'كل العصور') : 'حتى ' + cLabel(LS.year));
     $('#yfromlab').textContent = cLabel(LS.yfrom);
     drawColorLegend3();
@@ -1795,16 +1808,12 @@ function landHas(mask, x, y, dpr) {
     }
     drawMaps();
   });
-  $('#lzin').addEventListener('click', () => { LS6.box = null; LS6.z *= 1.6; drawMaps(); });
-  $('#lzout').addEventListener('click', () => { LS6.box = null; LS6.z = Math.max(1, LS6.z / 1.6); drawMaps(); });
-  $('#lzfit').addEventListener('click', () => { resetView6(); drawMaps(); });
+  $('#lzin').addEventListener('click', () => mapZoom(1.6));
+  $('#lzout').addEventListener('click', () => mapZoom(1 / 1.6));
+  $('#lzfit').addEventListener('click', () => mapFit());
   /* أزرار التكبير فوق الخريطة، في الأوضاع الثلاثة */
-  function mapZoom(f) {
-    if (LS.mode === 'layers') { LS6.box = null; LS6.z = Math.min(20, Math.max(1, LS6.z * f)); }
-    else { const vb = MV.lastVB; if (!vb) return; MV.cx = vb[0] + vb[2] / 2; MV.cy = vb[1] + vb[3] / 2; MV.w = Math.min(1400, Math.max(40, vb[2] / f)); MV.on = true; }
-    mzHintOff(); hideTip8(); drawMaps();
-  }
-  function mapFit() { if (LS.mode === 'layers') resetView6(); else MV.on = false; drawMaps(); }
+  function mapZoom(f) { const r = $('#bigSvg').getBoundingClientRect(); mzHintOff(); hideTip8(); camZoomAt(r.left + r.width / 2, r.top + r.height / 2, f, true); }
+  function mapFit() { camFit(); }
   function mzHintOff() { const h = $('#mzHint'); if (h) h.classList.add('gone'); }
   $('#mzIn').addEventListener('click', () => mapZoom(1.6));
   $('#mzOut').addEventListener('click', () => mapZoom(1 / 1.6));
@@ -2784,13 +2793,15 @@ function landHas(mask, x, y, dpr) {
 
     function frame(now) {
       raf = 0;
-      if (!vis) return;
+      // لا رسم خلف نافذة الخريطة المفتوحة: تبقى قدرة الجهاز لحركة الخريطة
+      if (!vis || !document.getElementById('sheet').hidden) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       drawRays(dt);
       if (!RM && Math.abs(rays - raysTo) > 0.05) raf = requestAnimationFrame(frame);
       else if (!RM) raf = requestAnimationFrame(frame);
     }
     function kick() { if (!raf && vis) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+    addEventListener('atlas:mapclose', kick);
 
     $('#qPrev').addEventListener('click', () => show(cur - 1));
     $('#qNext').addEventListener('click', () => show(cur + 1));
@@ -3130,11 +3141,13 @@ function landHas(mask, x, y, dpr) {
 
     function frame(now) {
       raf = 0;
-      if (!vis) return;
+      // لا رسم خلف نافذة الخريطة المفتوحة: تبقى قدرة الجهاز لحركة الخريطة
+      if (!vis || !document.getElementById('sheet').hidden) return;
       draw(now);
       if (!RM && tNow(now) < END) raf = requestAnimationFrame(frame);
     }
     function kick() { if (!raf && vis && !RM) raf = requestAnimationFrame(frame); }
+    addEventListener('atlas:mapclose', kick);
     function refresh() { layout(); draw(performance.now()); kick(); }
 
     host.addEventListener('pointermove', e => {
@@ -3257,11 +3270,13 @@ function landHas(mask, x, y, dpr) {
 
     function frame(now) {
       raf = 0;
-      if (!vis) return;
+      // لا رسم خلف نافذة الخريطة المفتوحة: تبقى قدرة الجهاز لحركة الخريطة
+      if (!vis || !document.getElementById('sheet').hidden) return;
       draw(now);
       if (!RM) raf = requestAnimationFrame(frame);
     }
     function kick() { if (!raf && vis && !RM) raf = requestAnimationFrame(frame); }
+    addEventListener('atlas:mapclose', kick);
     function refresh() { layout(); draw(performance.now()); kick(); }
 
     host.addEventListener('pointermove', e => {
@@ -3399,7 +3414,7 @@ function landHas(mask, x, y, dpr) {
     document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
   });
   /* البند الثاني للخريطة: عجلة وسحب، وتلميح عند المرور، وأسماء العناقيد، وإخفاء فروع الطبقة */
-  const LS8 = { br: new Set(), drag: null, moved: false, lastVB: null };
+  const LS8 = { br: new Set(), drag: null, moved: false, lastVB: null, baseVB: null };
   function clusterName8(list) {
     const c = {};
     list.forEach(([p]) => { const n = nz(p.pp) || nz(p.p) || p.n; c[n] = (c[n] || 0) + 1; });
@@ -3492,85 +3507,203 @@ function landHas(mask, x, y, dpr) {
     mapTip.style.top = (e.clientY - pr.top + 14) + 'px';
     mapTip.hidden = false;
   }
+  /* محرك الحركة: السحب والقرص والعجلة والنقر المزدوج تغيّر نافذة العرض مباشرة في كل إطار،
+     ولا يُعاد رسم النقاط والأسماء إلا حين تهدأ اليد، فتبقى الحركة سلسة على الجوال */
+  const CAM = { pend: null, raf: 0, anim: 0, timer: 0, idle: 0, lastFull: 0, fullW: 0, R: null };
+  // مربع الخريطة من الحاوية لا من الرسم نفسه، لأن الرسم يتحرك بتحويل أثناء الإيماءة
+  const mapRect = () => mapSvg.parentElement.getBoundingClientRect();
+  function normVB(vb) {
+    const W = mapSvg.clientWidth, H = mapSvg.clientHeight; if (!vb || !W || !H) return vb;
+    const sc = Math.max(vb[2] / W, vb[3] / H), w = W * sc, h = H * sc;
+    if (Math.abs(w - vb[2]) < 1e-6 && Math.abs(h - vb[3]) < 1e-6) return vb;
+    return [vb[0] + vb[2] / 2 - w / 2, vb[1] + vb[3] / 2 - h / 2, w, h];
+  }
+  const G = { pts: new Map(), mode: null, base: null, p0: null, d0: 1, m0: null, moved: false, v: [0, 0], lp: null, lt: 0, tap: null, ptype: 'mouse' };
+  const camVB = () => normVB(LS.mode === 'layers' ? LS8.lastVB : MV.lastVB);
+  function camClamp(vb) {
+    const base = LS.mode === 'layers' ? LS8.baseVB : null;
+    const maxW = Math.max(1500, base ? base[2] * 1.6 : 0), minW = 18;
+    const asp = vb[3] / vb[2], w = Math.min(maxW, Math.max(minW, vb[2])), h = w * asp;
+    const cx = Math.min(1460, Math.max(-120, vb[0] + vb[2] / 2)), cy = Math.min(760, Math.max(-160, vb[1] + vb[3] / 2));
+    return [cx - w / 2, cy - h / 2, w, h];
+  }
+  // يحفظ النافذة في حالة الوضع الحالي، فيرسمها drawMaps كما هي
+  function camStore(vb) {
+    if (LS.mode === 'layers') {
+      const base = LS8.baseVB || vb;
+      LS6.box = null; LS6.z = base[2] / vb[2]; LS6.fx = vb[0] + vb[2] / 2; LS6.fy = vb[1] + vb[3] / 2; LS8.lastVB = vb;
+    } else { MV.on = true; MV.w = vb[2]; MV.cx = vb[0] + vb[2] / 2; MV.cy = vb[1] + vb[3] / 2; MV.lastVB = vb; }
+  }
+  const camAttr = vb => mapSvg.setAttribute('viewBox', vb.map(v => v.toFixed(2)).join(' '));
+  /* أثناء الحركة يُنقل الرسم المرسوم كطبقة واحدة بالتحويل (تتكفل به بطاقة الرسوميات)،
+     ثم تُثبَّت النافذة الجديدة حين تتوقف اليد فيعود الرسم حادًّا */
+  function camShow(vb) {
+    if (!CAM.R) { CAM.R = normVB((mapSvg.getAttribute('viewBox') || '').split(' ').map(Number)); mapSvg.classList.add('moving'); }
+    const R = CAM.R, W = mapSvg.clientWidth, H = mapSvg.clientHeight;
+    const k = R[2] / vb[2], tx = (R[0] - vb[0]) * W / vb[2], ty = (R[1] - vb[1]) * H / vb[3];
+    mapSvg.style.transform = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${k.toFixed(5)})`;
+  }
+  function camRelease() { mapSvg.style.transform = ''; mapSvg.classList.remove('moving'); CAM.R = null; }
+  function camCommit() { clearTimeout(CAM.idle); if (!CAM.R) return; const v = camVB(); camRelease(); if (v) camAttr(v); }
+  function camFull() {
+    clearTimeout(CAM.timer); CAM.timer = 0; clearTimeout(CAM.idle); camRelease();
+    CAM.lastFull = performance.now(); drawMaps();
+    const vb = camVB(); CAM.fullW = vb ? vb[2] : 0;
+  }
+  function camLater(ms) { clearTimeout(CAM.timer); CAM.timer = setTimeout(camFull, ms); }
+  // تطبيق النافذة في الإطار التالي؛ وإن تغيّر التكبير كثيرًا أثناء حركة طويلة يُعاد الرسم مرة واحدة
+  function camLive(vb) {
+    vb = camClamp(vb); camStore(vb); CAM.pend = vb;
+    if (CAM.raf) return;
+    CAM.raf = requestAnimationFrame(() => {
+      CAM.raf = 0; const v = CAM.pend; if (!v) return;
+      camShow(v);
+      const now = performance.now();
+      if (CAM.fullW && Math.abs(Math.log(v[2] / CAM.fullW)) > 0.6 && now - CAM.lastFull > 450) { camFull(); return; }
+      // توقفت اليد لحظة: ثبّت النافذة ليعود الرسم حادًّا
+      clearTimeout(CAM.idle); CAM.idle = setTimeout(camCommit, 160);
+    });
+  }
+  function camStop() { if (CAM.anim) { cancelAnimationFrame(CAM.anim); CAM.anim = 0; camCommit(); } }
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  // انتقال ناعم بين نافذتين؛ العرض يُستوفى لوغاريتميًّا فيبدو التكبير متساويًا
+  function camAnimate(from, to, ms, store, done) {
+    camStop();
+    const t0 = performance.now(), lw0 = Math.log(from[2]), lw1 = Math.log(to[2]);
+    const c0 = [from[0] + from[2] / 2, from[1] + from[3] / 2], c1 = [to[0] + to[2] / 2, to[1] + to[3] / 2], asp = to[3] / to[2];
+    const step = now => {
+      const t = Math.min(1, (now - t0) / ms), e = ease(t);
+      const w = Math.exp(lw0 + (lw1 - lw0) * e), h = w * asp, cx = c0[0] + (c1[0] - c0[0]) * e, cy = c0[1] + (c1[1] - c0[1]) * e;
+      const vb = [cx - w / 2, cy - h / 2, w, h];
+      if (store) camStore(vb);
+      camShow(vb);
+      if (t < 1) CAM.anim = requestAnimationFrame(step); else { CAM.anim = 0; done && done(); }
+    };
+    CAM.anim = requestAnimationFrame(step);
+  }
+  const svgPt = (vb, r, x, y) => [vb[0] + (x - r.left) / r.width * vb[2], vb[1] + (y - r.top) / r.height * vb[3]];
+  // تكبير حول نقطة على الشاشة: النقطة التي تحت الإصبع أو المؤشر تبقى مكانها
+  function zoomedAt(vb, r, x, y, f) {
+    const c = camClamp([0, 0, vb[2] / f, vb[3] / f]), w = c[2], h = c[3];
+    const [ax, ay] = svgPt(vb, r, x, y);
+    return [ax - (x - r.left) / r.width * w, ay - (y - r.top) / r.height * h, w, h];
+  }
+  function camZoomAt(x, y, f, animate) {
+    const vb = camVB(); if (!vb) return;
+    const to = camClamp(zoomedAt(vb, mapRect(), x, y, f));
+    if (!animate) { camLive(to); camLater(170); return; }
+    camAnimate(vb.slice(), to, 260, true, camFull);
+  }
+  // العودة إلى العرض الكامل: يُرسم العرض الجديد ثم تنتقل النافذة إليه بنعومة
+  function camFit() {
+    camStop(); hideTip8();
+    const from = camVB() ? camVB().slice() : null;
+    if (LS.mode === 'layers') resetView6(); else MV.on = false;
+    camFull();
+    const to = camVB(); if (!from || !to) return;
+    camAnimate(from, to.slice(), 300, false, camRelease);
+  }
+  function camInertia() {
+    let [vx, vy] = G.v, last = performance.now();
+    if (Math.hypot(vx, vy) < 0.25) { camFull(); return; }
+    const step = now => {
+      const dt = Math.min(40, now - last); last = now;
+      const vb = camVB(), s = vb[2] / Math.max(1, mapSvg.clientWidth);
+      const nv = camClamp([vb[0] - vx * dt * s, vb[1] - vy * dt * s, vb[2], vb[3]]);
+      camStore(nv); camShow(nv);
+      const k = Math.pow(0.93, dt / 16); vx *= k; vy *= k;
+      if (Math.hypot(vx, vy) > 0.03) CAM.anim = requestAnimationFrame(step); else { CAM.anim = 0; camFull(); }
+    };
+    CAM.anim = requestAnimationFrame(step);
+  }
+  function gStartPinch() {
+    const [a, b] = [...G.pts.values()];
+    G.mode = 'pinch'; G.base = camVB().slice(); G.d0 = Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
+    G.m0 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; G.moved = true; LS8.moved = true;
+  }
+  function gStartPan(x, y) { G.mode = 'pan'; G.base = camVB().slice(); G.p0 = [x, y]; G.lp = [x, y]; G.lt = performance.now(); G.v = [0, 0]; }
   mapSvg.addEventListener('pointerdown', e => {
-    if (e.button === 0 && LS.mode !== 'layers' && MV.lastVB) {
-      const vb = MV.lastVB;
-      MV.drag = { x: e.clientX, y: e.clientY, cx: vb[0] + vb[2] / 2, cy: vb[1] + vb[3] / 2, w: vb[2] };
-      LS8.moved = false; return;
-    }
-    if (e.button !== 0 || LS.mode !== 'layers' || !LS8.lastVB) return;
-    const vb = LS8.lastVB;
-    LS8.drag = { x: e.clientX, y: e.clientY, cx: vb[0] + vb[2] / 2, cy: vb[1] + vb[3] / 2, w: vb[2] };
-    LS8.moved = false;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!camVB()) return;
+    camStop(); G.ptype = e.pointerType;
+    G.pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (G.pts.size === 1) { G.moved = false; LS8.moved = false; gStartPan(e.clientX, e.clientY); }
+    else if (G.pts.size === 2) { gStartPinch(); mzHintOff(); hideTip8(); try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {} }
   });
   mapSvg.addEventListener('pointermove', e => {
-    if (MV.drag) {
-      const dx = e.clientX - MV.drag.x, dy = e.clientY - MV.drag.y;
-      if (Math.hypot(dx, dy) > 4) LS8.moved = true;
-      if (LS8.moved) {
-        const r = mapSvg.getBoundingClientRect(), s = MV.drag.w / Math.max(1, r.width);
-        MV.on = true; MV.w = MV.drag.w; MV.cx = MV.drag.cx - dx * s; MV.cy = MV.drag.cy - dy * s;
-        hideTip8(); drawMaps();
-      }
+    if (!G.pts.has(e.pointerId)) { if (!G.pts.size) hover8(e); return; }
+    G.pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const r = mapRect();
+    if (G.mode === 'pinch' && G.pts.size >= 2) {
+      const [a, b] = [...G.pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const f = d / G.d0, w = camClamp([0, 0, G.base[2] / f, G.base[3] / f]);
+      const [ax, ay] = svgPt(G.base, r, G.m0[0], G.m0[1]);
+      camLive([ax - (m[0] - r.left) / r.width * w[2], ay - (m[1] - r.top) / r.height * w[3], w[2], w[3]]);
       return;
     }
-    if (LS8.drag) {
-      const dx = e.clientX - LS8.drag.x, dy = e.clientY - LS8.drag.y;
-      if (Math.hypot(dx, dy) > 4) LS8.moved = true;
-      if (LS8.moved) {
-        const r = mapSvg.getBoundingClientRect(), s = LS8.drag.w / Math.max(1, r.width);
-        LS6.box = null; LS6.fx = LS8.drag.cx - dx * s; LS6.fy = LS8.drag.cy - dy * s;
-        hideTip8(); drawMaps();
-        return;
-      }
+    if (G.mode !== 'pan') return;
+    const dx = e.clientX - G.p0[0], dy = e.clientY - G.p0[1];
+    if (!G.moved) {
+      if (Math.hypot(dx, dy) <= 5) return;
+      // يبدأ السحب بعد خمس نقاط، فلا تضيع النقرة على مدينة أو نقطة
+      G.moved = true; LS8.moved = true; mzHintOff(); hideTip8();
+      try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
     }
-    hover8(e);
+    const s = G.base[2] / Math.max(1, r.width);
+    camLive([G.base[0] - dx * s, G.base[1] - dy * s, G.base[2], G.base[3]]);
+    const now = performance.now(), dt = Math.max(1, now - G.lt);
+    const ivx = (e.clientX - G.lp[0]) / dt, ivy = (e.clientY - G.lp[1]) / dt;
+    G.v = [G.v[0] * 0.6 + ivx * 0.4, G.v[1] * 0.6 + ivy * 0.4]; G.lp = [e.clientX, e.clientY]; G.lt = now;
   });
-  /* التكبير بإصبعين: يُحسب من بُعد الإصبعين عند البداية، ويُوقف السحب أثناءه */
-  const PZ = { pts: new Map(), d0: 1, base: null, lock: false };
-  mapSvg.addEventListener('pointerdown', e => {
-    PZ.pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (PZ.pts.size === 2) {
-      const [a, b] = [...PZ.pts.values()];
-      PZ.d0 = Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
-      PZ.base = LS.mode === 'layers' ? { z: LS6.z } : (MV.lastVB ? { vb: MV.lastVB.slice() } : null);
-      PZ.lock = true; LS8.moved = true; mzHintOff();
+  function gEnd(e) {
+    if (!G.pts.has(e.pointerId)) return;
+    G.pts.delete(e.pointerId);
+    if (G.mode === 'pinch') {
+      // رفع إصبع واحد يكمل السحب بالإصبع الباقي دون قفزة
+      if (G.pts.size === 1) { const [p] = [...G.pts.values()]; gStartPan(p[0], p[1]); G.moved = true; }
+      else if (!G.pts.size) { G.mode = null; camFull(); }
+      return;
     }
-  }, true);
-  mapSvg.addEventListener('pointermove', e => {
-    if (!PZ.pts.has(e.pointerId)) return;
-    PZ.pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (!PZ.lock) return;
-    e.stopImmediatePropagation(); MV.drag = null; LS8.drag = null;
-    if (PZ.pts.size < 2 || !PZ.base) return;
-    const [a, b] = [...PZ.pts.values()], f = Math.hypot(a[0] - b[0], a[1] - b[1]) / PZ.d0;
-    if (LS.mode === 'layers') { LS6.box = null; LS6.z = Math.min(20, Math.max(1, PZ.base.z * f)); }
-    else { const vb = PZ.base.vb; MV.cx = vb[0] + vb[2] / 2; MV.cy = vb[1] + vb[3] / 2; MV.w = Math.min(1400, Math.max(40, vb[2] / f)); MV.on = true; }
-    hideTip8(); drawMaps();
-  }, true);
-  const pzEnd = e => { PZ.pts.delete(e.pointerId); if (PZ.pts.size < 2) PZ.base = null; if (!PZ.pts.size) PZ.lock = false; };
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => mapSvg.addEventListener(t, pzEnd, true));
-  const endDrag8 = () => { LS8.drag = null; MV.drag = null; };
-  mapSvg.addEventListener('pointerup', endDrag8);
-  mapSvg.addEventListener('pointerleave', () => { endDrag8(); hideTip8(); });
-  // بعد السحب لا يُعدّ النقر اختيارًا لنقطة
+    if (G.pts.size) return;
+    const wasPan = G.mode === 'pan' && G.moved; G.mode = null;
+    if (wasPan) {
+      // سرعة آخر حركة فقط: إن توقفت اليد قبل الرفع فلا انزلاق
+      if (performance.now() - G.lt > 90) G.v = [0, 0];
+      camInertia(); return;
+    }
+    // نقرتان سريعتان باللمس: تكبير حول موضع النقر
+    if (e.type === 'pointerup' && e.pointerType !== 'mouse') {
+      const now = performance.now();
+      if (G.tap && now - G.tap.t < 320 && Math.hypot(e.clientX - G.tap.x, e.clientY - G.tap.y) < 30) { G.tap = null; mzHintOff(); camZoomAt(e.clientX, e.clientY, 2, true); }
+      else G.tap = { t: now, x: e.clientX, y: e.clientY };
+    }
+  }
+  ['pointerup', 'pointercancel'].forEach(t => mapSvg.addEventListener(t, gEnd));
+  mapSvg.addEventListener('pointerleave', e => { if (!G.pts.size) hideTip8(); if (e.pointerType === 'mouse') gEnd(e); });
+  mapSvg.addEventListener('dblclick', e => { if (G.ptype === 'mouse') { e.preventDefault(); camZoomAt(e.clientX, e.clientY, e.shiftKey ? 0.5 : 2, true); } });
+  // بعد السحب أو القرص لا يُعدّ النقر اختيارًا لنقطة
   mapSvg.addEventListener('click', e => {
     if (LS8.moved) { LS8.moved = false; e.stopImmediatePropagation(); e.preventDefault(); }
   }, true);
+  // العجلة ولوحة اللمس: تكبير متدرّج حول المؤشر، وقرص لوحة اللمس يصل بمفتاح ctrl
   mapSvg.addEventListener('wheel', e => {
-    if (LS.mode !== 'layers') {
-      if (!MV.lastVB) return;
-      e.preventDefault();
-      const vb = MV.lastVB;
-      MV.cx = vb[0] + vb[2] / 2; MV.cy = vb[1] + vb[3] / 2;
-      MV.w = Math.min(1400, Math.max(60, vb[2] * (e.deltaY < 0 ? 0.8 : 1.25))); MV.on = true;
-      hideTip8(); drawMaps(); return;
-    }
-    e.preventDefault();
-    LS6.box = null;
-    LS6.z = Math.min(20, Math.max(1, LS6.z * (e.deltaY < 0 ? 1.25 : 0.8)));
-    hideTip8(); drawMaps();
+    if (!camVB()) return;
+    e.preventDefault(); camStop(); mzHintOff(); hideTip8();
+    const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 300 : 1;
+    const dy = Math.max(-120, Math.min(120, e.deltaY * unit));
+    camZoomAt(e.clientX, e.clientY, Math.exp(-dy * (e.ctrlKey ? 0.012 : 0.0025)), false);
   }, { passive: false });
+  // لوحة المفاتيح: الأسهم للتحريك، و+ و− للتكبير، و0 للعرض الكامل
+  mapSvg.setAttribute('tabindex', '0');
+  mapSvg.addEventListener('keydown', e => {
+    const vb = camVB(); if (!vb) return;
+    const r = mapRect(), s = vb[2] * 0.15;
+    const mv = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
+    if (mv) { e.preventDefault(); camAnimate(vb.slice(), camClamp([vb[0] + mv[0], vb[1] + mv[1], vb[2], vb[3]]), 180, true, camFull); return; }
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); camZoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.6, true); }
+    else if (e.key === '-' || e.key === '_') { e.preventDefault(); camZoomAt(r.left + r.width / 2, r.top + r.height / 2, 1 / 1.6, true); }
+    else if (e.key === '0') { e.preventDefault(); camFit(); }
+  });
   function spiderSVG8(k) {
     if (!SPIDER6 || !SPIDER6.on || LS5.clus) return '';
     return '<g id="spider">' + SPIDER6.list.map(i => `<line x1="${SPIDER6.x}" y1="${SPIDER6.y}" x2="${D.pts[i].x}" y2="${D.pts[i].y2}" stroke="var(--muted)" stroke-width="${.7 * k}" opacity=".6"/>`).join('') + '</g>';
@@ -3988,6 +4121,7 @@ function landHas(mask, x, y, dpr) {
       if (vis && !RM && !document.hidden) raf = requestAnimationFrame(tick);
     }
     function kick() { if (!raf && ready && vis) raf = requestAnimationFrame(tick); }
+    addEventListener('atlas:mapclose', kick);
     OP.onPaint = kick;
     new IntersectionObserver(es => { vis = es.some(e => e.isIntersecting); if (vis) kick(); }, { threshold: 0 }).observe(sec);
     new IntersectionObserver(es => { document.body.classList.toggle('in-salt', es.some(e => e.isIntersecting)); }, { threshold: 0.35 }).observe(host);
