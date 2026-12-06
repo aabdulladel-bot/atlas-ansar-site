@@ -47,7 +47,9 @@ function landHas(mask, x, y, dpr) {
   const S = D.stats;
   $('#stats').innerHTML = [[S.fams, 'أسرة'], [S.places, 'مدينة وموضعًا'], [S.countries, 'دولة'], [S.studies, 'كتابًا ودراسة']].map(([n, l]) => `<span><b>${n}</b>${l}</span>`).join('');
 
-  const st = { country: null, place: null, list: [], idx: 0 };
+  const st = { country: null, place: null, list: [], idx: 0, focus: false };
+  /* الأسرة المختارة: لا تُعدّ أسرة مختارة إلا إذا اختارها الزائر بنفسه، فلا تُعرض أسرة بعينها افتراضيًا */
+  const curFam = () => (st.focus && !mapQuiet()) ? st.list[st.idx] : null;
 
   /* countries and the ranked city strip */
   const cc = {}; D.places.forEach(p => cc[p.c] = (cc[p.c] || 0) + 1);
@@ -363,6 +365,7 @@ function landHas(mask, x, y, dpr) {
     LS.picked = true;
     st.list = famSort8(list.filter(Boolean));
     st.idx = Math.max(0, famId ? st.list.findIndex(f => f.id === famId) : 0);
+    st.focus = !!famId;
     $('#crumb').innerHTML = `${st.list.length} ${st.list.length === 1 ? 'أسرة' : 'أسر'} · ${label}`;
     $('#track').innerHTML = st.list.map((f, i) => `<button class="fc" type="button" data-i="${i}" data-t="${tribeKey(f.t)}" aria-label="${esc(f.n)}">${famCard(f)}</button>`).join('');
     layout();
@@ -400,7 +403,7 @@ function landHas(mask, x, y, dpr) {
     }
     const fc = e.target.closest('.fanc');
     if (fc) {
-      st.idx = +fc.dataset.fi; layout();
+      st.idx = +fc.dataset.fi; st.focus = true; layout();
       $('#fan').classList.remove('open'); $('#pileBtn').setAttribute('aria-expanded', 'false');
     }
   });
@@ -419,16 +422,16 @@ function landHas(mask, x, y, dpr) {
       el.style.filter = a ? 'saturate(.7)' : 'none';
       el.classList.toggle('on', a === 0); el.tabIndex = a === 0 ? 0 : -1;
     });
-    $('#counter').textContent = n ? `${st.idx + 1} من ${n}` : 'لا توجد أسر هنا';
+    $('#counter').textContent = !n ? 'لا توجد أسر هنا' : st.focus ? `${st.idx + 1} من ${n}` : `${n} ${n === 1 ? 'أسرة' : 'أسر'} في هذا الموضع · اضغط بطاقة أسرة لعرض مسارها`;
     $('#prev').disabled = st.idx === 0; $('#next').disabled = st.idx >= n - 1;
     markHot8(); drawMaps(); saveHash();
   }
-  const go = d => { st.idx = Math.max(0, Math.min(st.list.length - 1, st.idx + d)); layout(); };
+  const go = d => { st.idx = Math.max(0, Math.min(st.list.length - 1, st.idx + d)); st.focus = true; layout(); };
   $('#prev').addEventListener('click', () => go(-1));
   $('#next').addEventListener('click', () => go(1));
   $('#track').addEventListener('click', e => {
     const t = e.target.closest('[data-goto]'); if (t) { e.stopPropagation(); selectPlace(t.dataset.goto, st.list[st.idx] && st.list[st.idx].id); return; }
-    const c = e.target.closest('.fc'); if (c && +c.dataset.i !== st.idx) { st.idx = +c.dataset.i; layout(); }
+    const c = e.target.closest('.fc'); if (c && (+c.dataset.i !== st.idx || !st.focus)) { st.idx = +c.dataset.i; st.focus = true; layout(); }
   });
   $('#stage').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(1); if (e.key === 'ArrowRight') go(-1); });
   function swipe(el, cb) {
@@ -467,22 +470,22 @@ function landHas(mask, x, y, dpr) {
     return d;
   }
   function paint(svg, big) {
-    const f = st.list[st.idx];
-    /* في «كل الأطلس» قبل اختيار موضع تبقى النقاط وحدها: لا مسارات ولا خطوط أسرة */
-    const quiet = mapQuiet();
-    const pts = quiet ? [] : routePts(f);
-    const here = (LS.all ? D.places : D.places.filter(p => p.c === st.country)).filter(p => p.x != null);
+    const f = curFam();
+    /* قبل أن يختار الزائر موضعًا تظهر المدن كلها، ولا يُرسم مسار أي أسرة */
+    const quiet = mapQuiet(), wide = LS.all || quiet;
+    const pts = routePts(f);
+    const here = (wide ? D.places : D.places.filter(p => p.c === st.country)).filter(p => p.x != null);
     /* القياس بالتخطيط لا بالمربع المرسوم، لأن نافذة الخريطة تتحرك بتحويل أثناء فتحها */
     const box = svg.getBoundingClientRect(), bw = svg.clientWidth || box.width || (svg.parentElement && svg.parentElement.clientWidth) || 300, bh = svg.clientHeight || box.height || 160;
-    const focus = (pts.length && !LS.all) ? pts : (LS.all ? here.filter(p => p.x < 700 && p.f.length) : here).map(p => [p.x, p.y]);
+    const focus = (pts.length && !LS.all) ? pts : (wide ? here.filter(p => p.x < 700 && p.f.length) : here).map(p => [p.x, p.y]);
     let vb = fit(focus, big ? 30 : 18, big ? 160 : 90, bw / bh);
     if (big && MV.on && LS.mode !== 'layers') { const hh = MV.w * bh / bw; vb = [MV.cx - MV.w / 2, MV.cy - hh / 2, MV.w, hh]; }
     if (big) MV.lastVB = vb;
     svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' '));
     const k = vb[2] / bw;
     let html = `<path class="land" d="${D.land}" style="stroke-width:${.8 * k}px"/><path class="border" d="${D.border}" style="stroke-width:${.6 * k}px"/>`;
-    const rOf = p => (LS.all && big ? 2.2 + Math.sqrt(p.f.length) * 1.1 : big ? 3.4 + Math.sqrt(p.f.length) * 1.6 : 3) * k;
-    html += here.map(p => `<circle class="pin${key(p.p, p.c) === st.place ? ' here' : ''}${big ? ' hit' : ''}" data-k="${esc(key(p.p, p.c))}" cx="${p.x}" cy="${p.y}" r="${rOf(p)}"><title>${esc(p.p)} · ${p.f.length} أسرة</title></circle>`).join('');
+    const rOf = p => (wide && big ? 2.2 + Math.sqrt(p.f.length) * 1.1 : big ? 3.4 + Math.sqrt(p.f.length) * 1.6 : 3) * k;
+    html += here.map(p => `<circle class="pin${!quiet && key(p.p, p.c) === st.place ? ' here' : ''}${big ? ' hit' : ''}" data-k="${esc(key(p.p, p.c))}" cx="${p.x}" cy="${p.y}" r="${rOf(p)}"><title>${esc(p.p)} · ${p.f.length} أسرة</title></circle>`).join('');
     if (f && f.o && !quiet) {
       const op = D.places.find(q => q.x != null && q.p === f.o.p);
       if (op) f.s.filter(q => q.k === 'معاصر' && q.x != null).forEach(q => {
@@ -494,8 +497,8 @@ function landHas(mask, x, y, dpr) {
     }
     if (pts.length > 1) html += `<path class="rt" d="${curve(pts)}" style="stroke-width:${2.4 * k}px;stroke-dasharray:${6 * k} ${5 * k}"/>`;
     pts.forEach((q, i) => { const last = i === pts.length - 1; html += `<circle class="${last ? 'rtnow' : 'rtdot'}" cx="${q[0]}" cy="${q[1]}" r="${(last ? 5.5 : 3.6) * k}" style="stroke-width:${1.5 * k}px"/>`; });
-    if (big) html += placeLabelHTML(here.filter(p => p.tr <= 3).slice(0, 12).map(p => ({ x: p.x, y: p.y - 9 * k, t: p.p })), 12 * k, 2 * k);
-    if (LS.all) {
+    if (big && !wide) html += placeLabelHTML(here.filter(p => p.tr <= 3).slice(0, 12).map(p => ({ x: p.x, y: p.y - 9 * k, t: p.p })), 12 * k, 2 * k);
+    if (wide) {
       if (big) html += placeLabelHTML(here.slice().sort((a, b) => b.f.length - a.f.length).slice(0, 8).map(p => ({ x: p.x, y: p.y - 9 * k, t: p.p })), 12 * k, 3 * k);
     }
     svg.innerHTML = html;
@@ -503,12 +506,12 @@ function landHas(mask, x, y, dpr) {
   function drawMaps() {
     if (typeof drawTopCities8 === 'function') drawTopCities8();
     if (LS.mode === 'layers' && !$('#sheet').hidden) updateChipCounts();
-    const f = st.list[st.idx];
+    const f = curFam();
     if (!$('#sheet').hidden && LS.mode === 'layers') { paintLayers(); $('#sheetTitle').textContent = 'الطبقات والزمن'; }
     if (!$('#mini').hidden) paint($('#miniSvg'), false);
-    $('#miniCap').textContent = f ? f.n : '';
+    $('#miniCap').textContent = f ? f.n : 'خريطة الأطلس';
     const dock = document.querySelector('.fam-dock'); if (dock) dock.hidden = mapQuiet();
-    if (!$('#sheet').hidden && LS.mode !== 'layers') { paint($('#bigSvg'), true); $('#sheetTitle').textContent = LS.all ? 'كل الأطلس: نقاط وجود الأسر' : (f ? `${f.n}: من ${f.o ? f.o.p : 'أصل غير منصوص'} إلى اليوم` : 'الخريطة'); }
+    if (!$('#sheet').hidden && LS.mode !== 'layers') { paint($('#bigSvg'), true); $('#sheetTitle').textContent = LS.all ? 'كل الأطلس: نقاط وجود الأسر' : mapQuiet() ? 'المدينة المختارة: اضغط أي مدينة لعرض أسرها' : f ? `${f.n}: من ${f.o ? f.o.p : 'أصل غير منصوص'} إلى اليوم` : `${(placeBy[st.place] || {}).p || 'هذا الموضع'}: ${st.list.length} ${st.list.length === 1 ? 'أسرة' : 'أسر'} · اختر أسرة لعرض مسارها`; }
   }
   /* عرض يدوي للمدن والكل: سحب للتحريك، وعجلة للتكبير، ونقرتان مزدوجتان للعودة */
   const MV = { on: false, cx: 0, cy: 0, w: 0, lastVB: null, drag: null };
@@ -701,7 +704,7 @@ function landHas(mask, x, y, dpr) {
     LS.mode = m === 'layers' ? 'layers' : 'city';
     $$('#mapmode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     $('#lctl').hidden = m !== 'layers';
-    document.querySelector('.sheet .panel').style.height = m === 'layers' ? 'min(92vh, 900px)' : '';
+    document.querySelector('#sheet .panel').dataset.mode = m;
     document.querySelector('.sheet .legend').hidden = m === 'layers';
     drawMaps();
   }
@@ -1381,7 +1384,7 @@ function landHas(mask, x, y, dpr) {
     const focus = vis.length ? vis.map(([p]) => [p.x, p.y2]) : D.pts.map(p => [p.x, p.y2]);
     lsumUpdate(vis);
     drawTBars();
-    const f = mapQuiet() ? null : st.list[st.idx];
+    const f = curFam();
     const extra = f && LS3.route === 'sel' ? routePts(f) : [];
     const vb = viewOf6(fit(focus.concat(extra), 30, 200, bw / bh));
     LS8.lastVB = vb;
@@ -1390,6 +1393,7 @@ function landHas(mask, x, y, dpr) {
     let html = `<path class="land" d="${D.land}" style="stroke-width:${.8 * k}px"/><path class="border" d="${D.border}" style="stroke-width:${.6 * k}px"/>`;
     if (LS3.route === 'all') html += routeAllSVG(k);
     CLUSTERS = [];
+    const clNames = [], placedL = [];
     if (LS5.clus) {
       // شبكة بحجم ثابت نسبةً للعرض الحالي؛ النقاط في الخلية الواحدة تُجمع في عنقود
       const cell = vb[2] / 42, cells = new Map();
@@ -1407,14 +1411,16 @@ function landHas(mask, x, y, dpr) {
         const ci = CLUSTERS.length; CLUSTERS.push(list.map(([, i]) => i));
         const cx = list.reduce((s, [p]) => s + p.x, 0) / list.length, cy = list.reduce((s, [p]) => s + p.y2, 0) / list.length;
         const r = (4.5 + Math.sqrt(list.length) * 1.6) * k;
-        html += `<g class="cl" data-cl="${ci}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--accent)" fill-opacity=".85" stroke="#fff" stroke-width="${.8 * k}"/><text x="${cx}" y="${cy + 3.5 * k}" text-anchor="middle" font-size="${10 * k}" style="fill:#fff;font-weight:700;paint-order:stroke;stroke:none">${list.length}</text><text x="${cx}" y="${cy + r + 10 * k}" text-anchor="middle" font-size="${10 * k}" style="fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:${3 * k}px">${esc(clusterName8(list))}</text><title>${list.length} نقطة في هذا الموضع</title></g>`;
+        clNames.push({ x: cx, y: cy + r + 10 * k, t: clusterName8(list), n: list.length });
+        html += `<g class="cl" data-cl="${ci}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--accent)" fill-opacity=".85" stroke="#fff" stroke-width="${.8 * k}"/><text x="${cx}" y="${cy + 3.5 * k}" text-anchor="middle" font-size="${10 * k}" style="fill:#fff;font-weight:700;paint-order:stroke;stroke:none">${list.length}</text><title>${list.length} نقطة في هذا الموضع</title></g>`;
       });
     } else {
       html += vis.map(([p, i]) => `<circle class="lpt" data-pi="${i}" cx="${p.x}" cy="${p.y2}" r="${3.4 * k}" fill="${esc(colOf3(p))}" style="stroke-width:${.6 * k}px"><title>${esc(p.n)}</title></circle>`).join('');
     }
     html += routeSVG3(f, k);
-    html += labels6(vis, k) + recOverlay6(k);
-    html += geoLabels6(k) + spiderSVG8(k);
+    const geoHTML = geoLabels6(k, placedL), seenL = new Set();
+    const clHTML = clusterNames8(clNames, k, placedL, seenL);
+    html += labels6(vis, k, placedL, seenL) + recOverlay6(k) + clHTML + geoHTML + spiderSVG8(k);
     svg.innerHTML = html;
     $('#ylab').textContent = (LS.yfrom > 0 ? 'من ' + cLabel(LS.yfrom) + ' ' : '') + (LS.year >= 15 ? (LS.yfrom > 0 ? 'إلى الآن' : 'كل العصور') : 'حتى ' + cLabel(LS.year));
     $('#yfromlab').textContent = cLabel(LS.yfrom);
@@ -1792,6 +1798,17 @@ function landHas(mask, x, y, dpr) {
   $('#lzin').addEventListener('click', () => { LS6.box = null; LS6.z *= 1.6; drawMaps(); });
   $('#lzout').addEventListener('click', () => { LS6.box = null; LS6.z = Math.max(1, LS6.z / 1.6); drawMaps(); });
   $('#lzfit').addEventListener('click', () => { resetView6(); drawMaps(); });
+  /* أزرار التكبير فوق الخريطة، في الأوضاع الثلاثة */
+  function mapZoom(f) {
+    if (LS.mode === 'layers') { LS6.box = null; LS6.z = Math.min(20, Math.max(1, LS6.z * f)); }
+    else { const vb = MV.lastVB; if (!vb) return; MV.cx = vb[0] + vb[2] / 2; MV.cy = vb[1] + vb[3] / 2; MV.w = Math.min(1400, Math.max(40, vb[2] / f)); MV.on = true; }
+    mzHintOff(); hideTip8(); drawMaps();
+  }
+  function mapFit() { if (LS.mode === 'layers') resetView6(); else MV.on = false; drawMaps(); }
+  function mzHintOff() { const h = $('#mzHint'); if (h) h.classList.add('gone'); }
+  $('#mzIn').addEventListener('click', () => mapZoom(1.6));
+  $('#mzOut').addEventListener('click', () => mapZoom(1 / 1.6));
+  $('#mzFit').addEventListener('click', mapFit);
   $('#spreadmode').addEventListener('click', e => {
     const b = e.target.closest('[data-sp]'); if (!b) return;
     LS6.sp = b.dataset.sp; $$('#spreadmode button').forEach(x => x.classList.toggle('on', x === b));
@@ -1845,24 +1862,45 @@ function landHas(mask, x, y, dpr) {
     return out;
   }
   /* الأسماء: يُرسم الاسم إن لم يتقاطع مع اسم سبق رسمه. الترتيب الأصلي هو الأولوية */
-  function labels6(vis, k) {
+  function labels6(vis, k, placed = [], seen = new Set()) {
     if (LS6.z < 2 && !LS6.box) return '<g id="labels"></g>';
-    const placed = [], fs = 10 * k, pad = 2 * k;
+    const fs = 10 * k, pad = 3 * k, max = LS6.z >= 5 ? 60 : LS6.z >= 3 ? 35 : 20;
     const out = [];
     for (const [p] of vis) {
-      if (out.length >= 120) break;
+      if (out.length >= max) break;
       const text = nz(p.pp) || p.n;
+      if (!text || seen.has(text)) continue;
       const w = text.length * fs * 0.62, x = p.x, y = p.y2 - 6 * k;
       const box = [x - w / 2 - pad, y - fs - pad, x + w / 2 + pad, y + pad];
       if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-      placed.push(box);
+      placed.push(box); seen.add(text);
       out.push(`<text class="plab" x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" style="stroke-width:${3 * k}px">${esc(text)}</text>`);
     }
     return '<g id="labels">' + out.join('') + '</g>';
   }
-  function geoLabels6(k) {
+  /* أسماء العناقيد: الأكبر أولًا، ويُترك الاسم الذي يزاحم اسمًا آخر أو اسم دولة */
+  function clusterNames8(items, k, placed, seen = new Set()) {
+    const fs = 10 * k, pad = 3 * k, max = LS6.z >= 3 ? 40 : LS6.z >= 2 ? 24 : 12;
+    const out = [];
+    for (const it of items.slice().sort((a, b) => b.n - a.n)) {
+      if (out.length >= max) break;
+      if (!it.t || seen.has(it.t)) continue;
+      const w = it.t.length * fs * 0.6, box = [it.x - w / 2 - pad, it.y - fs - pad, it.x + w / 2 + pad, it.y + pad];
+      if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      placed.push(box); seen.add(it.t);
+      out.push(`<text class="cln" x="${it.x}" y="${it.y}" text-anchor="middle" font-size="${fs}" style="fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:${3 * k}px;pointer-events:none">${esc(it.t)}</text>`);
+    }
+    return '<g id="clnames">' + out.join('') + '</g>';
+  }
+  function geoLabels6(k, placed = []) {
     if (LS6.z >= 2 || LS6.box) return '<g id="geo"></g>';
-    return '<g id="geo">' + D.geo.map(g => `<text class="plab gl" x="${g.x}" y="${g.y}" text-anchor="middle" font-size="${13 * k}" style="stroke-width:${3 * k}px">${esc(g.name)}</text>`).join('') + '</g>';
+    const fs = 12 * k, pad = 3 * k;
+    const out = D.geo.filter(g => {
+      const w = g.name.length * fs * 0.62, box = [g.x - w / 2 - pad, g.y - fs - pad, g.x + w / 2 + pad, g.y + pad];
+      if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return false;
+      placed.push(box); return true;
+    });
+    return '<g id="geo">' + out.map(g => `<text class="plab gl" x="${g.x}" y="${g.y}" text-anchor="middle" font-size="${fs}" style="stroke-width:${3 * k}px">${esc(g.name)}</text>`).join('') + '</g>';
   }
   function zoomTo6(x, y, z) { resetView6(); LS6.fx = x; LS6.fy = y; LS6.z = z; drawMaps(); }
   $('#ptcard').addEventListener('click', e => {
@@ -3488,6 +3526,30 @@ function landHas(mask, x, y, dpr) {
     }
     hover8(e);
   });
+  /* التكبير بإصبعين: يُحسب من بُعد الإصبعين عند البداية، ويُوقف السحب أثناءه */
+  const PZ = { pts: new Map(), d0: 1, base: null, lock: false };
+  mapSvg.addEventListener('pointerdown', e => {
+    PZ.pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (PZ.pts.size === 2) {
+      const [a, b] = [...PZ.pts.values()];
+      PZ.d0 = Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
+      PZ.base = LS.mode === 'layers' ? { z: LS6.z } : (MV.lastVB ? { vb: MV.lastVB.slice() } : null);
+      PZ.lock = true; LS8.moved = true; mzHintOff();
+    }
+  }, true);
+  mapSvg.addEventListener('pointermove', e => {
+    if (!PZ.pts.has(e.pointerId)) return;
+    PZ.pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (!PZ.lock) return;
+    e.stopImmediatePropagation(); MV.drag = null; LS8.drag = null;
+    if (PZ.pts.size < 2 || !PZ.base) return;
+    const [a, b] = [...PZ.pts.values()], f = Math.hypot(a[0] - b[0], a[1] - b[1]) / PZ.d0;
+    if (LS.mode === 'layers') { LS6.box = null; LS6.z = Math.min(20, Math.max(1, PZ.base.z * f)); }
+    else { const vb = PZ.base.vb; MV.cx = vb[0] + vb[2] / 2; MV.cy = vb[1] + vb[3] / 2; MV.w = Math.min(1400, Math.max(40, vb[2] / f)); MV.on = true; }
+    hideTip8(); drawMaps();
+  }, true);
+  const pzEnd = e => { PZ.pts.delete(e.pointerId); if (PZ.pts.size < 2) PZ.base = null; if (!PZ.pts.size) PZ.lock = false; };
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => mapSvg.addEventListener(t, pzEnd, true));
   const endDrag8 = () => { LS8.drag = null; MV.drag = null; };
   mapSvg.addEventListener('pointerup', endDrag8);
   mapSvg.addEventListener('pointerleave', () => { endDrag8(); hideTip8(); });
@@ -3515,7 +3577,7 @@ function landHas(mask, x, y, dpr) {
   }
   function markHot8() {
     HOTF = new Set();
-    for (let x = st.list[st.idx]; x; x = x.par ? byId[x.par] : null) HOTF.add(x.id);
+    for (let x = curFam(); x; x = x.par ? byId[x.par] : null) HOTF.add(x.id);
   }
   addEventListener('resize', () => { layout(); layoutRing(); });
 

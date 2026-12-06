@@ -91,6 +91,24 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
   .head .crumb{font-size:13.5px;line-height:1.75}
 }
 .op-p,.dcard p{white-space:pre-line}
+
+/* الخريطة: ارتفاع ثابت للخريطة، وما تحتها يتمرّر وحده فلا تغطيه الخريطة */
+#sheet .panel{height:min(92vh,900px);grid-template-rows:auto var(--mh,clamp(230px,48vh,560px)) minmax(0,1fr);overflow:hidden}
+#sheet .panel[data-mode="layers"]{--mh:clamp(210px,42vh,520px)}
+#sheet .panel[data-mode="layers"] .fam-dock{display:none}
+#sheet .mapbox{position:relative;min-height:0;overflow:hidden}
+#sheet .mapbox>svg{width:100%;height:100%}
+#sheet .mlower{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-top:1px solid var(--line);box-shadow:inset 0 10px 10px -12px rgba(0,0,0,.35)}
+#sheet .lctl{max-height:none;overflow:visible;padding-top:10px}
+#sheet .mzoom{position:absolute;inset-inline-end:10px;top:10px;display:grid;gap:6px;z-index:3}
+#sheet .mzoom button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 20px/1 system-ui,sans-serif;box-shadow:var(--shadow);cursor:pointer}
+#sheet .mzoom button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#sheet .mzhint{position:absolute;inset-inline-start:10px;bottom:8px;margin:0;font-size:11.5px;color:var(--muted);background:color-mix(in srgb,var(--surface) 88%,transparent);padding:3px 8px;border-radius:8px;pointer-events:none;transition:opacity .5s}
+#sheet .mzhint.gone{opacity:0}
+#sheet .lmore{border:1px solid var(--line);border-radius:12px;padding:4px 10px}
+#sheet .lmore summary{cursor:pointer;font-weight:600;color:var(--accent);padding:6px 0;list-style-position:inside}
+#sheet .lmore[open]{display:grid;gap:8px;padding-bottom:10px}
+#sheet .ticks span:first-child{transform:none}#sheet .ticks span:last-child{transform:translateX(0)}#sheet .ticks{margin-inline:10px}
 </style>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -264,8 +282,9 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
   <div class="scrim" id="scrim"></div>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div class="ph"><h3 id="sheetTitle">الخريطة</h3><div class="mseg" id="mapmode" role="group" aria-label="نوع الخريطة"><button type="button" data-m="city" class="on">المدينة المختارة</button><button type="button" data-m="all">كل الأطلس</button><button type="button" data-m="layers">الطبقات والزمن</button></div><button class="close" id="closeMap" type="button">إغلاق</button></div>
-    <svg id="bigSvg" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="mapbox"><svg id="bigSvg" preserveAspectRatio="xMidYMid meet"></svg><div class="mzoom" role="group" aria-label="تكبير الخريطة"><button type="button" id="mzIn" aria-label="تكبير">+</button><button type="button" id="mzOut" aria-label="تصغير">−</button><button type="button" id="mzFit" aria-label="ملاءمة الخريطة">⤢</button></div><p class="mzhint" id="mzHint">اسحب لتحريك الخريطة · قرّب بإصبعين أو بالأزرار</p></div>
     <div id="mtip" class="mtip" hidden></div>
+    <div class="mlower" id="mlower">
     <div class="fam-dock">
       <div class="head fd-head"><h3 class="fd-t">الأسر في هذا الموضع</h3><span class="crumb" id="crumb"></span></div>
     <div class="pilebox" id="pilebox" hidden></div>
@@ -277,26 +296,30 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <div class="counter" id="counter"></div>
     </div>
     <div class="lctl" id="lctl" hidden>
-      <div class="lrow"><div class="mseg" id="colormode" role="group" aria-label="تلوين النقاط"><button type="button" data-c="layer" class="on">الطبقة</button><button type="button" data-c="basis">أساس القبول</button><button type="button" data-c="presence">الحضور</button></div><div class="mseg" id="routemode" role="group" aria-label="المسار"><button type="button" data-r="sel" class="on">مسار الأسرة المختارة</button><button type="button" data-r="all">كل المسارات</button><button type="button" data-r="none">إخفاء المسار</button></div><div class="mseg" id="clmode" role="group" aria-label="العناقيد"><button type="button" data-k="on" class="on">تجميع المتقارب</button><button type="button" data-k="off">نقاط منفردة</button></div></div>
+      <div class="yrow"><span>الزمن: <b id="ylab">كل العصور</b></span><button type="button" class="chipb" id="yplay" aria-pressed="false">▶ تشغيل الزمن</button><input id="year" type="range" min="0" max="15" step="1" value="15" aria-label="الزمن بالقرن"><label><input id="undated" type="checkbox" checked> إظهار غير المؤرخ</label></div>
+      <div class="tbars" id="tbars" role="group" aria-label="عدد النقاط حتى كل قرن، اضغط عمودًا للانتقال إليه"></div>
+      <div class="ticks" aria-hidden="true"><span style="--p:0%">قبل الإسلام</span><span style="--p:33.3%">ق5هـ</span><span style="--p:66.6%">ق10هـ</span><span style="--p:88%">ق13هـ</span><span style="--p:100%">الكل</span></div>
+      <div class="lrow"><div class="mseg" id="colormode" role="group" aria-label="تلوين النقاط"><button type="button" data-c="layer" class="on">الطبقة</button><button type="button" data-c="basis">أساس القبول</button><button type="button" data-c="presence">الحضور</button></div></div>
       <div class="lrow clegend" id="colorlegend"></div>
+      <div class="lrow" id="layerchips" aria-label="الطبقات"></div>
+      <details class="lmore" id="lmore"><summary>خيارات أكثر</summary>
+      <div class="lrow"><div class="mseg" id="routemode" role="group" aria-label="المسار"><button type="button" data-r="sel" class="on">مسار الأسرة المختارة</button><button type="button" data-r="all">كل المسارات</button><button type="button" data-r="none">إخفاء المسار</button></div><div class="mseg" id="clmode" role="group" aria-label="العناقيد"><button type="button" data-k="on" class="on">تجميع المتقارب</button><button type="button" data-k="off">نقاط منفردة</button></div></div>
       <div class="lrow"><div class="mseg" id="srcmode" role="group" aria-label="نوع النقاط"><button type="button" data-s="all" class="on">كل النقاط</button><button type="button" data-s="fam">محطات الأسر (كالمدن)</button></div></div>
       <div class="lrow"><div class="mseg" id="spreadmode" role="group" aria-label="الانتشار"><button type="button" data-sp="manual" class="on">انتشار يدوي</button><button type="button" data-sp="auto">انتشار تلقائي</button></div><div class="mseg" role="group" aria-label="التكبير"><button type="button" id="lzin">+</button><button type="button" id="lzout">−</button><button type="button" id="lzfit">ملاءمة</button></div></div>
-      <div class="hint" id="scalehint">اسحب للتحريك · العجلة أو القرص للتكبير · نقرتان للتقريب</div>
+      <div class="lrow" id="erachips" aria-label="العصور"></div>
+      <div class="yrow yfrow"><span>من: <b id="yfromlab">قبل الإسلام</b></span><input id="yfrom" type="range" min="0" max="15" step="1" value="0" aria-label="بداية الفترة بالقرن"></div>
       <div class="lrow" id="regions"></div>
       <div class="brs" id="branchchips"></div>
       <div class="lrow" id="topcities" aria-label="مدن متعددة الفروع"></div>
       <div class="lrow" id="spreadrow" hidden></div>
-      <div class="lrow" id="layerchips" aria-label="الطبقات"></div>
-      <div class="lrow" id="erachips" aria-label="العصور"></div>
-      <div class="yrow"><span>الزمن: <b id="ylab">كل العصور</b></span><button type="button" class="chipb" id="yplay" aria-pressed="false">▶ تشغيل الزمن</button><input id="year" type="range" min="0" max="15" step="1" value="15" aria-label="الزمن بالقرن"><label><input id="undated" type="checkbox" checked> إظهار غير المؤرخ</label></div>
-      <div class="yrow yfrow"><span>من: <b id="yfromlab">قبل الإسلام</b></span><input id="yfrom" type="range" min="0" max="15" step="1" value="0" aria-label="بداية الفترة بالقرن"></div>
-      <div class="tbars" id="tbars" role="group" aria-label="عدد النقاط حتى كل قرن، اضغط عمودًا للانتقال إليه"></div>
-      <div class="ticks" aria-hidden="true"><span style="--p:0%">قبل الإسلام</span><span style="--p:33.3%">ق5هـ</span><span style="--p:66.6%">ق10هـ</span><span style="--p:88%">ق13هـ</span><span style="--p:100%">الكل</span></div>
+      <div class="hint" id="scalehint">اسحب للتحريك · العجلة أو القرص للتكبير · نقرتان للتقريب</div>
+      </details>
       <div class="lrow lsum"><span id="lsum" aria-live="polite"></span><button type="button" class="chipb" id="lall">كل الطبقات</button><button type="button" class="chipb" id="lnone">بلا طبقات</button><button type="button" class="chipb" id="lreset">إعادة الضبط</button></div>
       <div class="ptcard" id="ptcard" aria-live="polite"></div>
     </div>
     <div class="legend"><span><i style="background:var(--accent)"></i>مدن الدولة المختارة</span><span><i style="background:var(--gold)"></i>مسار الأسرة من أصلها</span><span>اضغط مدينة لعرض أسرها</span></div>
     <p class="book-note" style="margin:8px 16px 14px">للطبقات والزمن وشجرة الأنساب الكاملة: الأطلس التفصيلي</p>
+    </div>
   </div>
 </div>
 
