@@ -136,16 +136,35 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <div class="hl-tip" id="hlTip" hidden></div>
     <p class="kicker">أطلس الأنصار · أسر وبطون وأدلة</p>
     <h1><span class="h1-top">الأنصار</span><span class="h1-sub">من <span>المدينة</span> إلى حواضر العالم</span></h1>
-    <p class="lede"><span>أسر الأنصار وبطونهم ومدنهم، من المدينة إلى اليوم.</span><span>وكل أسرة بأساس نسبها، كما تثبته النصوص والوثائق.</span></p>
-    <div class="hero-acts">
-      <button type="button" class="hero-go" id="heroStart">ابدأ من هنا</button>
-      <button type="button" class="hero-sec" id="heroMap">افتح الخريطة</button>
+    <p class="lede"><span>أطلس يتتبّع أسر الأنصار من المدينة إلى اليوم، ويبيّن دليل نسب كل أسرة.</span></p>
+    <p class="hero-q" id="heroQ">بماذا نبدأ؟</p>
+    <div class="doors" id="doors" role="group" aria-labelledby="heroQ">
+      <button type="button" class="door main" id="heroStart" data-door="story"><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></i><b>ابدأ بقصة الأنصار</b><small class="door-dur">٣ دقائق</small></button>
+      <button type="button" class="door" id="heroFams" data-door="fams"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></i><b>أُسر الأنصار</b><small class="door-n" id="doorN">١٦٨ أسرة</small></button>
+      <button type="button" class="door" id="heroMap" data-door="research"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></i><b>للباحثين</b></button>
+    </div>
+    <div class="hs" id="hs" hidden>
+      <div class="hs-bar"><span class="hs-k">قصة الأنصار</span><div class="hs-prog" id="hsProg" aria-hidden="true"></div><button type="button" class="hs-ic" id="hsPP" aria-pressed="false" aria-label="أوقف التقدّم التلقائي">❚❚</button><button type="button" class="hs-ic" id="hsX" aria-label="أغلق القصة">✕</button></div>
+      <div class="hs-card" id="hsCard" role="region" aria-label="محطة من قصة الأنصار" aria-live="polite">
+        <span class="hs-era" id="hsEra"></span>
+        <b class="hs-t" id="hsT"></b>
+        <p class="hs-p" id="hsP"></p>
+        <div class="hs-acts" id="hsActs"></div>
+      </div>
     </div>
     <div class="stats" id="stats"></div>
   </header>
 
+  <section class="s7" id="s7" aria-labelledby="h-story">
+    <p class="s7-k">قصة الأنصار · ٣ دقائق</p>
+    <h2 id="h-story" data-nav="قصة الأنصار">من يثرب إلى العالم</h2>
+    <p class="s7-lead">من هم الأنصار؟ ولماذا تفرّقت أسرهم في البلدان؟ القصة كلها في سبع محطات.</p>
+    <ol class="s7-tl" id="s7tl"></ol>
+    <div class="s7-acts"><button type="button" class="s7-btn" id="s7play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>شاهدها على الخريطة</button><button type="button" class="s7-btn sec" id="s7full" aria-expanded="false" aria-controls="h-open">اقرأ الرحلة كاملة</button><button type="button" class="s7-btn sec" id="s7fams">أُسر الأنصار</button></div>
+  </section>
+
   <section aria-labelledby="h-entry">
-    <div class="head"><h2 id="h-entry">ابدأ من هنا</h2><span class="crumb">نبذة، وسردية، ونصوص من القرآن والسنة في الأنصار</span></div>
+    <div class="head"><h2 id="h-entry">تعمّق في القصة</h2><span class="crumb">نبذة، وسردية، ونصوص من القرآن والسنة في الأنصار</span></div>
     <div class="entries">
       <details class="entry e-det" id="entAbout"><summary><span class="num">01</span><b>نبذة عن الأطلس</b><small>ما هو؟ ومن أين جاءت بياناته؟ وكيف تُقرأ الإحالات؟</small></summary><div class="e-body" id="entAboutB"></div></details>
       <details class="entry e-det" id="entTexts"><summary><span class="num">02</span><b>الأنصار في القرآن والسنة</b><small>آيات وأحاديث يُستشهد بها في فضل الأنصار، مع إحالاتها</small></summary><div class="e-body" id="entTextsB"></div></details>
@@ -156,7 +175,7 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <nav class="tnav" aria-label="تنقل بين مراحل السردية"><button type="button" id="dprev">السابق</button><div class="tdots" id="ddots"></div><button type="button" id="dnext">التالي</button></nav>
   </section>
 
-  <section class="op salt" id="h-open" aria-labelledby="h-open-t">
+  <section class="op salt fold" id="h-open" aria-labelledby="h-open-t">
     <div class="op-stick">
       <canvas class="salt-cv" id="saltCv" aria-hidden="true"></canvas>
       <div class="salt-top"><span class="salt-brand"><i></i>رحلة الملح</span><button type="button" class="salt-skip" id="saltSkip">تجاوز إلى الأطلس</button></div>
@@ -279,10 +298,35 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
   <span class="mcap"><svg class="mapic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><b id="miniCap"></b><span>الخريطة</span></span>
 </button>
 
+<div class="fsh" id="fsh" hidden>
+  <div class="fsh-scrim" data-fx></div>
+  <section class="fsh-panel" id="fshPanel" role="dialog" aria-modal="true" aria-labelledby="fshT">
+    <div class="fsh-grab" aria-hidden="true"></div>
+    <div class="fsh-top"><nav class="fsh-steps" id="fshSteps" aria-label="الخطوات"><button type="button" data-step="1"><em>١</em>ابحث</button><button type="button" data-step="2"><em>٢</em>رحلتها على الخريطة</button><button type="button" data-step="3"><em>٣</em>دليل نسبها</button></nav><button type="button" class="fsh-x" data-fx aria-label="إغلاق">✕</button></div>
+    <div class="fsh-body" id="fshBody">
+      <div id="fshFind">
+        <h3 class="fsh-h" id="fshT">ابحث في أُسر الأنصار</h3>
+        <p class="fsh-sub">اكتب اسم الأسرة كما تعرفه، ولو جزءًا منه.</p>
+        <label class="fsh-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="fshQ" type="search" placeholder="اكتب اسم أسرة أو جزءًا منه" autocomplete="off" aria-label="اسم الأسرة" aria-controls="fshRes"></label>
+        <div class="fsh-filt" id="fshFilt" role="group" aria-label="القبيلة"><button type="button" data-t="" aria-pressed="true">الكل</button><button type="button" data-t="aws" aria-pressed="false">الأوس</button><button type="button" data-t="khazraj" aria-pressed="false">الخزرج</button></div>
+        <p class="fsh-hint" id="fshHint" aria-live="polite"></p>
+        <div class="fsh-res" id="fshRes"></div>
+      </div>
+      <div id="fshCard" hidden></div>
+    </div>
+  </section>
+</div>
+<nav class="dock" id="dock" aria-label="تنقّل سريع">
+  <button type="button" data-dk="fams"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>ابحث</span></button>
+  <button type="button" data-dk="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span>الخريطة</span></button>
+  <button type="button" data-dk="tree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="19" r="2.2"/><circle cx="18.5" cy="19" r="2.2"/><path d="M12 7.2v4.3M12 11.5H5.5v5.3M12 11.5h6.5v5.3"/></svg><span>الشجرة</span></button>
+  <button type="button" data-dk="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg><span>المكتبة</span></button>
+</nav>
+
 <div class="sheet" id="sheet" hidden>
   <div class="scrim" id="scrim"></div>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-    <div class="ph"><h3 id="sheetTitle">الخريطة</h3><div class="mseg" id="mapmode" role="group" aria-label="نوع الخريطة"><button type="button" data-m="city" class="on">المدينة المختارة</button><button type="button" data-m="all">كل الأطلس</button><button type="button" data-m="layers">الطبقات والزمن</button></div><button class="close" id="closeMap" type="button">إغلاق</button></div>
+    <div class="ph"><h3 id="sheetTitle">الخريطة</h3><div class="mseg" id="mapmode" role="group" aria-label="نوع الخريطة"><button type="button" data-m="city" class="on">المدينة المختارة</button><button type="button" data-m="all">كل الأطلس</button><button type="button" data-m="layers">عبر الزمن</button></div><button class="close" id="closeMap" type="button">إغلاق</button></div>
     <div class="mapbox"><svg id="bigSvg" preserveAspectRatio="xMidYMid meet"></svg><div class="mzoom" role="group" aria-label="تكبير الخريطة"><button type="button" id="mzIn" aria-label="تكبير">+</button><button type="button" id="mzOut" aria-label="تصغير">−</button><button type="button" id="mzFit" aria-label="ملاءمة الخريطة">⤢</button></div><p class="mzhint" id="mzHint">اسحب لتحريك الخريطة · قرّب بإصبعين أو بالأزرار</p></div>
     <div id="mtip" class="mtip" hidden></div>
     <div class="mlower" id="mlower">
@@ -297,13 +341,14 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <div class="counter" id="counter"></div>
     </div>
     <div class="lctl" id="lctl" hidden>
-      <div class="yrow"><span>الزمن: <b id="ylab">كل العصور</b></span><button type="button" class="chipb" id="yplay" aria-pressed="false">▶ تشغيل الزمن</button><input id="year" type="range" min="0" max="15" step="1" value="15" aria-label="الزمن بالقرن"><label><input id="undated" type="checkbox" checked> إظهار غير المؤرخ</label></div>
+      <div class="lpre"><p class="lpre-l">اختر قصة، وتُضبط الخريطة لك</p><div class="lpre-row" id="lpre" role="group" aria-label="قصص جاهزة على الخريطة"></div></div>
+      <div class="yrow"><span>متى؟ <b id="ylab">كل العصور</b></span><button type="button" class="chipb" id="yplay" aria-pressed="false">▶ تشغيل الزمن</button><input id="year" type="range" min="0" max="15" step="1" value="15" aria-label="الزمن بالقرن"><label><input id="undated" type="checkbox" checked> وما لا يُعرف تاريخه</label></div>
       <div class="tbars" id="tbars" role="group" aria-label="عدد النقاط حتى كل قرن، اضغط عمودًا للانتقال إليه"></div>
       <div class="ticks" aria-hidden="true"><span style="--p:0%">قبل الإسلام</span><span style="--p:33.3%">ق5هـ</span><span style="--p:66.6%">ق10هـ</span><span style="--p:88%">ق13هـ</span><span style="--p:100%">الكل</span></div>
-      <div class="lrow"><div class="mseg" id="colormode" role="group" aria-label="تلوين النقاط"><button type="button" data-c="layer" class="on">الطبقة</button><button type="button" data-c="basis">أساس القبول</button><button type="button" data-c="presence">الحضور</button></div></div>
+      <div class="lrow"><div class="mseg" id="colormode" role="group" aria-label="تلوين النقاط"><button type="button" data-c="layer" class="on">المرحلة</button><button type="button" data-c="basis">كيف عرفنا؟</button><button type="button" data-c="presence">هل ما زالوا هناك؟</button></div><button type="button" class="termq" data-term="color" aria-label="ما معنى هذه الألوان؟" aria-expanded="false">؟</button></div>
       <div class="lrow clegend" id="colorlegend"></div>
-      <div class="lrow" id="layerchips" aria-label="الطبقات"></div>
-      <details class="lmore" id="lmore"><summary>خيارات أكثر</summary>
+      <div class="lrow" id="layerchips" aria-label="المراحل"></div>
+      <details class="lmore" id="lmore"><summary>للباحثين: أدوات أكثر</summary>
       <div class="lrow"><div class="mseg" id="routemode" role="group" aria-label="المسار"><button type="button" data-r="sel" class="on">مسار الأسرة المختارة</button><button type="button" data-r="all">كل المسارات</button><button type="button" data-r="none">إخفاء المسار</button></div><div class="mseg" id="clmode" role="group" aria-label="العناقيد"><button type="button" data-k="on" class="on">تجميع المتقارب</button><button type="button" data-k="off">نقاط منفردة</button></div></div>
       <div class="lrow"><div class="mseg" id="srcmode" role="group" aria-label="نوع النقاط"><button type="button" data-s="all" class="on">كل النقاط</button><button type="button" data-s="fam">محطات الأسر (كالمدن)</button></div></div>
       <div class="lrow"><div class="mseg" id="spreadmode" role="group" aria-label="الانتشار"><button type="button" data-sp="manual" class="on">انتشار يدوي</button><button type="button" data-sp="auto">انتشار تلقائي</button></div><div class="mseg" role="group" aria-label="التكبير"><button type="button" id="lzin">+</button><button type="button" id="lzout">−</button><button type="button" id="lzfit">ملاءمة</button></div></div>
