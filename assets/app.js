@@ -13,6 +13,9 @@ function landHas(mask, x, y, dpr) {
   return mask.a[(py * mask.w + px) * 4 + 3] > 127;
 }
   const D = JSON.parse(document.getElementById('data').textContent);
+  const HASH0 = location.hash;
+  /* أسماء المراحل بكلام بسيط، في الأزرار والمفتاح والبطاقات */
+  { const PL = { L1: 'الأصل في اليمن', L2: 'منازلهم في يثرب', L3: 'زمن النبي ﷺ', L5: 'الخروج إلى البلدان', L4: 'محطات الأسر', L6: 'اليوم' }; D.layers.forEach(l => { if (PL[l.key]) l.short = PL[l.key]; }); }
   /* تفريق النقاط: سجلات الموضع الواحد كانت تقع على نقطة واحدة، فتتوزع الآن حولها بزاوية ذهبية ونصف قطر يتسع مع العدد.
      النقطة الأولى تبقى في مكانها، ويتغيّر الموضع المعروض فقط لا السجل. */
   (function spreadPts8() {
@@ -518,7 +521,7 @@ function landHas(mask, x, y, dpr) {
     if (typeof drawTopCities8 === 'function') drawTopCities8();
     if (LS.mode === 'layers' && !$('#sheet').hidden) updateChipCounts();
     const f = curFam();
-    if (!$('#sheet').hidden && LS.mode === 'layers') { paintLayers(); $('#sheetTitle').textContent = 'الطبقات والزمن'; }
+    if (!$('#sheet').hidden && LS.mode === 'layers') { paintLayers(); $('#sheetTitle').textContent = 'عبر الزمن: من الأصل إلى اليوم'; }
     if (!$('#mini').hidden) paint($('#miniSvg'), false);
     $('#miniCap').textContent = f ? f.n : 'خريطة الأطلس';
     const dock = document.querySelector('.fam-dock'); if (dock) dock.hidden = mapQuiet();
@@ -689,6 +692,7 @@ function landHas(mask, x, y, dpr) {
   const LNAME = Object.fromEntries(D.layers.map(l => [l.key, l.short]));
   function drawLayerChips() {
     $('#layerchips').innerHTML = D.layers.map(l => `<button class="lchip" type="button" data-l="${esc(l.key)}" aria-pressed="${LS.lay.has(l.key)}"><i style="background:${esc(l.color)}"></i>${esc(l.short)} <small>${D.pts.filter(p => p.l === l.key).length}</small></button>`).join('');
+    document.querySelectorAll('#lpre [data-pre]').forEach(b => { const L = b.dataset.lay.split(' '); b.setAttribute('aria-pressed', String(L.length === LS.lay.size && L.every(k => LS.lay.has(k)) && b.dataset.route === LS3.route && LS.year >= 15 && LS.yfrom === 0 && LS.era === 'all')); });
   }
   function drawEraChips() {
     $('#erachips').innerHTML = ERAS.map(([k, l]) => `<button class="chipb" type="button" data-era="${k}" aria-pressed="${LS.era === k}">${esc(l)}</button>`).join('');
@@ -1318,15 +1322,16 @@ function landHas(mask, x, y, dpr) {
   const LS3 = { col: 'layer', route: 'sel' };
   const PRES = p => /حضور/.test(p.sn || '') ? 'presence' : (/محطة/.test(p.sn || '') ? 'history' : 'other');
   const PCOL3 = { presence: '#0e7c86', history: '#3f5f8a', other: '#9aa5a0' };
-  const PLAB3 = { presence: 'حضور اليوم', history: 'محطة تاريخية', other: 'أخرى' };
+  const PLAB3 = { presence: 'هناك اليوم', history: 'كانوا هناك قديمًا', other: 'أخرى' };
   function colOf3(p) {
-    if (LS3.col === 'basis') { const f = p.fid && byId[p.fid]; return f ? (BCOL[f.bs] || '#a8977a') : '#c9cdca'; }
+    if (LS3.col === 'basis') { const f = p.fid && byId[p.fid]; return f ? (BCOLL()[EVOf(f.bs).l] || '#a8977a') : '#c9cdca'; }
     if (LS3.col === 'presence') return PCOL3[PRES(p)];
     return LCOL[p.l] || '#888';
   }
+  function BCOLL() { const o = {}; Object.entries(BCOL).forEach(([k, c]) => { const l = EVOf(k).l; if (!o[l]) o[l] = c; }); return o; }
   function drawColorLegend3() {
     const items = LS3.col === 'basis'
-      ? [...Object.entries(BCOL).map(([k, c]) => [k, c]), ['نقطة بلا أسرة', '#c9cdca']]
+      ? [...Object.entries(BCOLL()), ['نقطة بلا أسرة', '#c9cdca']]
       : LS3.col === 'presence'
         ? ['presence', 'history', 'other'].map(k => [PLAB3[k], PCOL3[k]])
         : D.layers.map(l => [l.short, l.color]);
@@ -2062,7 +2067,7 @@ function landHas(mask, x, y, dpr) {
   /* نص كل فصل كاملًا من السردية نفسها، يُعرض داخل لوح الرحلة */
   const FULL8 = (() => { const t = document.createElement('div'); t.innerHTML = NARR8_HTML; return [...t.querySelectorAll('.nr-ch')].map((sec, k) => { sec.querySelectorAll('h4, .nr-n, .nr-go' + (k === 6 ? '' : ', .nr-lead')).forEach(x => x.remove()); return sec.innerHTML; }); })();
   /* المرحلة على الخريطة: تنتقل الافتتاحية إليها */
-  function opGo8(i) { if (OPX.go) OPX.go(i); }
+  function opGo8(i) { const f = $('#h-open') && $('#h-open').classList.contains('fold'); unfoldSalt(false); if (OPX.go) { if (f) setTimeout(() => OPX.go(i), 80); else OPX.go(i); } }
 
   const STAGES8 = [
     ["يثرب: من الاستقرار إلى الانقسام", "قبل أن يكونوا حاضنة الإسلام، كانت لهم حكاية وصول.\nثم جاء أبو جبيلة، وجاء بُعاث آخر حروبهم."],
@@ -3020,9 +3025,438 @@ function landHas(mask, x, y, dpr) {
     if (k === 'texts') foldTexts();
   }
   $$('[data-entry]').forEach(b => b.addEventListener('click', () => openEntry(b.dataset.entry)));
-  $('#heroStart').addEventListener('click', () => $('#h-open').scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  $('#heroMap').addEventListener('click', () => $('#openMap').click());
   $('#geoMap').addEventListener('click', () => openMap('all'));
+  /* ===== تجربة أوضح: ثلاثة أبواب، وقصة في سبع محطات، وأُسر الأنصار ببطاقة لكل أسرة ===== */
+  const AR = n => Number(n).toLocaleString('ar-EG');
+  const NOW_C = new Set(D.fams.flatMap(f => f.s.filter(s => s.k === 'معاصر').map(s => s.c)));
+  const HS = { on: false, i: 0, t0: 0, auto: true, timer: 0 };
+  const HL = { refresh() {}, kick() {}, vis: () => true };
+  /* المحطات السبع: كل محطة بجملة واحدة، ومواضعها على الخريطة المضيئة (خط الطول، خط العرض، الاسم) */
+  const STORY7 = [
+    { era: 'قبل الإسلام', t: 'الوصول', p: 'قبيلتان من الأزد، الأوس والخزرج، تخرجان من اليمن وتستقران في يثرب.', go: 'in', pts: [[45.32, 15.46, 'مأرب']], col: '#e4bb62', med: 'يثرب', map: 'roots' },
+    { era: 'قبل الهجرة', t: 'البيعة', p: 'يلقون النبي ﷺ في العقبة، فيبايعونه ويدعونه إلى مدينتهم.', go: 'link', pts: [[39.89, 21.41, 'العقبة']], col: '#e4bb62', med: 'يثرب', map: 'prophet' },
+    { era: 'السنة الأولى للهجرة', t: 'النصرة', p: 'يستقبلون المهاجرين ويقاسمونهم البيوت والأموال، فسُمّوا «الأنصار».', go: 'in', pts: [[39.83, 21.42, 'مكة']], col: '#5fd3b8', ring: true, map: 'prophet' },
+    { era: '١٥–٥٢هـ', t: 'الخروج', p: 'يخرجون مع الفتوح معلّمين وقضاة إلى الشام والعراق ومصر.', go: 'out', pts: [[36.3, 33.51, 'الشام'], [44.4, 32.0, 'الكوفة'], [47.8, 30.5, 'البصرة'], [31.23, 30.0, 'مصر']], col: '#5fd3b8', map: 'out' },
+    { era: '٦٣هـ', t: 'الحرّة', p: 'تفقد المدينة كثيرًا من أبنائها في وقعة الحرّة، ويتفرّق كثير منهم.', go: 'scatter', col: '#f0a078', map: 'out' },
+    { era: 'ق٢–١٣هـ', t: 'الانتشار', p: 'تتجذّر أسرهم في الأندلس والمغرب واليمن ونجد.', go: 'out', pts: [[-4.78, 37.88, 'الأندلس'], [-5.0, 34.03, 'المغرب'], [10.1, 35.68, 'القيروان'], [43.3, 14.2, 'اليمن'], [46.7, 24.7, 'نجد']], col: '#5fd3b8', map: 'out' },
+    { era: 'اليوم', t: 'الأثر', p: `${AR(D.fams.length)} أسرة في ${AR(NOW_C.size)} دولة تُنسب إليهم، ولكل أسرة دليلها.`, go: 'today', col: '#e4bb62', map: 'today' },
+  ];
+  const STAY = 22;
+  const markSeen = () => { try { localStorage.setItem('atlas:seen', '1'); } catch (e) { /* تخزين محجوب */ } };
+  const focusQuiet = el => { if (el && el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } } };
+  function goSec(id) {
+    const h = document.getElementById(id); if (!h) return;
+    const s = h.closest('section') || h, nav = $('.secnav'), bar = $('.bar');
+    const top = s.getBoundingClientRect().top + scrollY - ((nav ? nav.offsetHeight : 0) + (bar ? bar.offsetHeight : 0) + 14);
+    scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+  }
+
+  /* --- الأبواب --- */
+  $('#doorN').textContent = AR(D.fams.length) + ' أسرة';
+  (function doorsInit() {
+    let seen = false;
+    try { seen = localStorage.getItem('atlas:seen') === '1'; } catch (e) { /* تخزين محجوب */ }
+    if (seen) {
+      $('#doors').classList.add('ret');
+      $('#heroStart').classList.remove('main'); $('#heroFams').classList.add('main');
+      $('#heroQ').textContent = 'أهلًا بعودتك. بماذا نبدأ؟';
+    }
+    $('#heroStart').addEventListener('click', () => storyOpen(0));
+    $('#heroFams').addEventListener('click', () => fshOpen());
+    $('#heroMap').addEventListener('click', researchOpen);
+  })();
+  function researchOpen() {
+    markSeen();
+    openMap('layers');
+    const m = $('#lmore'); if (m) m.open = true;
+  }
+
+  /* --- القصة على الخريطة المضيئة --- */
+  function storyRender() {
+    const s = STORY7[HS.i], n = STORY7.length, last = HS.i === n - 1;
+    $('#hsEra').innerHTML = `<em>${AR(HS.i + 1)} / ${AR(n)}</em>${esc(s.era)}`;
+    $('#hsT').textContent = s.t;
+    $('#hsP').textContent = s.p;
+    $('#hsActs').innerHTML = last
+      ? '<button type="button" class="pri" data-hs="fams">تعرّف على أُسر الأنصار</button><button type="button" data-hs="again">أعد القصة</button><button type="button" data-hs="map" aria-label="خذ الدفة: افتح الخريطة واستكشفها بنفسك">خذ الدفة</button>'
+      : `<button type="button" data-hs="prev"${HS.i ? '' : ' disabled'}>السابقة</button><button type="button" class="pri" data-hs="next">التالية ‹</button><button type="button" data-hs="map" aria-label="خذ الدفة: افتح الخريطة على هذه المحطة واستكشفها بنفسك">خذ الدفة</button>`;
+    $('#hsProg').style.setProperty('--hsd', STAY + 's');
+    $('#hsProg').innerHTML = STORY7.map((_, k) => `<i class="${k < HS.i ? 'done' : k === HS.i ? 'on' + (last || !HS.auto ? ' still' : '') : ''}"></i>`).join('');
+    const c = $('#hsCard'); c.classList.remove('swap'); void c.offsetWidth; c.classList.add('swap');
+  }
+  function ppSync() {
+    const b = $('#hsPP');
+    b.textContent = HS.auto ? '❚❚' : '▶';
+    b.setAttribute('aria-pressed', String(!HS.auto));
+    b.setAttribute('aria-label', HS.auto ? 'أوقف التقدّم التلقائي' : 'شغّل التقدّم التلقائي');
+    $('#hs').classList.toggle('paused', !HS.auto);
+  }
+  function storySchedule() {
+    clearTimeout(HS.timer);
+    if (!HS.on || !HS.auto || HS.i >= STORY7.length - 1) return;
+    HS.timer = setTimeout(() => {
+      if (!HS.on) return;
+      if (HL.vis() && !document.hidden && $('#sheet').hidden && $('#fsh').hidden) storyGo(HS.i + 1);
+      else { HS.auto = false; ppSync(); storyRender(); }
+    }, STAY * 1000);
+  }
+  function storyGo(i) {
+    HS.i = Math.max(0, Math.min(STORY7.length - 1, i));
+    HS.t0 = performance.now();
+    storyRender(); HL.kick(); storySchedule();
+  }
+  function storyOpen(i) {
+    markSeen();
+    const hero = $('header.hero');
+    HS.on = true; HS.auto = !reduce;
+    hero.classList.add('hs-on'); $('#hs').hidden = false; ppSync();
+    HL.refresh();
+    const bar = $('.bar'), top = hero.getBoundingClientRect().top + scrollY - ((bar ? bar.offsetHeight : 0) + 6);
+    scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+    storyGo(i || 0);
+    setTimeout(() => focusQuiet($('#hsActs .pri')), 60);
+  }
+  function storyClose() {
+    if (!HS.on) return;
+    HS.on = false; clearTimeout(HS.timer);
+    $('header.hero').classList.remove('hs-on'); $('#hs').hidden = true;
+    HL.refresh();
+    focusQuiet($('#heroStart'));
+  }
+  $('#hsActs').addEventListener('click', e => {
+    const b = e.target.closest('[data-hs]'); if (!b) return;
+    const k = b.dataset.hs;
+    if (k === 'next') storyGo(HS.i + 1);
+    else if (k === 'prev') storyGo(HS.i - 1);
+    else if (k === 'again') { HS.auto = !reduce; ppSync(); storyGo(0); }
+    else if (k === 'fams') fshOpen();
+    else if (k === 'map') { HS.auto = false; ppSync(); storyRender(); clearTimeout(HS.timer); openMap('layers'); presetApply(STORY7[HS.i].map); }
+    if (k === 'next' || k === 'prev' || k === 'again') focusQuiet($('#hsActs .pri') || b);
+  });
+  $('#hsPP').addEventListener('click', () => { HS.auto = !HS.auto; ppSync(); storyRender(); storySchedule(); });
+  $('#hsX').addEventListener('click', storyClose);
+  $('header.hero').addEventListener('keydown', e => {
+    if (!HS.on) return;
+    if (e.key === 'Escape') { e.preventDefault(); storyClose(); }
+    else if (e.key === 'ArrowLeft' && !e.target.closest('input')) { e.preventDefault(); storyGo(HS.i + 1); }
+    else if (e.key === 'ArrowRight' && !e.target.closest('input')) { e.preventDefault(); storyGo(HS.i - 1); }
+  });
+
+  /* --- القصة المختصرة، والرحلة الكاملة خلف زر --- */
+  $('#s7tl').innerHTML = STORY7.map((s, i) => `<li><span class="dot" aria-hidden="true">${AR(i + 1)}</span><button type="button" data-s7="${i}" aria-label="المحطة ${AR(i + 1)}: ${esc(s.t)}، شاهدها على الخريطة"><span class="era">${esc(s.era)}</span><b>${esc(s.t)}</b><span class="p">${esc(s.p)}</span></button></li>`).join('');
+  $('#s7tl').addEventListener('click', e => { const b = e.target.closest('[data-s7]'); if (b) storyOpen(+b.dataset.s7); });
+  $('#s7play').addEventListener('click', () => storyOpen(0));
+  $('#s7fams').addEventListener('click', () => fshOpen());
+  $('#s7full').addEventListener('click', () => unfoldSalt(true));
+  let saltReady = false;
+  function unfoldSalt(go) {
+    const sec = $('#h-open'); if (!sec) return;
+    if (sec.classList.contains('fold')) {
+      sec.classList.remove('fold');
+      const b = $('#s7full'); b.setAttribute('aria-expanded', 'true'); b.textContent = 'الرحلة الكاملة ↓';
+      if (!saltReady) { saltReady = true; saltInit(); }
+      dispatchEvent(new Event('resize'));
+    }
+    if (go) requestAnimationFrame(() => sec.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
+  }
+  document.addEventListener('click', e => { const a = e.target.closest('a[href="#h-open"]'); if (a) { e.preventDefault(); unfoldSalt(true); } });
+
+  /* --- دليل النسب بكلام بسيط --- */
+  function EVOf(bs) {
+    bs = bs || '';
+    if (/وثيقة/.test(bs)) return { c: 'ev-doc', l: 'ثابتة بوثيقة', r: 0, d: 'نسبها ثابت بوثيقة أسرية مؤرخة.' };
+    if (/مصدر مدوّن|مصادر قديمة/.test(bs)) return { c: 'ev-book', l: 'مذكورة في كتاب', r: 1, d: 'نسبها مذكور في مصدر مدوّن.' };
+    if (/رواية الأسرة/.test(bs)) return { c: 'ev-oral', l: 'بحسب رواية الأسرة', r: 2, d: 'تذكر الأسرة جدًّا مسمّى من الأنصار، ونسبها قائم على روايتها.' };
+    if (/فرع من/.test(bs)) return { c: 'ev-oral', l: 'فرع من أسرة ثابتة', r: 3, d: 'هي فرع من أسرة أنصارية مذكورة في الأطلس.' };
+    if (/رواية/.test(bs)) return { c: 'ev-oral', l: 'رواية منقولة', r: 4, d: 'نسبها قائم على رواية منقولة.' };
+    if (/عامة/.test(bs)) return { c: 'ev-oral', l: 'نسبة عامة تحتاج تفصيلًا', r: 5, d: 'تُنسب إلى الأنصار نسبة عامة، بلا جدّ أو بطن محدد بعد.' };
+    return { c: 'ev-oral', l: bs || 'لم يُذكر الدليل', r: 6, d: '' };
+  }
+  const evBadge = f => { const v = EVOf(f.bs); return `<span class="evb ${v.c}"><i></i>${esc(v.l)}</span>`; };
+  const nowPlaces = f => { const seen = new Set(); return f.s.filter(s => s.k === 'معاصر').map(s => s.b || s.p).filter(x => x && !seen.has(x) && seen.add(x)); };
+  const placesTxt = L => L.length ? L.slice(0, 2).join('، ') + (L.length > 2 ? ` و${AR(L.length - 2)} غيرها` : '') : '';
+
+  /* --- أُسر الأنصار: البحث --- */
+  const qn = s => norm(s).toLowerCase().replace(/[^ء-ي0-9a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const skel = s => qn(s).replace(/(^| )ال/g, '$1').replace(/[اويءئؤ ]/g, '');
+  let FIDX = null;
+  const FS = { q: '', t: '', n: 40, f: null, last: null, img: null };
+  function fidx() {
+    if (!FIDX) FIDX = D.fams.map(f => ({
+      f, n: qn(f.n), all: qn([f.n, f.sub, (f.subs || []).join(' '), f.c, f.b, f.pa].filter(Boolean).join(' ')),
+      sk: [f.n, f.sub, ...(f.subs || [])].filter(Boolean).map(skel).join(' '), r: EVOf(f.bs).r,
+    }));
+    return FIDX;
+  }
+  function fshSearch() {
+    const raw = qn(FS.q).replace(/^ال /, ''), sk = skel(FS.q);
+    let L = fidx().filter(x => !FS.t || tribeKey(x.f.t) === FS.t);
+    if (raw) {
+      L = L.map(x => {
+        let sc = -1;
+        if (x.n.startsWith(raw) || x.n.startsWith('ال ' + raw) || x.n.startsWith('ال' + raw)) sc = 0;
+        else if (x.n.includes(raw)) sc = 1;
+        else if (x.all.includes(raw)) sc = 2;
+        else if (sk.length >= 3 && x.sk.includes(sk)) sc = 3;
+        return [x, sc];
+      }).filter(([, sc]) => sc >= 0).sort((a, b) => a[1] - b[1] || a[0].r - b[0].r || a[0].f.n.localeCompare(b[0].f.n, 'ar')).map(([x]) => x);
+    } else L = L.slice().sort((a, b) => a.r - b.r || a.f.n.localeCompare(b.f.n, 'ar'));
+    return L.map(x => x.f);
+  }
+  function fshRender() {
+    const L = fshSearch(), total = D.fams.length;
+    $('#fshHint').textContent = FS.q.trim()
+      ? (L.length === 1 ? 'أسرة واحدة تطابق بحثك' : L.length === 2 ? 'أسرتان تطابقان بحثك' : L.length ? `${AR(L.length)} ${L.length <= 10 ? 'أسر' : 'أسرة'} تطابق بحثك` : '')
+      : `يبحث في ${AR(total)} أسرة وفروعها، وفي أسماء الأجداد والبطون. الأسر الأوثق دليلًا أولًا.`;
+    if (!L.length) {
+      $('#fshRes').innerHTML = '<div class="fsh-none"><b>لم نجد أسرة بهذا الاسم.</b><br>جرّب جزءًا من الاسم، أو اسم الجدّ أو البطن. والأطلس يضمّ الأسر التي لها دليل نسب مذكور، ويُحدَّث كلما ثبت جديد.</div>';
+      return;
+    }
+    const rows = L.slice(0, FS.n).map(f => {
+      const now = placesTxt(nowPlaces(f));
+      const line = [f.t, f.b].filter(Boolean).join(' · ') + (now ? ` · اليوم في ${now}` : '');
+      return `<button type="button" class="fr" data-fk="${esc(f.id)}"><span><b>${esc(f.n)}</b><small>${esc(line)}</small>${evBadge(f)}</span><span class="go" aria-hidden="true">دليلها ‹</span></button>`;
+    }).join('');
+    $('#fshRes').innerHTML = rows + (L.length > FS.n ? `<button type="button" class="fsh-more" id="fshMore">اعرض ${AR(Math.min(40, L.length - FS.n))} أسرة أخرى</button>` : '');
+  }
+  function stepsSync(view) {
+    $$('#fshSteps button').forEach(b => {
+      const k = +b.dataset.step;
+      b.classList.toggle('done', view === 'card' && k === 1);
+      b.disabled = view === 'find' && k > 1;
+      if ((view === 'find' && k === 1) || (view === 'card' && k === FS.step)) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+  }
+  function fshFind() {
+    FS.f = null; FS.img = null;
+    $('#fshFind').hidden = false; $('#fshCard').hidden = true; $('#fshCard').innerHTML = '';
+    stepsSync('find'); fshRender();
+    try { if (/^#fam-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* بيئة مقيّدة */ }
+  }
+  function fshOpen(fid) {
+    markSeen();
+    const box = $('#fsh');
+    if (box.hidden) { FS.last = document.activeElement; box.hidden = false; document.documentElement.style.overflow = 'hidden'; }
+    if (fid && byId[fid]) fshCard(fid);
+    else { fshFind(); if (matchMedia('(hover: hover)').matches) focusQuiet($('#fshQ')); else focusQuiet($('#fshPanel .fsh-x')); }
+  }
+  function fshClose() {
+    const box = $('#fsh'); if (box.hidden) return;
+    box.hidden = true; document.documentElement.style.overflow = '';
+    try { if (/^#fam-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* بيئة مقيّدة */ }
+    focusQuiet(FS.last);
+  }
+  $('#fshQ').addEventListener('input', e => { FS.q = e.target.value; FS.n = 40; fshRender(); $('#fshBody').scrollTop = 0; });
+  $('#fshFilt').addEventListener('click', e => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    FS.t = b.dataset.t; FS.n = 40;
+    $$('#fshFilt button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    fshRender();
+  });
+  $('#fsh').addEventListener('click', e => {
+    if (e.target.closest('[data-fx]')) { fshClose(); return; }
+    if (e.target.closest('#fshMore')) { FS.n += 40; fshRender(); return; }
+    const r = e.target.closest('[data-fk]'); if (r) { fshCard(r.dataset.fk); return; }
+    const st = e.target.closest('[data-step]');
+    if (st && !st.disabled && FS.f) {
+      const k = +st.dataset.step;
+      if (k === 1) { fshFind(); focusQuiet($('#fshQ')); return; }
+      FS.step = k; stepsSync('card');
+      const t = k === 2 ? $('#fshCard .fk-map, #fshCard .fk-route') : $('#fshCard .fk-ev');
+      if (t) t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    }
+  });
+  $('#fsh').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); fshClose(); return; }
+    if (e.key !== 'Tab') return;
+    const F = [...$('#fshPanel').querySelectorAll('button:not([disabled]), input, [href]')].filter(x => x.offsetParent !== null);
+    if (!F.length) return;
+    if (e.shiftKey && document.activeElement === F[0]) { e.preventDefault(); F[F.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === F[F.length - 1]) { e.preventDefault(); F[0].focus(); }
+  });
+
+  /* --- بطاقة الأسرة: رحلتها ودليل نسبها، قابلة للمشاركة --- */
+  const MED_PT = (() => { const q = D.places.find(x => x.p === 'المدينة المنورة' && x.x != null); return q ? [q.x, q.y] : null; })();
+  function famRoute(f) {
+    const pts = routePts(f);
+    if (pts.length < 2 && MED_PT) pts.unshift(MED_PT);
+    return pts.length >= 2 ? pts : [];
+  }
+  function famMapSVG(f) {
+    const pts = famRoute(f); if (!pts.length) return '';
+    const vb = fit(pts, 26, 110, 2.1), k = vb[2] / 360, a = pts[0], b = pts[pts.length - 1];
+    const mid = pts.slice(1, -1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${2.4 * k}" fill="#e4bb62" opacity=".8"/>`).join('');
+    return `<svg class="fk-map" viewBox="${vb.map(v => v.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="رحلة الأسرة على الخريطة">
+      <path d="${D.land}" fill="rgba(159,216,198,.10)" stroke="rgba(159,216,198,.28)" stroke-width="${0.6 * k}"/>
+      <path d="${curve(pts)}" fill="none" stroke="#e4bb62" stroke-width="${2.2 * k}" stroke-dasharray="${5 * k} ${4 * k}" stroke-linecap="round"/>
+      ${mid}<circle cx="${a[0]}" cy="${a[1]}" r="${10 * k}" fill="#e4bb62" opacity=".2"/><circle cx="${a[0]}" cy="${a[1]}" r="${3.6 * k}" fill="#e4bb62"/>
+      <circle cx="${b[0]}" cy="${b[1]}" r="${11 * k}" fill="#5fd3b8" opacity=".22"/><circle cx="${b[0]}" cy="${b[1]}" r="${4 * k}" fill="#5fd3b8"/></svg>`;
+  }
+  function famFrom(f) { return f.o && f.o.p ? [f.o.p, 'الأصل'] : ['المدينة', 'منطلق الأنصار']; }
+  function famTo(f) { const L = nowPlaces(f); return L.length ? [placesTxt(L), 'اليوم'] : ['', '']; }
+  function fshCard(fid) {
+    const f = byId[fid]; if (!f) return;
+    FS.f = f; FS.step = 2; FS.img = null;
+    const ev = EVOf(f.bs), [o1, o2] = famFrom(f), [t1, t2] = famTo(f);
+    const kids = D.fams.filter(x => x.par === f.id), parent = f.par && byId[f.par];
+    const gs = f.gs && f.gs !== 'مدوّنات ووثائق تاريخية عن الأسرة.' ? f.gs : '';
+    const why = [ev.d, f.bn, gs].filter(Boolean).filter((x, i, A) => A.indexOf(x) === i).join(' ');
+    const subsTxt = (f.subs || []).filter(n => !kids.some(k => k.n === n));
+    $('#fshCard').innerHTML = `<button type="button" class="fk-back" data-step="1">→ كل الأسر</button>
+      <article class="fk" aria-labelledby="fkName">
+        <span class="fk-stamp">أطلس الأنصار</span>
+        <span class="fk-tb">${esc([f.t, f.b, f.sub].filter(Boolean).join(' · ') || 'الأنصار')}</span>
+        <h3 id="fkName" tabindex="-1">${esc(f.n)}</h3>
+        ${f.c ? `<span class="fk-anc">الجدّ المذكور: ${esc(f.c)}</span>` : ''}
+        ${famMapSVG(f)}
+        <div class="fk-route"><span><b>${esc(o1)}</b>${esc(o2)}</span><span class="ln" aria-hidden="true"></span><span>${t1 ? `<b>${esc(t1)}</b>${esc(t2)}` : '<b>اليوم</b>بالتواصل مع الأسرة'}</span></div>
+        <div class="fk-ev">${evBadge(f)}<br><b>كيف عرفنا؟</b> ${esc(why || 'لم يُذكر تفصيل الدليل بعد.')}${f.dis ? ' <b>تنبيه:</b> اختُلف في نسبها بين المصادر.' : ''}</div>
+      </article>
+      <div class="fk-share"><button type="button" id="fkShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>شاركها مع العائلة</button><button type="button" class="sec" id="fkCopy">انسخ الرابط</button></div>
+      <p class="fk-note" id="fkNote" aria-live="polite"></p>
+      <div class="fk-next">
+        <button type="button" id="fkMap">رحلتها على الخريطة <span>افتح ‹</span></button>
+        <button type="button" id="fkFull">الملف الكامل: النسب والمواضع والأعلام <span>افتح ‹</span></button>
+        ${parent ? `<div class="fk-br"><h4>فرع من</h4><div class="li"><button type="button" data-fk="${esc(parent.id)}">${esc(parent.n)}</button></div></div>` : ''}
+        ${kids.length || subsTxt.length ? `<div class="fk-br"><h4>فروعها (${AR(kids.length + subsTxt.length)})</h4><div class="li">${kids.map(k => `<button type="button" data-fk="${esc(k.id)}">${esc(k.n)}</button>`).join('')}${subsTxt.map(n => `<span>${esc(n)}</span>`).join('')}</div></div>` : ''}
+      </div>`;
+    $('#fshFind').hidden = true; $('#fshCard').hidden = false;
+    stepsSync('card');
+    $('#fshBody').scrollTop = 0;
+    focusQuiet($('#fkName'));
+    try { history.replaceState(null, '', '#' + famHashKey8(f.id)); } catch (e) { /* بيئة مقيّدة */ }
+    $('#fkMap').addEventListener('click', () => { fshClose(); openFam(f.id); });
+    $('#fkFull').addEventListener('click', () => { fshClose(); openFamLayer(f.id); });
+    $('#fkShare').addEventListener('click', () => famShare(f));
+    $('#fkCopy').addEventListener('click', () => famCopy(f, $('#fkCopy')));
+    famImage(f).then(b => { if (FS.f === f && b && typeof File === 'function') FS.img = new File([b], 'atlas-ansar-' + f.id + '.png', { type: 'image/png' }); }, () => {});
+  }
+  const famURL = f => location.origin + location.pathname + '#' + famHashKey8(f.id);
+  function famCopy(f, btn) {
+    const url = famURL(f), note = $('#fkNote');
+    const ok = () => { if (btn) { const t = btn.textContent; btn.textContent = 'تم نسخ الرابط'; setTimeout(() => { btn.textContent = t; }, 2000); } if (note) note.textContent = 'نُسخ رابط الأسرة، ألصقه حيث تشاء.'; };
+    const no = () => { if (note) note.textContent = url; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, no); else no();
+  }
+  function famShare(f) {
+    const url = famURL(f), text = `${f.n}: من أسر الأنصار، ودليل نسبها في «أطلس الأنصار»`;
+    if (navigator.share) {
+      const d = { title: f.n, text, url };
+      try { if (FS.img && navigator.canShare && navigator.canShare({ files: [FS.img] })) d.files = [FS.img]; } catch (e) { /* لا مشاركة ملفات */ }
+      navigator.share(d).catch(e => { if (!e || e.name !== 'AbortError') famCopy(f, $('#fkShare')); });
+      return;
+    }
+    famCopy(f, null);
+  }
+  /* صورة للمشاركة: اسم الأسرة ورحلتها ودليلها، بألوان الموقع */
+  function famImage(f) {
+    return new Promise((res, rej) => {
+      try {
+        const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+        const x = c.getContext('2d'); if (!x || !c.toBlob) { rej(); return; }
+        const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0f2a23'); g.addColorStop(1, '#06100d');
+        x.fillStyle = g; x.fillRect(0, 0, W, H);
+        const R = { x: 60, y: 520, w: 960, h: 440 }, pts = famRoute(f);
+        if (pts.length && typeof Path2D !== 'undefined') {
+          const vb = fit(pts, 30, 120, R.w / R.h), sc = R.w / vb[2];
+          x.save(); x.beginPath(); x.rect(R.x, R.y, R.w, R.h); x.clip();
+          x.setTransform(sc, 0, 0, sc, R.x - vb[0] * sc, R.y - vb[1] * sc);
+          x.fillStyle = 'rgba(159,216,198,.12)'; x.strokeStyle = 'rgba(159,216,198,.3)'; x.lineWidth = 1.2 / sc;
+          const land = new Path2D(D.land); x.fill(land); x.stroke(land);
+          x.setLineDash([16 / sc, 12 / sc]); x.lineCap = 'round'; x.strokeStyle = '#e4bb62'; x.lineWidth = 6 / sc; x.stroke(new Path2D(curve(pts))); x.setLineDash([]);
+          const dot = (p, col, r) => { x.globalAlpha = .25; x.fillStyle = col; x.beginPath(); x.arc(p[0], p[1], r * 2.6 / sc, 0, 6.2832); x.fill(); x.globalAlpha = 1; x.beginPath(); x.arc(p[0], p[1], r / sc, 0, 6.2832); x.fill(); };
+          dot(pts[0], '#e4bb62', 11); dot(pts[pts.length - 1], '#5fd3b8', 12);
+          x.restore();
+        }
+        const FD = 'ThmDisplay, "Reem Kufi", Amiri, serif', FB = 'ThmSans, Almarai, sans-serif';
+        x.direction = 'rtl'; x.textAlign = 'right'; x.textBaseline = 'alphabetic';
+        const fitFont = (t, w, size, fam, wt) => { let s = size; x.font = `${wt} ${s}px ${fam}`; while (x.measureText(t).width > w && s > 28) { s -= 2; x.font = `${wt} ${s}px ${fam}`; } };
+        x.fillStyle = '#5fd3b8'; x.font = `700 34px ${FB}`; x.fillText('أطلس الأنصار', W - 70, 120);
+        x.fillStyle = '#9fe0cf'; fitFont([f.t, f.b].filter(Boolean).join(' · '), 940, 38, FB, 700); x.fillText([f.t, f.b].filter(Boolean).join(' · '), W - 70, 240);
+        x.fillStyle = '#ffffff'; fitFont(f.n, 940, 92, FD, 700); x.fillText(f.n, W - 70, 350);
+        if (f.c) { x.fillStyle = '#b9cdc6'; fitFont('الجدّ المذكور: ' + f.c, 940, 34, FB, 400); x.fillText('الجدّ المذكور: ' + f.c, W - 70, 420); }
+        const [o1] = famFrom(f), [t1] = famTo(f), route = t1 ? `${o1} ← ${t1}` : o1;
+        x.fillStyle = '#eef6f2'; fitFont(route, 940, 40, FB, 700); x.fillText(route, W - 70, 1040);
+        const ev = EVOf(f.bs);
+        x.font = `700 34px ${FB}`; const ew = x.measureText(ev.l).width + 60;
+        x.fillStyle = 'rgba(228,187,98,.16)'; x.beginPath(); if (x.roundRect) x.roundRect(W - 70 - ew, 1092, ew, 64, 32); else x.rect(W - 70 - ew, 1092, ew, 64); x.fill();
+        x.fillStyle = '#e4bb62'; x.fillText(ev.l, W - 100, 1136);
+        x.fillStyle = '#9fe0cf'; x.font = `500 30px ${FB}`; x.fillText('رحلة الأسرة ودليل نسبها في الأطلس', W - 70, 1260);
+        x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#5fd3b8'; x.font = `700 30px ${FB}`; x.fillText(location.host || 'alansar-atlas.com', 70, 1260);
+        c.toBlob(b => b ? res(b) : rej(), 'image/png');
+      } catch (e) { rej(e); }
+    });
+  }
+
+  /* --- الشريط السفلي على الجوال --- */
+  (function dockInit() {
+    const dock = $('#dock'); if (!dock) return;
+    dock.addEventListener('click', e => {
+      const b = e.target.closest('[data-dk]'); if (!b) return;
+      const k = b.dataset.dk;
+      if (k === 'fams') fshOpen();
+      else if (k === 'map') openMap('all');
+      else if (k === 'tree') goSec('h-tree');
+      else if (k === 'lib') goSec('h-lib');
+    });
+    const hero = $('header.hero');
+    if ('IntersectionObserver' in window && hero) {
+      new IntersectionObserver(es => es.forEach(e => document.body.classList.toggle('hero-in', e.isIntersecting && e.intersectionRect.height > innerHeight * 0.35)),
+        { threshold: [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1] }).observe(hero);
+      const mark = { 'h-tree': 'tree', 'h-lib': 'lib' }, on = new Set();
+      const spy = new IntersectionObserver(es => {
+        es.forEach(e => { const k = mark[e.target.querySelector('h2').id]; if (e.isIntersecting) on.add(k); else on.delete(k); });
+        dock.querySelectorAll('[data-dk]').forEach(b => b.setAttribute('aria-current', String(on.has(b.dataset.dk))));
+      }, { rootMargin: '-40% 0px -50% 0px' });
+      Object.keys(mark).forEach(id => { const h = document.getElementById(id); if (h && h.closest('section')) spy.observe(h.closest('section')); });
+    } else document.body.classList.add('hero-in');
+  })();
+
+  /* --- الخريطة: قصص جاهزة، وشرح لكل مصطلح --- */
+  const PIN_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>';
+  const CLK_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  $('#lpre').innerHTML = [
+    ['today', PIN_I + 'أين هم اليوم؟', 'L6', 'sel'],
+    ['prophet', CLK_I + 'في زمن النبي ﷺ', 'L2 L3', 'sel'],
+    ['out', 'من المدينة إلى الأندلس', 'L5', 'sel'],
+    ['journeys', 'رحلات الأسر', 'L4 L6', 'all'],
+    ['roots', 'الأصل في اليمن', 'L1 L2', 'sel'],
+    ['all', 'الكل', D.layers.map(l => l.key).join(' '), 'sel'],
+  ].map(([k, l, lay, r]) => `<button type="button" data-pre="${k}" data-lay="${lay}" data-route="${r}" aria-pressed="false">${l}</button>`).join('');
+  function presetApply(k) {
+    const b = $(`#lpre [data-pre="${k}"]`); if (!b) return;
+    tlStop();
+    LS.lay = new Set(b.dataset.lay.split(' ')); LS.era = 'all'; LS.year = 15; LS.yfrom = 0; LS.undated = true; LS.src = 'all';
+    $('#year').value = 15; $('#yfrom').value = 0; $('#undated').checked = true;
+    $$('#srcmode button').forEach(x => x.classList.toggle('on', x.dataset.s === 'all'));
+    LS3.route = b.dataset.route; $$('#routemode button').forEach(x => x.classList.toggle('on', x.dataset.r === LS3.route));
+    resetView6(); drawLayerChips(); drawEraChips(); drawMaps();
+  }
+  $('#lpre').addEventListener('click', e => { const b = e.target.closest('[data-pre]'); if (b) presetApply(b.dataset.pre); });
+  const TERMS = {
+    color: '<dl><div><dt>المرحلة:</dt> <dd>لكل مرحلة من القصة لون، من الأصل في اليمن إلى اليوم.</dd></div><div><dt>كيف عرفنا؟</dt> <dd>اللون بحسب دليل نسب الأسرة: وثيقة، أو كتاب، أو رواية الأسرة.</dd></div><div><dt>هل ما زالوا هناك؟</dt> <dd>يفرّق بين مكان تسكنه الأسرة اليوم، ومكان كانت فيه قديمًا.</dd></div></dl>',
+    stages: () => `<dl>${D.layers.map(l => `<div><dt>${esc(l.short)}:</dt> <dd>${esc(String(l.name || '').split('—').pop().trim())}${l.era ? ' · ' + esc(l.era) : ''}</dd></div>`).join('')}</dl>`,
+  };
+  $('#layerchips').insertAdjacentHTML('beforebegin', '<div class="lrow"><span class="lpre-l" style="margin:0">المراحل</span><button type="button" class="termq" data-term="stages" aria-label="ما هذه المراحل؟" aria-expanded="false">؟</button></div>');
+  $('#lctl').addEventListener('click', e => {
+    const b = e.target.closest('[data-term]'); if (!b) return;
+    const row = b.closest('.lrow'), open = b.getAttribute('aria-expanded') === 'true';
+    $$('#lctl .termtip').forEach(t => t.remove()); $$('#lctl [data-term]').forEach(x => x.setAttribute('aria-expanded', 'false'));
+    if (open) return;
+    const t = TERMS[b.dataset.term];
+    row.insertAdjacentHTML('afterend', `<div class="termtip" role="note">${typeof t === 'function' ? t() : t}</div>`);
+    b.setAttribute('aria-expanded', 'true');
+  });
+
+  /* --- روابط مباشرة: #story و#fams و#research و#journey --- */
+  setTimeout(() => {
+    const h = HASH0;
+    if (h === '#story') storyOpen(0);
+    else if (h === '#fams' || h === '#families') fshOpen();
+    else if (h === '#research') researchOpen();
+    else if (h === '#journey') unfoldSalt(true);
+  }, 300);
+
   /* البداية: فجرٌ يتسلل من المدينة، ثم تمتد الهجرات إلى كل قُطر تسكنه أسر الأنصار اليوم */
   function heroLightInit() {
     const cv = $('#hlCv'); if (!cv || !cv.getContext) return;
@@ -3040,7 +3474,7 @@ function landHas(mask, x, y, dpr) {
     const BY0 = Math.min(...PL.map(q => q.y)) - 26, BY1 = Math.max(...PL.map(q => q.y)) + 26;
     const BW = BX1 - BX0, BH = BY1 - BY0;
     const LAND = new Path2D(D.land);
-    const T0 = performance.now();
+    let T0 = performance.now();
     let W = 1, H = 1, dpr = 1, S = 1, OX = 0, OY = 0, dots = [], maxD = 1, ox0 = 0, oy0 = 0, arcs = [], PLC = [], END = DAWN + 4, vis = true, raf = 0;
     const toC = q => [OX + (q.x - BX0) * S, OY + (q.y - BY0) * S];
     const tNow = now => (now - T0) / 1000;
@@ -3056,9 +3490,10 @@ function landHas(mask, x, y, dpr) {
       const r = host.getBoundingClientRect();
       W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(2, window.devicePixelRatio || 1);
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-      if (W >= 720) { S = Math.min((W * 0.94) / BW, (H * 0.46) / BH); OX = (W - BW * S) / 2; OY = H - BH * S - H * 0.03; }
-      else { S = Math.min((W * 0.96) / BW, (H * 0.42) / BH); OX = (W - BW * S) / 2; OY = H * 0.5; }
+      if (W >= 720) { S = Math.min((W * 0.94) / BW, (H * (HS.on ? 0.6 : 0.46)) / BH); OX = (W - BW * S) / 2; OY = H - BH * S - H * 0.03; }
+      else { S = Math.min((W * 0.96) / BW, (H * 0.42) / BH); OX = (W - BW * S) / 2; OY = HS.on ? 96 : H * 0.5; }
       [ox0, oy0] = toC(origin);
+      host.style.setProperty('--hs-mb', Math.round(OY + BH * S) + 'px');
       const mask = landMask(LAND, [S * dpr, 0, 0, S * dpr, (OX - BX0 * S) * dpr, (OY - BY0 * S) * dpr], cv.width, cv.height);
       dots = [];
       const g = W >= 720 ? 4 : 3;
@@ -3120,7 +3555,7 @@ function landHas(mask, x, y, dpr) {
           const la = Math.max(0, Math.min(1, (t - a.at - 2.4) / 0.6));
           const w = ctx.measureText(a.k).width;
           const right = a.to[0] < ox0 && a.to[0] - w - 9 > 6;
-          if (!a.big) { ctx.globalAlpha = 1; ctx.fillStyle = '#e4bb62'; ctx.beginPath(); ctx.arc(a.to[0], a.to[1], 3.4, 0, 6.2832); ctx.fill(); continue; }
+          if (!a.big || HS.on) { ctx.globalAlpha = 1; ctx.fillStyle = '#e4bb62'; ctx.beginPath(); ctx.arc(a.to[0], a.to[1], 3.4, 0, 6.2832); ctx.fill(); continue; }
           ctx.globalAlpha = la; ctx.fillStyle = '#e4bb62';
           ctx.beginPath(); ctx.arc(a.to[0], a.to[1], 3.4, 0, 6.2832); ctx.fill();
           ctx.fillStyle = '#eef6f2'; ctx.textAlign = right ? 'right' : 'left';
@@ -3134,8 +3569,64 @@ function landHas(mask, x, y, dpr) {
       ctx.beginPath(); ctx.arc(ox0, oy0, 26 + 8 * pulse, 0, 6.2832); ctx.fill();
       ctx.fillStyle = '#fff6df'; ctx.beginPath(); ctx.arc(ox0, oy0, 3.4, 0, 6.2832); ctx.fill();
       ctx.font = '700 14px ThmDisplay, Reem Kufi, Amiri, sans-serif'; ctx.fillStyle = '#e4bb62';
+      if (HS.on) { drawStory(now); ctx.globalAlpha = 1; return; }
       if (W >= 720) { ctx.textAlign = 'right'; halo('المدينة المنورة', ox0 - 12, oy0 + 5); }
       else { ctx.textAlign = 'center'; halo('المدينة المنورة', ox0, oy0 + 26); }
+      ctx.globalAlpha = 1;
+    }
+
+    /* القصة: تخفت الخريطة، وتضيء المحطة وحدها: من أين جاؤوا، وإلى أين خرجوا */
+    const geoC = g => toC({ x: (g[0] + 20) * 8.5, y: (48 - g[1]) * 10 });
+    function storyLabel(txt, x, y, placed, col) {
+      const w = ctx.measureText(txt).width + 6, h = 16;
+      const cand = x < ox0 ? [[x - 8, y + 4, 'right'], [x, y - 10, 'center'], [x, y + 18, 'center'], [x + 8, y + 4, 'left']] : [[x + 8, y + 4, 'left'], [x, y - 10, 'center'], [x, y + 18, 'center'], [x - 8, y + 4, 'right']];
+      for (const [lx, ly, al] of cand) {
+        const x0 = al === 'right' ? lx - w : al === 'center' ? lx - w / 2 : lx, y0 = ly - 12;
+        if (x0 < 4 || x0 + w > W - 4) continue;
+        if (placed.some(r => x0 < r[0] + r[2] && x0 + w > r[0] && y0 < r[1] + r[3] && y0 + h > r[1])) continue;
+        placed.push([x0, y0, w, h]); ctx.textAlign = al; ctx.fillStyle = col; halo(txt, lx, ly); return;
+      }
+    }
+    function glowAt(x, y, col, r, a) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
+      g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = a * 0.55; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 4, 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+    }
+    function drawStory(now) {
+      const s = STORY7[HS.i]; if (!s) return;
+      const el = RM ? 99 : (now - HS.t0) / 1000, u = Math.min(1, el / 1.5), e = ease(u);
+      const placed = [];
+      if (s.go !== 'today') { ctx.globalAlpha = 0.72; ctx.fillStyle = '#06100d'; ctx.fillRect(0, 0, W, H); }
+      ctx.font = '700 13px ThmDisplay, Reem Kufi, Amiri, sans-serif';
+      const M = [ox0, oy0], P = (s.pts || []).map(g => ({ xy: geoC(g), k: g[2] }));
+      if (s.go === 'today') {
+        ctx.fillStyle = '#e4bb62';
+        PLC.forEach((q, j) => { const g = 0.5 + 0.5 * Math.sin(el * 2 + j * 0.7); ctx.globalAlpha = 0.25 + 0.35 * g * e; ctx.beginPath(); ctx.arc(q.xy[0], q.xy[1], 2.4 + 2.2 * g * e, 0, 6.2832); ctx.fill(); });
+      }
+      if (s.go === 'scatter') {
+        for (let j = 0; j < 14; j++) {
+          const a = j * 0.4488 + 0.2, L = (34 + (j * 37) % 40) * Math.max(0.6, S * 1.4), r0 = 10;
+          const x0 = ox0 + Math.cos(a) * r0, y0 = oy0 + Math.sin(a) * r0, x1 = ox0 + Math.cos(a) * (r0 + L * e), y1 = oy0 + Math.sin(a) * (r0 + L * e);
+          const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(240,160,120,.9)'); g.addColorStop(1, 'rgba(240,160,120,0)');
+          ctx.globalAlpha = 1; ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        }
+      }
+      P.forEach((p, j) => {
+        const f = s.go === 'in' || s.go === 'link' ? bez(p.xy, M) : bez(M, p.xy);
+        if (s.go === 'link') { ctx.setLineDash([4, 5]); strokeCurve(f, 0, e, s.col, 0.85, 1.6); ctx.setLineDash([]); }
+        else {
+          strokeCurve(f, 0, e, s.col, 0.95, 2);
+          if (u >= 1 && !RM) { const v = ((el - 1.5) / 2.4 + j * 0.17) % 1; const [hx, hy] = f(v); glowAt(hx, hy, '#fff6df', 1.8, 0.9); }
+        }
+        if (e > 0.6) glowAt(p.xy[0], p.xy[1], s.col, 3.4, Math.min(1, (e - 0.6) / 0.4));
+      });
+      if (s.ring) { const g = (el % 2.2) / 2.2; ctx.globalAlpha = (1 - g) * 0.8; ctx.strokeStyle = s.col; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(ox0, oy0, 8 + 34 * g, 0, 6.2832); ctx.stroke(); }
+      glowAt(ox0, oy0, s.go === 'scatter' ? '#f0a078' : '#fff6df', 4, 1);
+      ctx.globalAlpha = 1; ctx.font = '700 14px ThmDisplay, Reem Kufi, Amiri, sans-serif';
+      storyLabel(s.med || 'المدينة', ox0, oy0, placed, '#e4bb62');
+      ctx.font = '700 13px ThmDisplay, Reem Kufi, Amiri, sans-serif';
+      if (e > 0.6) { ctx.globalAlpha = Math.min(1, (e - 0.6) / 0.4); P.forEach(p => storyLabel(p.k, p.xy[0], p.xy[1], placed, '#eef6f2')); }
       ctx.globalAlpha = 1;
     }
 
@@ -3144,13 +3635,14 @@ function landHas(mask, x, y, dpr) {
       // لا رسم خلف نافذة الخريطة المفتوحة: تبقى قدرة الجهاز لحركة الخريطة
       if (!vis || !document.getElementById('sheet').hidden) return;
       draw(now);
-      if (!RM && tNow(now) < END) raf = requestAnimationFrame(frame);
+      if (!RM && (tNow(now) < END || HS.on)) raf = requestAnimationFrame(frame);
     }
     function kick() { if (!raf && vis && !RM) raf = requestAnimationFrame(frame); }
     addEventListener('atlas:mapclose', kick);
     function refresh() { layout(); draw(performance.now()); kick(); }
 
     host.addEventListener('pointermove', e => {
+      if (HS.on) { tip.hidden = true; return; }
       const r = host.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, now = tNow(performance.now());
       let best = null, bd = 16;
       for (const a of arcs) {
@@ -3168,6 +3660,10 @@ function landHas(mask, x, y, dpr) {
       tip.style.left = best.at[0] + 'px'; tip.style.top = best.at[1] + 'px';
     });
     host.addEventListener('pointerleave', () => { tip.hidden = true; });
+    /* واجهة للقصة: تبدأ من صورة الخريطة كاملة، ويُعاد الرسم عند كل محطة */
+    HL.refresh = () => { if (HS.on && tNow(performance.now()) < END) T0 = performance.now() - END * 1000; refresh(); };
+    HL.kick = () => { draw(performance.now()); kick(); };
+    HL.vis = () => vis;
     if ('IntersectionObserver' in window) new IntersectionObserver(es => { vis = es[0].isIntersecting; if (vis) kick(); }).observe(host);
     if ('ResizeObserver' in window) new ResizeObserver(refresh).observe(host);
     else window.addEventListener('resize', refresh);
@@ -3728,7 +4224,7 @@ function landHas(mask, x, y, dpr) {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const wrap = document.querySelector('.wrap');
     const bar = document.querySelector('.bar');
-    const secs = [...document.querySelectorAll('.wrap > section')].filter(s => s.querySelector('h2[id]'));
+    const secs = [...document.querySelectorAll('.wrap > section')].filter(s => s.querySelector('h2[id]') && !s.classList.contains('fold'));
     if (!wrap || !bar || !secs.length) return;
     const nav = document.createElement('nav');
     nav.className = 'secnav';
@@ -3741,7 +4237,7 @@ function landHas(mask, x, y, dpr) {
       const h = s.querySelector('h2');
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = h.textContent.trim();
+      b.textContent = h.dataset.nav || h.textContent.trim();
       b.dataset.sec = h.id;
       b.addEventListener('click', () => {
         const top = s.getBoundingClientRect().top + scrollY - (nav.offsetHeight + bar.offsetHeight + 14);
@@ -3792,7 +4288,7 @@ function landHas(mask, x, y, dpr) {
   function openFamFromHash(delay) {
     const m = location.hash.match(/^#fam-(.+)$/); if (!m) return;
     const f = D.fams.find(x => famHashKey8(x.id) === location.hash.slice(1)); if (!f) return;
-    setTimeout(() => openFamLayer(f.id), delay);
+    setTimeout(() => fshOpen(f.id), delay);
   }
   openFamFromHash(350);
   /* رابط أسرة يُفتح والصفحة مفتوحة أصلًا: يتغير الرابط فقط، فتُفتح البطاقة هنا */
@@ -4134,6 +4630,6 @@ function landHas(mask, x, y, dpr) {
     }).observe(host);
     (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(layout, layout);
   }
-  saltInit();
+  if (!$('#h-open') || !$('#h-open').classList.contains('fold')) { saltReady = true; saltInit(); }
 
 })();
