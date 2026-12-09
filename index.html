@@ -144,11 +144,12 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
       <button type="button" class="door" id="heroMap" data-door="research"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></i><b>للباحثين</b></button>
     </div>
     <div class="hs" id="hs" hidden>
-      <div class="hs-bar"><span class="hs-k">قصة الأنصار</span><div class="hs-prog" id="hsProg" aria-hidden="true"></div><button type="button" class="hs-ic" id="hsPP" aria-pressed="false" aria-label="أوقف التقدّم التلقائي">❚❚</button><button type="button" class="hs-ic" id="hsX" aria-label="أغلق القصة">✕</button></div>
+      <div class="hs-bar"><span class="hs-k">قصة الأنصار</span><div class="hs-prog" id="hsProg" aria-hidden="true"></div><button type="button" class="hs-ic" id="hsSnd" hidden aria-pressed="true" aria-label="أسكت صوت الراوي"></button><button type="button" class="hs-ic" id="hsPP" aria-pressed="false" aria-label="أوقف التقدّم التلقائي">❚❚</button><button type="button" class="hs-ic" id="hsX" aria-label="أغلق القصة">✕</button></div>
       <div class="hs-card" id="hsCard" role="region" aria-label="محطة من قصة الأنصار" aria-live="polite">
         <span class="hs-era" id="hsEra"></span>
         <b class="hs-t" id="hsT"></b>
         <p class="hs-p" id="hsP"></p>
+        <details class="hs-say" id="hsSay" hidden><summary>نص الراوي</summary><p id="hsSayP"></p></details>
         <div class="hs-acts" id="hsActs"></div>
       </div>
     </div>

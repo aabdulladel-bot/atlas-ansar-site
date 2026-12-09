@@ -3072,44 +3072,106 @@ function landHas(mask, x, y, dpr) {
   }
 
   /* --- القصة على الخريطة المضيئة --- */
+  /* «المجلس»: القصة بصوت راوٍ. كل محطة تسجيل في assets/majlis/ بترتيب المحطات، وتنتقل المحطة حين ينتهي صوتها.
+     وما دامت القائمة فارغة تبقى القصة صامتة كما هي، ويبقى زر الصوت مخفيًا */
+  const MAJLIS = { files: [] };
+  /* نص الراوي: يظهر لمن لا يسمع، ويطابق التسجيل */
+  const SAY7 = [
+    'قبل الإسلام بقرون، كانت الأزد في اليمن. ولمّا تصدّع سدّ مأرب تفرّقوا في البلاد، وطلع منهم الأوس والخزرج، أبناء حارثة بن ثعلبة. مشوا شمال لين وصلوا يثرب، واحة نخل وماء، فنزلوها وبنوا فيها آطامهم، وصارت ديارهم. ومن هنا تبدأ القصة.',
+    'مرّت السنين، وبين الأوس والخزرج حروب طويلة. وفي موسم الحج لقي نفرٌ منهم النبي صلى الله عليه وسلم عند العقبة في منى، فسمعوا منه وآمنوا. ورجعوا السنة اللي بعدها اثنا عشر رجلًا فبايعوه، وبعدها بسنة جاه ثلاثة وسبعون رجلًا وامرأتان، فبايعوه على النصرة، ودعوه إلى مدينتهم.',
+    'وهاجر النبي صلى الله عليه وسلم من مكة إلى يثرب، وصار اسمها المدينة. واستقبل أهلها المهاجرين اللي تركوا بيوتهم وأموالهم، وآخى النبي بينهم، فقاسموهم البيوت والنخل والمال. وسمّاهم الله في كتابه الأنصار، وقال عنهم النبي: لولا الهجرة لكنت امرأً من الأنصار.',
+    'وبعد وفاة النبي ما بقي الأنصار كلهم في المدينة. طلعوا مع الفتوح، وما طلعوا مقاتلين بس، طلعوا معلّمين وقضاة. عبادة بن الصامت يعلّم القرآن في الشام ويقضي في فلسطين، وأبو الدرداء قاضي دمشق، وقرظة بن كعب يعلّم أهل الكوفة. وأبو أيوب الأنصاري وصل أسوار القسطنطينية، ودُفن عندها.',
+    'وفي سنة ثلاث وستين صارت وقعة الحرّة. دخل جيش يزيد المدينة، وكان عبد الله بن حنظلة في مقدّمة الأنصار، فقُتل هو وعدد من عياله. وعدّ خليفة بن خياط من قتلى الأنصار مئة وثلاثة وسبعين. بيوتٌ فقدت رجالها، وكثير ممن بقي تفرّقوا في البلاد.',
+    'ومع القرون تجذّرت أسر الأنصار بعيد عن المدينة. في الأندلس صاروا من أكثر القبائل، وانتسب بنو الأحمر ملوك غرناطة إلى الخزرج. وتعجّب المؤرخ ابن سعيد المغربي: النسب الأنصاري قليل في المدينة، وكثير في الأندلس. وفي المغرب واليمن ونجد والسودان بقيت أسر تحفظ نسبها، جيلًا بعد جيل.',
+    'واليوم يجمع هذا الأطلس أكثر من مئة وستين أسرة في أكثر من عشرين دولة، تنتسب كلها إلى الأنصار. وكل أسرة معها دليلها: وثيقة، أو كتاب، أو رواية الأسرة، ونقول لك بوضوح أيّها. دوّر على أسرتك، أو أي أسرة تعرفها، وشف رحلتها ودليلها. القصة ما خلصت.',
+  ];
+  const AU = { el: null, pre: null, ok: MAJLIS.files.length === STORY7.length, snd: true, cur: -1, dur: 0, blocked: false, err: false };
+  try { AU.snd = localStorage.getItem('atlas:mute') !== '1'; } catch (e) { /* تخزين محجوب */ }
+  const voiced = () => AU.ok && AU.snd && !AU.blocked && !AU.err;
+  function auEl() {
+    if (AU.el) return AU.el;
+    const a = AU.el = new Audio(); a.preload = 'auto';
+    a.addEventListener('loadedmetadata', () => { if (AU.cur === HS.i && isFinite(a.duration)) { AU.dur = a.duration; progSync(); } });
+    a.addEventListener('ended', () => {
+      if (!HS.on || AU.cur !== HS.i || !HS.auto || HS.i >= STORY7.length - 1) return;
+      clearTimeout(HS.timer); HS.timer = setTimeout(storyAdvance, 1200);
+    });
+    a.addEventListener('error', () => { if (!AU.ok) return; AU.err = true; sndSync(); storySchedule(); progSync(); });
+    return a;
+  }
+  function auPlay(fromStart) {
+    if (!voiced() || !HS.on || !HS.auto) return;
+    const a = auEl();
+    if (AU.cur !== HS.i) { AU.cur = HS.i; AU.dur = 0; a.src = MAJLIS.files[HS.i]; }
+    else if (fromStart) { try { a.currentTime = 0; } catch (e) { /* قبل التحميل */ } }
+    const p = a.play();
+    if (p && p.catch) p.catch(e => { if (e && e.name === 'AbortError') return; AU.blocked = true; sndSync(); storySchedule(); progSync(); });
+    const nx = MAJLIS.files[HS.i + 1];
+    if (nx) { if (!AU.pre) { AU.pre = new Audio(); AU.pre.preload = 'auto'; } AU.pre.src = nx; }
+  }
+  function auStop() { if (AU.el) AU.el.pause(); }
+  const SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+  const SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg>';
+  function sndSync() {
+    const b = $('#hsSnd'); if (!b) return;
+    b.hidden = !AU.ok || AU.err;
+    const on = voiced();
+    b.innerHTML = on ? SND_ON : SND_OFF;
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', on ? 'أسكت صوت الراوي' : 'اسمع صوت الراوي');
+  }
+  if (AU.ok) { const d = $('#heroStart .door-dur'); if (d) d.textContent = '٣ دقائق · بصوت راوٍ'; }
+  function progSync() {
+    const last = HS.i === STORY7.length - 1, v = voiced();
+    $('#hsProg').style.setProperty('--hsd', (v && AU.dur ? AU.dur + (last ? 0 : 1.2) : STAY) + 's');
+    $('#hsProg').innerHTML = STORY7.map((_, k) => `<i class="${k < HS.i ? 'done' : k === HS.i ? 'on' + (v ? (AU.dur ? '' : ' wait') : (last || !HS.auto ? ' still' : '')) : ''}"></i>`).join('');
+  }
   function storyRender() {
     const s = STORY7[HS.i], n = STORY7.length, last = HS.i === n - 1;
     $('#hsEra').innerHTML = `<em>${AR(HS.i + 1)} / ${AR(n)}</em>${esc(s.era)}`;
     $('#hsT').textContent = s.t;
     $('#hsP').textContent = s.p;
+    const say = $('#hsSay'); if (say) { say.hidden = !AU.ok; $('#hsSayP').textContent = SAY7[HS.i] || ''; }
     $('#hsActs').innerHTML = last
       ? '<button type="button" class="pri" data-hs="fams">تعرّف على أُسر الأنصار</button><button type="button" data-hs="again">أعد القصة</button><button type="button" data-hs="map" aria-label="خذ الدفة: افتح الخريطة واستكشفها بنفسك">خذ الدفة</button>'
       : `<button type="button" data-hs="prev"${HS.i ? '' : ' disabled'}>السابقة</button><button type="button" class="pri" data-hs="next">التالية ‹</button><button type="button" data-hs="map" aria-label="خذ الدفة: افتح الخريطة على هذه المحطة واستكشفها بنفسك">خذ الدفة</button>`;
-    $('#hsProg').style.setProperty('--hsd', STAY + 's');
-    $('#hsProg').innerHTML = STORY7.map((_, k) => `<i class="${k < HS.i ? 'done' : k === HS.i ? 'on' + (last || !HS.auto ? ' still' : '') : ''}"></i>`).join('');
+    progSync();
     const c = $('#hsCard'); c.classList.remove('swap'); void c.offsetWidth; c.classList.add('swap');
   }
   function ppSync() {
     const b = $('#hsPP');
     b.textContent = HS.auto ? '❚❚' : '▶';
     b.setAttribute('aria-pressed', String(!HS.auto));
-    b.setAttribute('aria-label', HS.auto ? 'أوقف التقدّم التلقائي' : 'شغّل التقدّم التلقائي');
+    b.setAttribute('aria-label', HS.auto ? (voiced() ? 'أوقف الراوي مؤقتًا' : 'أوقف التقدّم التلقائي') : (voiced() ? 'أكمل مع الراوي' : 'شغّل التقدّم التلقائي'));
     $('#hs').classList.toggle('paused', !HS.auto);
+  }
+  function storyPause() { HS.auto = false; clearTimeout(HS.timer); auStop(); ppSync(); if (!voiced()) progSync(); }
+  /* ينتقل إلى المحطة التالية إن كان الزائر ما زال يشاهد، وإلا يتوقف حتى يعود */
+  function storyAdvance() {
+    if (!HS.on) return;
+    if (HL.vis() && !document.hidden && $('#sheet').hidden && $('#fsh').hidden) storyGo(HS.i + 1);
+    else storyPause();
   }
   function storySchedule() {
     clearTimeout(HS.timer);
-    if (!HS.on || !HS.auto || HS.i >= STORY7.length - 1) return;
-    HS.timer = setTimeout(() => {
-      if (!HS.on) return;
-      if (HL.vis() && !document.hidden && $('#sheet').hidden && $('#fsh').hidden) storyGo(HS.i + 1);
-      else { HS.auto = false; ppSync(); storyRender(); }
-    }, STAY * 1000);
+    if (!HS.on || !HS.auto || HS.i >= STORY7.length - 1 || voiced()) return;
+    HS.timer = setTimeout(storyAdvance, STAY * 1000);
   }
   function storyGo(i) {
+    clearTimeout(HS.timer);
     HS.i = Math.max(0, Math.min(STORY7.length - 1, i));
     HS.t0 = performance.now();
-    storyRender(); HL.kick(); storySchedule();
+    if (AU.cur !== HS.i) AU.dur = 0;
+    auStop();
+    storyRender(); HL.kick();
+    if (voiced()) auPlay(true); else storySchedule();
   }
   function storyOpen(i) {
     markSeen();
     const hero = $('header.hero');
-    HS.on = true; HS.auto = !reduce;
-    hero.classList.add('hs-on'); $('#hs').hidden = false; ppSync();
+    HS.on = true; AU.err = false;
+    HS.auto = voiced() ? true : !reduce;
+    hero.classList.add('hs-on'); $('#hs').hidden = false; ppSync(); sndSync();
     HL.refresh();
     const bar = $('.bar'), top = hero.getBoundingClientRect().top + scrollY - ((bar ? bar.offsetHeight : 0) + 6);
     scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
@@ -3118,7 +3180,7 @@ function landHas(mask, x, y, dpr) {
   }
   function storyClose() {
     if (!HS.on) return;
-    HS.on = false; clearTimeout(HS.timer);
+    HS.on = false; clearTimeout(HS.timer); auStop();
     $('header.hero').classList.remove('hs-on'); $('#hs').hidden = true;
     HL.refresh();
     focusQuiet($('#heroStart'));
@@ -3128,12 +3190,27 @@ function landHas(mask, x, y, dpr) {
     const k = b.dataset.hs;
     if (k === 'next') storyGo(HS.i + 1);
     else if (k === 'prev') storyGo(HS.i - 1);
-    else if (k === 'again') { HS.auto = !reduce; ppSync(); storyGo(0); }
-    else if (k === 'fams') fshOpen();
-    else if (k === 'map') { HS.auto = false; ppSync(); storyRender(); clearTimeout(HS.timer); openMap('layers'); presetApply(STORY7[HS.i].map); }
+    else if (k === 'again') { HS.auto = voiced() ? true : !reduce; ppSync(); storyGo(0); }
+    else if (k === 'fams') { storyPause(); fshOpen(); }
+    else if (k === 'map') { storyPause(); progSync(); openMap('layers'); presetApply(STORY7[HS.i].map); }
     if (k === 'next' || k === 'prev' || k === 'again') focusQuiet($('#hsActs .pri') || b);
   });
-  $('#hsPP').addEventListener('click', () => { HS.auto = !HS.auto; ppSync(); storyRender(); storySchedule(); });
+  $('#hsPP').addEventListener('click', () => {
+    if (HS.auto) { storyPause(); return; }
+    HS.auto = true; ppSync();
+    if (voiced()) { const a = AU.el; if (a && AU.cur === HS.i && !a.ended && a.currentTime > 0) { const p = a.play(); if (p && p.catch) p.catch(() => {}); } else auPlay(true); }
+    else { progSync(); storySchedule(); }
+  });
+  $('#hsSnd').addEventListener('click', () => {
+    if (AU.blocked) { AU.blocked = false; AU.snd = true; } else AU.snd = !AU.snd;
+    try { localStorage.setItem('atlas:mute', AU.snd ? '0' : '1'); } catch (e) { /* تخزين محجوب */ }
+    clearTimeout(HS.timer); sndSync();
+    if (voiced()) { HS.auto = true; ppSync(); AU.dur = AU.el && AU.cur === HS.i && isFinite(AU.el.duration) ? AU.el.duration : 0; progSync(); auPlay(true); }
+    else { auStop(); ppSync(); progSync(); storySchedule(); }
+  });
+  /* يتوقف الراوي إذا غادر الزائر الصفحة أو مرّر بعيدًا عن الخريطة */
+  document.addEventListener('visibilitychange', () => { if (document.hidden && HS.on && HS.auto) storyPause(); });
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (HS.on && HS.auto && !es[0].isIntersecting) storyPause(); }, { threshold: 0 }).observe($('header.hero'));
   $('#hsX').addEventListener('click', storyClose);
   $('header.hero').addEventListener('keydown', e => {
     if (!HS.on) return;
