@@ -1326,3 +1326,10 @@ body.in-salt .minimap { opacity: 0; pointer-events: none; }
 }
 @media (max-width: 374px) { .fsh-steps button:not([aria-current]) { font-size: 0; gap: 0; } .fsh-steps button:not([aria-current]) em { font-size: 10px; } }
 .fk h3:focus { outline: none; }
+/* «المجلس»: زر الصوت ونص الراوي */
+.hs-ic svg { width: 17px; height: 17px; vertical-align: middle; }
+.hs-ic[hidden] { display: none; }
+.hs-say { margin-top: 8px; font-size: 13.5px; color: #c9d9d3; }
+.hs-say summary { cursor: pointer; color: #9fe0cf; font-weight: 700; font-size: 12.5px; list-style-position: inside; }
+.hs-say p { margin: 6px 0 0; line-height: 1.8; max-height: 9.5em; overflow-y: auto; }
+.hs-prog i.on.wait::after { animation: none; transform: scaleX(0); }
