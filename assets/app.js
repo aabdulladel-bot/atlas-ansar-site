@@ -3251,7 +3251,7 @@ function landHas(mask, x, y, dpr) {
   }
   const evBadge = f => { const v = EVOf(f.bs); return `<span class="evb ${v.c}"><i></i>${esc(v.l)}</span>`; };
   const nowPlaces = f => { const seen = new Set(); return f.s.filter(s => s.k === 'معاصر').map(s => s.b || s.p).filter(x => x && !seen.has(x) && seen.add(x)); };
-  const placesTxt = L => L.length ? L.slice(0, 2).join('، ') + (L.length > 2 ? ` و${AR(L.length - 2)} غيرها` : '') : '';
+  const placesTxt = L => L.length <= 3 ? L.join('، ') : L.slice(0, 2).join('، ') + ` و${AR(L.length - 2)} غيرها`;
 
   /* --- أُسر الأنصار: البحث --- */
   const qn = s => norm(s).toLowerCase().replace(/[^ء-ي0-9a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -3291,7 +3291,7 @@ function landHas(mask, x, y, dpr) {
     }
     const rows = L.slice(0, FS.n).map(f => {
       const now = placesTxt(nowPlaces(f));
-      const line = [f.t, f.b].filter(Boolean).join(' · ') + (now ? ` · اليوم في ${now}` : '');
+      const line = [f.t, f.b, now ? `اليوم في ${now}` : ''].filter(Boolean).join(' · ');
       return `<button type="button" class="fr" data-fk="${esc(f.id)}"><span><b>${esc(f.n)}</b><small>${esc(line)}</small>${evBadge(f)}</span><span class="go" aria-hidden="true">دليلها ‹</span></button>`;
     }).join('');
     $('#fshRes').innerHTML = rows + (L.length > FS.n ? `<button type="button" class="fsh-more" id="fshMore">اعرض ${AR(Math.min(40, L.length - FS.n))} أسرة أخرى</button>` : '');
@@ -3525,14 +3525,480 @@ function landHas(mask, x, y, dpr) {
     b.setAttribute('aria-expanded', 'true');
   });
 
-  /* --- روابط مباشرة: #story و#fams و#research و#journey --- */
+  /* --- روابط مباشرة: #story و#fams و#research و#journey و#ask=سؤال --- */
   setTimeout(() => {
     const h = HASH0;
     if (h === '#story') storyOpen(0);
     else if (h === '#fams' || h === '#families') fshOpen();
     else if (h === '#research') researchOpen();
     else if (h === '#journey') unfoldSalt(true);
+    else if (h === '#ask') askOpen();
+    else if (/^#ask=/.test(h)) { let v = ''; try { v = decodeURIComponent(h.slice(5)); } catch (e) { v = ''; } askOpen(v.slice(0, 200)); }
   }, 300);
+
+  /* --- «اسأل الأطلس»: سؤال بكلام الناس، يجيب عنه الأطلس من بياناته مباشرة، بلا ذكاء اصطناعي ولا خادم.
+     كل جواب يقول ما فهمه من السؤال، ويُعدّ من الأسر والسجلات نفسها، ثم يفتح الخريطة على ما سُئل عنه. --- */
+  const akAl = w => w.length > 3 ? w.replace(/^ال/, '') : w;
+  const akToks = s => qn(s).replace(/عبدال/g, 'عبد ال').split(' ').filter(Boolean);
+  const AKW = s => akToks(s).map(akAl).join(' ');
+  const akBase = s => String(s || '').split(/[(·،]/)[0].trim();
+  function akVars(w) {
+    const out = [akAl(w)]; let x = w;
+    for (let i = 0; i < 2; i++) {
+      if (/^لل/.test(x) && x.length > 4) x = 'ال' + x.slice(2);
+      else if (/^[وفبلك]/.test(x) && x.length > 3) x = x.slice(1);
+      else break;
+      out.push(akAl(x));
+    }
+    return out;
+  }
+  /* كلمات السؤال نفسها: لا تُحسب كيانات، ولا تُعدّ مجهولة */
+  const AK_STOP = new Set(AKW(['في من الى إلى على عن مع هل ما ماذا وش ايش إيش شو اللي الذي التي الذين هم هو هي كم عدد وين اين أين فين متى كيف ليش لماذا لم يا',
+    'انتشر انتشروا انتشرت ينتشر ينتشرون انتشار توزع توزعت توزيع يسكن يسكنون تسكن سكن ساكنين موجود موجودين موجودة يوجد توجد فيه فيها بها به مواطن اماكن أماكن مكان أين',
+    'اسر أسر اسرة أسرة الأسر عوايل عوائل عايلة عائلة عوائل بيت بيوت قبيلة قبائل قبايل الأنصار انصار أنصار انصاري الأنصاري الانصارية الأنصارية',
+    'ذرية احفاد أحفاد نسل ابناء أبناء ينتسب ينتسبون تنتسب منتسب منسوب نسبهم نسب اعرض اعرضها ابي ابغى أبغى ابغا اعرف أعرف ودي شي شيء كل جميع اكثر أكثر اقل أقل',
+    'اليوم الان الآن حاليا حالياً الحين ذحين معاصر المعاصر حالي قديما قديماً تاريخيا تاريخياً قديم زمان التاريخ',
+    'دليل الدليل اثبات إثبات يثبت ثبوت صحة صحيح مصدر مصادر وثيقة عرفتم تعرفون بني بنو بطن بطون الى و او أو ثم بعد غير ايضا أيضا كانوا كان كانت صار صاروا راحوا طلعوا خرجوا هاجروا هاجر'].join(' ')).split(' '));
+  const AK_NOW = new Set(AKW('اليوم الان الآن حاليا الحين ذحين معاصر حالي').split(' '));
+  const AK_OLD = new Set(AKW('قديما قديم تاريخيا زمان التاريخ').split(' '));
+  const AK_RANK = { where: 0, tribe: 1, belly: 2, anc: 3, fam: 4 };
+  /* مناطق تجمع مدنًا أو دولًا. المدن خارج القائمة لا تُنسب إلى منطقة. */
+  const AK_REG = [
+    { l: 'الشام', al: ['الشام', 'بلاد الشام'], cs: ['سوريا', 'لبنان', 'فلسطين', 'الأردن'], hn: ['الشام', 'دمشق', 'حمص', 'بيت المقدس', 'فلسطين', 'كفر قدوم', 'صيدا'] },
+    { l: 'الخليج', al: ['الخليج', 'الخليج العربي', 'دول الخليج'], cs: ['السعودية', 'الكويت', 'البحرين', 'قطر', 'الإمارات', 'عُمان'] },
+    { l: 'المغرب العربي', al: ['المغرب العربي', 'بلاد المغرب', 'شمال افريقيا'], cs: ['المغرب', 'الجزائر', 'ليبيا', 'تونس', 'موريتانيا'] },
+    { l: 'أفريقيا', al: ['افريقيا', 'أفريقيا', 'إفريقيا'], cs: ['مصر', 'السودان', 'ليبيا', 'الجزائر', 'المغرب', 'تونس', 'موريتانيا', 'مالي', 'نيجيريا'] },
+    { l: 'الأندلس', al: ['الأندلس', 'اسبانيا', 'إسبانيا'], cs: [], hn: ['الأندلس', 'قرطبة', 'إشبيلية', 'شذونة'], st: 5,
+      note: 'في الأندلس كان الأنصار من أكثر القبائل، وانتسب بنو الأحمر ملوك غرناطة إلى سعد بن عبادة. ولا يسجّل الأطلس أسرة أنصارية تسكن إسبانيا اليوم.' },
+    { l: 'نجد', al: ['نجد'], c: 'السعودية', ks: ['الرياض', 'بريدة', 'جلاجل', 'عنيزة', 'شقراء', 'الخرج', 'الدرعية', 'حائل', 'المجمعة', 'الزلفي'], hn: ['القصب', 'القرعة'] },
+    { l: 'القصيم', al: ['القصيم'], c: 'السعودية', ks: ['بريدة', 'عنيزة', 'الرس', 'البكيرية'] },
+    { l: 'الحجاز', al: ['الحجاز'], c: 'السعودية', ks: ['مكة المكرمة', 'المدينة المنورة', 'جدة', 'الطائف', 'ينبع البحر', 'ينبع النخل', 'وادي فاطمة', 'البرابر', 'الحميمة', 'حداء', 'هدى الشام', 'ساية', 'الجمالة', 'بحرة', 'دف زيني', 'المقيطع', 'رابغ'], hn: ['الحجاز', 'المدينة', 'المدينة المنورة', 'مكة', 'مكة المكرمة', 'قباء', 'جدة', 'حداء', 'وادي فاطمة', 'الحميمة', 'ينبع النخل', 'الأبواء', 'هدى الشام', 'تيماء'] },
+    { l: 'المنطقة الشرقية', al: ['المنطقة الشرقية', 'الشرقية'], c: 'السعودية', ks: ['الدمام', 'الأحساء', 'الجبيل', 'رأس تنورة', 'دارين', 'رحيمة', 'القطيف', 'الخبر'], hn: ['جزيرة تاروت'] },
+    { l: 'صعيد مصر', al: ['الصعيد', 'صعيد مصر'], c: 'مصر', ks: ['جرجا', 'إدفو', 'إسنا', 'طهطا', 'أبو قرقاص', 'فرشوط', 'السمطا', 'بني مزار', 'بني حرام', 'البلينا', 'الكنوز', 'صعايدة كلح الجبل', 'برديس', 'هو', 'حجازة قبلي', 'الأنصار', 'محافظة سوهاج'], hn: ['قوص', 'بحري منفلوط', 'برديس'] },
+    { l: 'حضرموت', al: ['حضرموت'], c: 'اليمن', ks: ['تريم', 'شبام', 'المكلا', 'وادي باوزير', 'مودودة', 'الدوعن', 'حورة', 'ضري', 'الواسطة', 'الواسطة وقسم', 'سدبة', 'الديس'], hn: ['حضرموت', 'تريم', 'شبام وتريم', 'غيظة باكريت'] },
+  ];
+  const AK_CAL = { 'السعودية': ['السعودية', 'المملكة', 'المملكة العربية السعودية'], 'الإمارات': ['الإمارات', 'الامارات العربية المتحدة'], 'عُمان': ['عمان', 'سلطنة عمان'], 'مصر': ['مصر'], 'السودان': ['السودان'], 'سوريا': ['سوريا', 'سورية'], 'المغرب': ['المغرب', 'المملكة المغربية'], 'تركيا': ['تركيا'], 'إندونيسيا': ['إندونيسيا', 'اندونيسيا'], 'فلسطين': ['فلسطين'], 'الأردن': ['الأردن'], 'العراق': ['العراق'] };
+  const AK_PAL = { 'المدينة المنورة': ['المدينة', 'يثرب', 'طيبة', 'المدينة النبوية'], 'مكة المكرمة': ['مكة'], 'القدس': ['بيت المقدس'], 'الأحساء': ['الاحسا', 'الحسا'], 'إسطنبول': ['اسطنبول', 'القسطنطينية'] };
+  /* أسماء أماكن تشبه كلمات عامة، فلا يُتعرَّف عليها وحدها */
+  const AK_PSKIP = new Set(['السوق', 'هو', 'الأنصار', 'المصدر', 'البحر', 'أهل ماء', 'حسان', 'بيت عطاء', 'بلاد عك', 'الجزيرة']);
+  let AKD = null;
+  function akDict() {
+    if (AKD) return AKD;
+    const M = new Map(); let maxN = 1;
+    const add = (phrase, e) => {
+      const k = AKW(phrase); if (!k) return;
+      const n = k.split(' ').length;
+      if (n === 1 && (k.length < 3 || AK_STOP.has(k))) return;
+      if (n > maxN) maxN = n;
+      const L = M.get(k) || [];
+      const same = L.find(x => x.id === e.id); if (same) return;
+      if (e.ty === 'anc') { const o = L.findIndex(x => x.ty === 'anc'); if (o >= 0) { if ((L[o].w || 0) >= (e.w || 0)) return; L.splice(o, 1); } }
+      L.push(e); M.set(k, L);
+    };
+    const W = {};
+    const where = (id, label) => (W[id] = W[id] || { id: 'w:' + id, ty: 'where', label, cs: null, ks: null, hn: new Set() });
+    /* الأماكن التاريخية في السجل (الطبقات القديمة) */
+    const HB = new Set(D.pts.filter(r => r.l === 'L1' || r.l === 'L4').map(r => akBase(r.pp || r.p)).filter(Boolean));
+    ['الأوس', 'الخزرج'].forEach(t => {
+      const e = { id: 't:' + t, ty: 'tribe', v: t, label: t };
+      [t, t + 'ي', t + 'يون'].forEach(p => add(p, e));
+    });
+    const BN = new Map();
+    D.groups.forEach(g => { if (g.b) BN.set(g.b, -1); });
+    ((D.bellies && D.bellies.bellies) || []).forEach((b, i) => BN.set(b.name, i));
+    BN.forEach((bi, name) => {
+      const e = { id: 'b:' + name, ty: 'belly', v: name, bi, label: name };
+      const core = name.replace(/^بنو\s+/, '');
+      ['بنو ', 'بني ', 'بطن '].forEach(p => add(p + core, e));
+      if (core.split(' ').length > 2) { const c2 = core.split(' ').slice(0, 1).join(' '); ['بنو ', 'بني '].forEach(p => add(p + c2, e)); }
+    });
+    const countries = new Set([...D.places.map(p => p.c), ...D.fams.flatMap(f => f.s.map(s => s.c))].filter(Boolean));
+    countries.forEach(c => {
+      const w = where('c:' + c, c); w.cs = new Set([c]);
+      if (HB.has(c)) w.hn.add(c);
+      [c, ...(AK_CAL[c] || [])].forEach(p => add(p, w));
+    });
+    D.places.forEach(p => {
+      const b = akBase(p.p); if (!b || countries.has(b) || AK_PSKIP.has(b)) return;
+      const w = where('p:' + b, b); w.ks = w.ks || new Set(); w.ks.add(key(p.p, p.c));
+      if (HB.has(b)) w.hn.add(b);
+      (AK_PAL[b] || []).forEach(a => { if (HB.has(a)) w.hn.add(a); add(a, w); });
+      add(b, w);
+    });
+    AK_REG.forEach(r => {
+      const w = where('r:' + r.l, r.l); w.reg = r; w.note = r.note || ''; w.st = r.st;
+      if (r.ks) { w.ks = new Set(D.places.filter(p => p.c === r.c && r.ks.includes(akBase(p.p))).map(p => key(p.p, p.c))); }
+      else w.cs = new Set(r.cs);
+      (r.hn || []).forEach(h => w.hn.add(h));
+      r.al.forEach(a => { const o = (M.get(AKW(a)) || []).find(x => x.ty === 'where'); if (o && o !== w) M.set(AKW(a), (M.get(AKW(a)) || []).filter(x => x !== o)); add(a, w); });
+    });
+    /* اسم تاريخي لمكان معروف («المدينة»، «الشام») يُضمّ إليه، ولا يصير مكانًا ثانيًا */
+    HB.forEach(b => {
+      if (AK_PSKIP.has(b) || b.length < 3) return;
+      const o = (M.get(AKW(b)) || []).find(x => x.ty === 'where');
+      if (o) { o.hn.add(b); return; }
+      const w = where('h:' + b, b); w.hn.add(b); add(b, w);
+    });
+    /* الأجداد: كما في سجل الأسر، ثم الأشخاص في الموسوعة */
+    const famsOfC = c => D.fams.filter(f => f.c === c).length;
+    const ANC = {};
+    D.fams.forEach(f => { if (f.c && !/كما في/.test(f.c) && !ANC[f.c]) ANC[f.c] = { id: 'a:' + f.c, ty: 'anc', v: f.c, pid: null, label: f.c, w: famsOfC(f.c) }; });
+    /* «عبد الله» و«أبو أيوب» وحدة واحدة، ثم يكفي الاسم واسم الأب: «جابر بن عبد الله» */
+    const ancKeys = n => {
+      const b = akBase(n), t = b.split(/\s+/), u = [], out = [b];
+      for (let i = 0; i < t.length; i++) { if (/^(عبد|أبو|ابو)$/.test(t[i]) && t[i + 1]) { u.push(t[i] + ' ' + t[i + 1]); i++; } else u.push(t[i]); }
+      if (/^(أبو|ابو) /.test(u[0])) { out.push(u[0]); if (u[1] && u[1] !== 'بن') out.push(u.slice(0, 2).join(' ')); }
+      if (u[1] === 'بن' && u.length > 3) out.push(u.slice(0, 3).join(' '));
+      return out;
+    };
+    Object.entries(PEO).forEach(([pid, p]) => {
+      const b = akBase(p.name);
+      const fc = Object.keys(ANC).find(c => AKW(c) === AKW(b));
+      const e = fc ? ANC[fc] : { id: 'a:p:' + pid, ty: 'anc', v: null, pid, label: b, w: 0 };
+      if (fc) { e.pid = e.pid || pid; }
+      e.w = Math.max(e.w || 0, (fc ? famsOfC(fc) : 0) + famIdsOf(p).length + (p.recs || []).length * 0.01);
+      ancKeys(p.name).forEach(k => add(k, e));
+    });
+    Object.values(ANC).forEach(e => ancKeys(e.v).forEach(k => add(k, e)));
+    D.fams.forEach(f => {
+      const e = { id: 'f:' + f.id, ty: 'fam', fid: f.id, label: f.n };
+      const b = akBase(f.n); add(b, e);
+      const t = akToks(b); if (t[0] === 'ال' && t.length > 1) add(t.slice(1).join(' '), e);
+    });
+    AKD = { M, maxN };
+    return AKD;
+  }
+  function akParse(q) {
+    const { M, maxN } = akDict(), toks = akToks(q);
+    const ents = [], unk = []; let tm = '';
+    let i = 0;
+    while (i < toks.length) {
+      let hit = null;
+      for (let n = Math.min(maxN, toks.length - i); n >= 1 && !hit; n--) {
+        const tail = toks.slice(i + 1, i + n).map(akAl).join(' ');
+        for (const v of akVars(toks[i])) { const L = M.get(tail ? v + ' ' + tail : v); if (L) { hit = { L, n }; break; } }
+      }
+      if (hit) {
+        const top = Math.min(...hit.L.map(e => AK_RANK[e.ty]));
+        hit.L.filter(e => AK_RANK[e.ty] === top).forEach(e => { if (!ents.some(x => x.id === e.id)) ents.push(e); });
+        i += hit.n; continue;
+      }
+      const v = akVars(toks[i]);
+      if (v.some(x => AK_NOW.has(x))) tm = 'now';
+      else if (v.some(x => AK_OLD.has(x))) tm = tm || 'old';
+      else if (!v.some(x => AK_STOP.has(x)) && !/^\d+$/.test(toks[i]) && toks[i].length > 1) unk.push(toks[i]);
+      i++;
+    }
+    return { ents, unk, tm, toks };
+  }
+  const AKN = n => n === 1 ? 'أسرة واحدة' : n === 2 ? 'أسرتان' : n <= 10 ? `${AR(n)} أسر` : `${AR(n)} أسرة`;
+  const akBeni = v => String(v).replace(/^بنو /, 'بني ');
+  const akGen = v => String(v).replace(/^(أبو|ابو) /, 'أبي ');
+  const akSIn = (w, s) => (w.cs && w.cs.has(s.c)) || (w.ks && (w.ks.has(key(s.b, s.c)) || w.ks.has(key(s.p, s.c))));
+  const akTm = (tm, s) => !tm || (tm === 'now' ? s.k === 'معاصر' : s.k !== 'معاصر');
+  function akAnc(e, f) { return (e.v && f.c === e.v) || (e.pid && PEO[e.pid] && famIdsOf(PEO[e.pid]).includes(f.id)); }
+  function akFilter(P) {
+    return D.fams.filter(f => {
+      if (P.t.length && !P.t.some(e => f.t === e.v)) return false;
+      if (P.b.length && !P.b.some(e => f.b === e.v)) return false;
+      if (P.a.length && !P.a.some(e => akAnc(e, f))) return false;
+      if ((P.w.length || P.tm) && !f.s.some(s => akTm(P.tm, s) && (!P.w.length || P.w.some(w => akSIn(w, s))))) return false;
+      return true;
+    });
+  }
+  function akRecs(P) {
+    if (!P.w.length || P.tm === 'now') return [];
+    const hn = new Set(P.w.flatMap(w => [...w.hn]));
+    if (!hn.size) return [];
+    return D.pts.filter(r => (r.l === 'L1' || r.l === 'L4') && r.k !== 'fam' && hn.has(akBase(r.pp || r.p))).filter(r => {
+      const p = PEO[r.id];
+      if (P.t.length && !(p && P.t.some(e => p.tribe === e.v))) return false;
+      if (P.b.length && !(p && P.b.some(e => p.belly === e.v || p.bc === e.v))) return false;
+      return !P.a.length;
+    });
+  }
+  /* توزيع الأسر: بالمدن داخل البلد أو المنطقة، وبالبلدان إذا لم يُسأل عن مكان */
+  function akBreak(F, P) {
+    const one = P.w.length === 1 && !P.w[0].cs && P.w[0].ks && P.w[0].ks.size === 1;
+    if (one) return { by: '', rows: [] };
+    const byCity = P.w.length > 0, m = new Map();
+    F.forEach(f => {
+      const seen = new Set();
+      f.s.filter(s => akTm(P.tm || (byCity ? '' : 'now'), s) && (!byCity || P.w.some(w => akSIn(w, s)))).forEach(s => {
+        const k = byCity ? key(s.b, s.c) : s.c; if (!k || seen.has(k)) return; seen.add(k);
+        const r = m.get(k) || { k, l: byCity ? (s.b || s.p) : s.c, c: s.c, n: 0 }; r.n++; m.set(k, r);
+      });
+    });
+    return { by: byCity ? 'city' : 'country', rows: [...m.values()].sort((a, b) => b.n - a.n || a.l.localeCompare(b.l, 'ar')) };
+  }
+  function akEv(F) {
+    const n = { s: 0, br: 0, o: 0 };
+    F.forEach(f => { const r = EVOf(f.bs).r; if (r <= 1) n.s++; else if (r === 3) n.br++; else n.o++; });
+    const parts = [];
+    if (n.s) parts.push(`بوثيقة أو كتاب: ${AR(n.s)}`);
+    if (n.br) parts.push(`فرع من أسرة ثابتة: ${AR(n.br)}`);
+    if (n.o) parts.push(`بحسب رواية الأسرة: ${AR(n.o)}`);
+    return parts.length ? 'دليل النسب · ' + parts.join(' · ') : '';
+  }
+  const AK_EX = ['وين ينتشر الخزرج في مصر؟', 'أسر بني النجار اليوم', 'ذرية سعد بن عبادة في اليمن', 'من الأنصار في الكوفة؟', 'كم أسرة من الأوس؟', 'ليش سُمّوا الأنصار؟'];
+  const AK = { q: '', drop: new Set(), res: null, last: null, t: 0 };
+  /* أسئلة عامة لها جواب ثابت مأخوذ من نص القصة المراجَع */
+  function akTopic(nq, P) {
+    const has = re => re.test(nq);
+    const plain = !P.w.length && !P.b.length && !P.a.length;
+    const C = new Set(D.fams.flatMap(f => f.s.filter(s => s.k === 'معاصر').map(s => s.c)));
+    if (plain && has(/(ليش|لماذا|لم|سبب|ليه).*(سمو|سموا|تسمي|سميت|سماهم)|(تسميه|معنى|سبب تسميه) (ال)?انصار/))
+      return { title: 'لماذا سُمّوا «الأنصار»؟', lead: 'لأنهم آووا النبي ﷺ والمهاجرين ونصروهم، فسمّاهم الله بهذا الاسم في كتابه: ﴿وَالسَّابِقُونَ الْأَوَّلُونَ مِنَ الْمُهَاجِرِينَ وَالْأَنصَارِ﴾ (التوبة: ١٠٠).', note: 'وسُئل أنس بن مالك: أكنتم تُسمَّون به أم سمّاكم الله؟ قال: «بل سمّانا الله» (صحيح البخاري).', acts: [['story:2', 'شاهد محطة «النصرة» على الخريطة']] };
+    if (plain && !P.t.length && has(/(من|مين|منو|وش|ايش|ما) (هم )?(هم )?(ال)?انصار( |$)|^(ال)?انصار$/))
+      return { title: 'من هم الأنصار؟', lead: 'الأنصار هم الأوس والخزرج، أهل يثرب (المدينة) من الأزد. بايعوا النبي ﷺ في العقبة، ثم آووه والمهاجرين ونصروهم، فسمّاهم الله «الأنصار».', note: `ويجمع الأطلس ${AKN(D.fams.length)} تنتسب إليهم، تسكن اليوم ${AR(C.size)} دولة.`, acts: [['story:0', 'شاهد قصتهم في ٣ دقائق'], ['fams', 'أُسر الأنصار']] };
+    if (plain && has(/(فرق|الفرق|بين) .*(اوس|خزرج)|(من|مين) (هم )?(ال)?(اوس|خزرج) (و|او) ?(ال)?(اوس|خزرج)/)) {
+      const a = D.fams.filter(f => f.t === 'الأوس').length, k = D.fams.filter(f => f.t === 'الخزرج').length;
+      return { title: 'الأوس والخزرج', lead: 'الأوس والخزرج أخوان، ابنا حارثة بن ثعلبة من الأزد، وأمّهما قَيلة، ولذلك يُقال لهم «بنو قيلة». نزلوا يثرب قبل الإسلام، وصاروا معًا «الأنصار».', note: `في الأطلس ${AKN(k)} من الخزرج، و${AKN(a)} من الأوس، والباقي لم تُحدَّد قبيلته في مصدره.`, acts: [['story:0', 'من أين جاؤوا؟ شاهد المحطة الأولى']] };
+    }
+    if (!P.w.some(w => w.label !== 'بدر') && !P.a.length && has(/(^| )(ب|ل|و)?بدر( |$)|بدري|بدريين|البدريون/)) {
+      const B = Object.values(PEO).filter(p => p.cat === 'badr'), Bd = Object.values(PEO).filter(p => p.cat === 'badr_disputed');
+      const kh = B.filter(p => p.tribe === 'الخزرج').length, aw = B.filter(p => p.tribe === 'الأوس').length;
+      return { title: 'الأنصار في بدر', lead: `يسجّل الأطلس ${AR(B.length)} من الأنصار شهدوا بدرًا سنة ٢هـ، منهم ${AR(kh)} من الخزرج و${AR(aw)} من الأوس${Bd.length ? `، و${AR(Bd.length)} آخرين مختلَف في شهودهم` : ''}.`, note: 'الأسماء من قوائم ابن إسحاق وابن هشام وغيرهما، ولكل اسم إحالته.', acts: [['preset:prophet', 'اعرضهم على الخريطة']] };
+    }
+    if (plain && has(/عقبه|بيعه|بايعو|بايعوا/))
+      return { title: 'بيعة العقبة', lead: 'في موسم الحج لقي ستة من الخزرج النبيَّ ﷺ عند العقبة فآمنوا. وفي العام التالي بايعه اثنا عشر رجلًا (العقبة الأولى)، ثم ثلاثة وسبعون رجلًا وامرأتان (العقبة الثانية) على النصرة.', note: `بحسب سيرة ابن إسحاق. ويسمّي الأطلس ${AR(AQ1_8.size)} من أهل العقبة الأولى، و${AR(AQ2_8.size)} من أهل الثانية.`, acts: [['story:1', 'شاهد محطة «البيعة»']] };
+    if (plain && has(/حره/)) {
+      const n = D.fams.filter(f => (D.moves[f.id] || []).some(m => /الحرّة|الحره/.test(norm(m.c)) || /الحرّة/.test(m.c))).length;
+      return { title: 'وقعة الحرّة (٦٣هـ)', lead: 'في ذي الحجة سنة ٦٣هـ دخل جيش يزيد المدينة. قاد عبد الله بن حنظلة الأنصار، فقدّم أبناءه واحدًا بعد واحد حتى قُتلوا، ثم قُتل. وعدّ خليفة بن خياط من قتلى الأنصار مئة وثلاثة وسبعين رجلًا.', note: n ? `ويصنّف الأطلس خروج ${AKN(n)} من المدينة ضمن «حركة الحرّة».` : '', acts: [['story:4', 'شاهد محطة «الحرّة»']] };
+    }
+    if (plain && !P.t.length && has(/(كيف|وش|ايش|ما) .*(عرفتم|تعرفون|تثبتون|تتحققون|دليل|الادله|اثبات)|(ما|وش) (هو )?(ال)?دليل/)) {
+      const m = new Map(); D.fams.forEach(f => { const l = EVOf(f.bs).l; m.set(l, (m.get(l) || 0) + 1); });
+      return { title: 'كيف نعرف نسب الأسرة؟', lead: 'لكل أسرة في الأطلس دليل نسب، ونقول بوضوح نوعه: وثيقة أسرية مؤرخة، أو مصدر مدوّن، أو رواية الأسرة نفسها.', bars: [...m].sort((a, b) => b[1] - a[1]).map(([l, n]) => ({ l, n })), acts: [['fams', 'ابحث عن أسرة وشف دليلها']] };
+    }
+    if (plain && !P.t.length && has(/(اضيف|اضافه|ضيف|اسجل|تسجيل|انضم).*(اسر|عايل|عائل)|(اسرتي|عايلتي|عائلتي|اسرتنا) (مو|ليست|غير|مب|ما هي) موجود/))
+      return { title: 'أسرتي ليست في الأطلس', lead: 'يضم الأطلس الأسر التي لها دليل نسب مذكور: وثيقة، أو مصدر مدوّن، أو رواية أسرية منقولة في المصادر. وخاصية إرسال الوثائق إلى الأطلس قيد الإعداد.', acts: [['fams', 'ابحث في الأسر أولًا']] };
+    if (plain && !P.t.length && has(/(وش|ايش|ما|ماهو|ما هو) (هو |هذا |هذي )?(ال)?(اطلس|موقع)/))
+      return { title: 'ما هو أطلس الأنصار؟', lead: `أطلس يتتبّع أسر الأنصار من المدينة إلى اليوم: ${AKN(D.fams.length)} في ${AR(C.size)} دولة، ولكل أسرة رحلتها على الخريطة ودليل نسبها.`, acts: [['story:0', 'ابدأ بقصة الأنصار'], ['fams', 'أُسر الأنصار'], ['research', 'للباحثين']] };
+    return null;
+  }
+  function akAnswer(q) {
+    const R = akParse(q), nq = ' ' + AKW(q) + ' ';
+    const orig = new Map(String(q).split(/\s+/).map(w => w.replace(/[؟?!.,،:«»"]/g, '')).filter(Boolean).map(w => [qn(w), w]));
+    R.unk = R.unk.map(t => orig.get(t) || t);
+    const ents = R.ents.filter(e => !AK.drop.has(e.id));
+    const P = { t: ents.filter(e => e.ty === 'tribe'), b: ents.filter(e => e.ty === 'belly'), a: ents.filter(e => e.ty === 'anc'), w: ents.filter(e => e.ty === 'where'), fa: ents.filter(e => e.ty === 'fam'), tm: AK.drop.has('tm') ? '' : R.tm };
+    const res = { q, ents, unk: R.unk, P, tm: P.tm };
+    if (P.fa.length && !P.t.length && !P.b.length && !P.a.length && !P.w.length) {
+      res.kind = 'fam'; res.F = P.fa.map(e => byId[e.fid]).filter(Boolean); return res;
+    }
+    const T = akTopic(nq.trim(), P);
+    if (T) { res.kind = 'topic'; Object.assign(res, T); return res; }
+    if (!P.t.length && !P.b.length && !P.a.length && !P.w.length && !P.tm) {
+      res.kind = 'none';
+      const raw = R.unk.join(' ');
+      if (raw) {
+        const old = FS.q, oldT = FS.t; FS.q = raw; FS.t = '';
+        res.sug = fshSearch().slice(0, 5); FS.q = old; FS.t = oldT;
+      } else res.sug = [];
+      return res;
+    }
+    res.kind = 'list';
+    res.F = akFilter(P); res.recs = akRecs(P); res.br = akBreak(res.F, P);
+    if (!res.F.length && !res.recs.length) {
+      res.alt = [];
+      const tryP = (lab, Q) => { const n = akFilter(Q).length; if (n) res.alt.push({ lab: lab(n), drop: Q.dropIds }); };
+      if (P.w.length && (P.t.length || P.b.length || P.a.length)) tryP(n => `${AKN(n)} ${akWho(P)} في أماكن أخرى`, Object.assign({}, P, { w: [], tm: '', dropIds: P.w.map(w => w.id) }));
+      if (P.w.length && (P.t.length || P.b.length || P.a.length)) tryP(n => `${AKN(n)} في ${P.w.map(w => w.label).join(' و')} من قبائل وبطون أخرى`, Object.assign({}, P, { t: [], b: [], a: [], dropIds: [...P.t, ...P.b, ...P.a].map(e => e.id) }));
+      if (P.tm) tryP(n => `${AKN(n)} إذا لم نقيّد بالزمن`, Object.assign({}, P, { tm: '', dropIds: ['tm'] }));
+    }
+    return res;
+  }
+  /* الأسر التي تسكن المكان اليوم أولًا، ثم الأوثق دليلًا */
+  function akOrder(F, P) {
+    const here = f => P.w.length && f.s.some(s => s.k === 'معاصر' && P.w.some(w => akSIn(w, s))) ? 0 : 1;
+    return famSort8(F).map((f, i) => [f, i]).sort((a, b) => here(a[0]) - here(b[0]) || EVOf(a[0].bs).r - EVOf(b[0].bs).r || a[1] - b[1]).map(x => x[0]);
+  }
+  function akWho(P) {
+    const parts = [];
+    if (P.b.length) parts.push('من ' + P.b.map(e => akBeni(e.v)).join(' و'));
+    else if (P.t.length) parts.push('من ' + P.t.map(e => e.v).join(' و'));
+    if (P.a.length) parts.push('من ذرية ' + P.a.map(e => akGen(e.label)).join(' و'));
+    return parts.join(' ');
+  }
+  const akRow = f => {
+    const now = placesTxt(nowPlaces(f));
+    const line = [f.t, f.b, now ? `اليوم في ${now}` : ''].filter(Boolean).join(' · ');
+    return `<button type="button" class="fr" data-akf="${esc(f.id)}"><span><b>${esc(f.n)}</b><small>${esc(line)}</small>${evBadge(f)}</span><span class="go" aria-hidden="true">دليلها ‹</span></button>`;
+  };
+  const akBars = (rows, attr) => {
+    const mx = Math.max(1, ...rows.map(r => r.n));
+    return `<div class="ak-bars">${rows.map(r => `<${attr ? 'button type="button"' : 'div'} class="akb"${attr ? ` ${attr}="${esc(r.k)}"` : ''}><span>${esc(r.l)}</span><i style="--w:${Math.max(6, Math.round(100 * r.n / mx))}%"></i><b>${AR(r.n)}</b></${attr ? 'button' : 'div'}>`).join('')}</div>`;
+  };
+  const akBtn = ([k, l], main) => `<button type="button" class="ak-btn${main ? ' main' : ''}" data-ak="${esc(k)}">${esc(l)}</button>`;
+  function akRender() {
+    const box = $('#askAns'), got = $('#askGot'), q = AK.q.trim();
+    if (!q) {
+      got.innerHTML = '';
+      box.innerHTML = `<p class="ak-intro">اكتب سؤالك بكلامك، ويجيبك الأطلس من بياناته نفسها، ثم يفتح لك الخريطة على الجواب.</p><p class="ak-h">جرّب</p><div class="ak-ex">${AK_EX.map(x => `<button type="button" data-akq="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+      AK.res = null; return;
+    }
+    const r = akAnswer(q); AK.res = r;
+    const chips = r.ents.map(e => `<button type="button" class="akc" data-drop="${esc(e.id)}" aria-label="احذف «${esc(e.label)}» من السؤال">${esc(e.ty === 'anc' ? 'ذرية ' + akGen(e.label) : e.ty === 'belly' ? akBeni(e.v) : e.label)}<span aria-hidden="true">✕</span></button>`);
+    if (r.tm) chips.push(`<button type="button" class="akc" data-drop="tm" aria-label="احذف الزمن من السؤال">${r.tm === 'now' ? 'اليوم' : 'قديمًا'}<span aria-hidden="true">✕</span></button>`);
+    const unk = r.unk.length && r.kind !== 'none' && r.kind !== 'topic' ? `<span class="akc unk">لم أتعرّف على: ${esc(r.unk.slice(0, 3).join('، '))}</span>` : '';
+    got.innerHTML = chips.length || unk ? `<span class="ak-gl">فهمتُ سؤالك هكذا:</span>${chips.join('')}${unk}` : '';
+    let h = '';
+    if (r.kind === 'topic') {
+      h = `<h4 class="ak-t">${esc(r.title)}</h4><p class="ak-lead">${esc(r.lead)}</p>${r.note ? `<p class="ak-note">${esc(r.note)}</p>` : ''}${r.bars ? akBars(r.bars.map(x => ({ k: x.l, l: x.l, n: x.n }))) : ''}<div class="ak-acts">${r.acts.map((a, i) => akBtn(a, i === 0)).join('')}</div>`;
+    } else if (r.kind === 'fam') {
+      const f = r.F[0];
+      if (r.F.length === 1) {
+        const now = nowPlaces(f), v = EVOf(f.bs);
+        const lin = [f.t ? 'من ' + f.t : '', f.b ? akBeni(f.b) : '', f.c ? 'تنتسب إلى ' + akGen(f.c) : ''].filter(Boolean).join('، ');
+        const sent = [lin ? lin + '.' : 'أسرة أنصارية لم يُسمَّ بطنها بعد.', now.length ? `تسكن اليوم ${placesTxt(now)}.` : ''].filter(Boolean).join(' ');
+        h = `<h4 class="ak-t">${esc(f.n)}</h4><p class="ak-lead">${esc(sent)}</p><p class="ak-note">${evBadge(f)} ${esc(v.d)}</p><div class="ak-acts">${akBtn(['fam:' + f.id, 'رحلتها ودليل نسبها'], true)}${akBtn(['share', 'انسخ رابط الجواب'])}</div>`;
+      } else h = `<p class="ak-lead">وجدتُ ${AKN(r.F.length)} بهذا الاسم:</p><div class="fsh-res">${r.F.map(akRow).join('')}</div>`;
+    } else if (r.kind === 'none') {
+      const un = r.unk.filter(w => w.length > 2).slice(0, 2).join(' ');
+      h = `<p class="ak-lead">${un ? (r.sug.length ? `لم أجد اسمًا مطابقًا تمامًا لـ«${esc(un)}»، وهذا أقرب ما في الأطلس:` : `لا أجد في الأطلس أسرة أو مكانًا أو شخصًا باسم «${esc(un)}».`) : 'لم أفهم السؤال تمامًا.'}</p>` + (r.sug.length ? `<div class="fsh-res">${r.sug.map(akRow).join('')}</div>` : '') + `<p class="ak-note">اسأل عن قبيلة (الأوس، الخزرج)، أو بطن (بنو النجار)، أو صحابي (سعد بن عبادة)، أو بلد ومدينة، أو اسم أسرة.</p>` +
+        `<p class="ak-h">أو جرّب</p><div class="ak-ex">${AK_EX.slice(0, 4).map(x => `<button type="button" data-akq="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+    } else {
+      const P = r.P, F = r.F, who = akWho(P), wh = P.w.map(w => w.label).join(' و');
+      const tmTxt = r.tm === 'now' ? '، بحسب مواطنها اليوم' : r.tm === 'old' ? '، بحسب محطاتها التاريخية' : '';
+      const per = P.a.length === 1 && P.a[0].pid ? PEO[P.a[0].pid] : null;
+      if (per) {
+        const tags = [per.tribe, per.belly ? akBeni(per.belly) : '', CATL[per.cat] || ''].filter(Boolean);
+        h += `<div class="ak-per"><b>${esc(akBase(per.name))}</b><small>${esc(tags.join(' · '))}</small></div>`;
+      }
+      const notes = P.w.map(w => w.note).filter(Boolean);
+      if (P.t.length === 1 && !P.b.length && !P.a.length && !P.w.length) notes.push('الأوس والخزرج أخوان، ابنا حارثة بن ثعلبة من الأزد، وكلاهما من الأنصار.');
+      if (F.length) {
+        h += `<p class="ak-lead">في الأطلس <b>${AKN(F.length)}</b> ${esc(who)}${wh ? ' في ' + esc(wh) : ''}${esc(tmTxt)}.</p>`;
+        if (P.w.length && !r.tm) {
+          const nowN = F.filter(f => f.s.some(s => s.k === 'معاصر' && P.w.some(w => akSIn(w, s)))).length;
+          if (nowN && nowN < F.length) h += `<p class="ak-note">منها ${AR(nowN)} تسكنها اليوم، و${AR(F.length - nowN)} مرّت بها في تاريخها.</p>`;
+          else if (!nowN) h += `<p class="ak-note">كلها مرّت بها في تاريخها، ولا تسكنها اليوم بحسب الأطلس.</p>`;
+        }
+        notes.forEach(n => { h += `<p class="ak-note">${esc(n)}</p>`; });
+        if (r.br.rows.length > 1) h += `<p class="ak-h">${r.br.by === 'city' ? 'أين تسكن؟' : 'في أيّ البلدان؟'}</p>` + akBars(r.br.rows.slice(0, 8), 'data-akp');
+        const ev = akEv(F); if (ev) h += `<p class="ak-ev">${esc(ev)}</p>`;
+        const acts = [['map', 'اعرضها على الخريطة']];
+        if (per && (spreadSet(P.a[0].pid).fids.size)) acts.push(['spread:' + P.a[0].pid, 'انتشار ذريته على الخريطة']);
+        if (per) acts.push(['per:' + P.a[0].pid, 'ترجمته وأدلّته']);
+        acts.push(['share', 'انسخ رابط الجواب']);
+        h += `<div class="ak-acts">${acts.map((a, i) => akBtn(a, i === 0)).join('')}</div>`;
+        const n = AK.n || 6;
+        h += `<p class="ak-h">${F.length === 1 ? 'الأسرة' : 'الأسر'}</p><div class="fsh-res">${akOrder(F, P).slice(0, n).map(akRow).join('')}</div>`;
+        if (F.length > n) h += `<button type="button" class="fsh-more" data-ak="more">اعرض ${AKN(Math.min(30, F.length - n))} أخرى</button>`;
+      } else if (!r.recs.length) {
+        h += `<p class="ak-lead">لا يسجّل الأطلس أسرة ${esc(who)}${wh ? ' في ' + esc(wh) : ''}${esc(tmTxt)}.</p>`;
+        notes.forEach(n => { h += `<p class="ak-note">${esc(n)}</p>`; });
+        if (r.alt && r.alt.length) h += `<p class="ak-h">لكن</p><div class="ak-ex">${r.alt.map(a => `<button type="button" data-akd="${esc(a.drop.join('|'))}">${esc(a.lab)}</button>`).join('')}</div>`;
+      } else notes.forEach(n => { h += `<p class="ak-note">${esc(n)}</p>`; });
+      if (r.recs.length) {
+        const names = r.recs.slice(0, 8);
+        h += `<p class="ak-h">في السجل التاريخي</p><p class="ak-note">ذكرت المصادر ${AR(r.recs.length)} ${r.recs.length > 10 ? 'اسمًا' : r.recs.length > 2 ? 'أسماء' : r.recs.length === 2 ? 'اسمين' : 'اسمًا'} من الأنصار ${esc(who)} ارتبطت بـ${esc(wh)}:</p><div class="ak-recs">${names.map(x => `<button type="button" data-akr="${esc(x.id)}"><b>${esc(akBase(x.n))}</b><small>${esc([akBase(x.pp || x.p), x.srcs && x.srcs[0] ? x.srcs[0].b : ''].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`;
+        if (!F.length) h += `<div class="ak-acts">${akBtn(['recs', 'اعرضها على الخريطة'], true)}${P.w[0] && P.w[0].st != null ? akBtn(['story:' + P.w[0].st, 'شاهد المحطة في القصة']) : ''}${akBtn(['share', 'انسخ رابط الجواب'])}</div>`;
+      }
+    }
+    box.innerHTML = `<article class="ak">${h}</article>`;
+    try { history.replaceState(null, '', location.pathname + location.search + '#ask=' + encodeURIComponent(q)); } catch (e) { /* بيئة مقيّدة */ }
+  }
+  function askRun(q, keepDrop) {
+    AK.q = q; AK.n = 6; if (!keepDrop) AK.drop = new Set();
+    const i = $('#askQ'); if (i.value !== q) i.value = q;
+    akRender(); $('#askBody').scrollTop = 0;
+  }
+  function askOpen(q) {
+    markSeen();
+    const box = $('#ask');
+    if (box.hidden) { AK.last = document.activeElement; box.hidden = false; document.documentElement.style.overflow = 'hidden'; }
+    askRun(q || '');
+    if (!q) setTimeout(() => focusQuiet($('#askQ')), 60);
+    else setTimeout(() => focusQuiet($('#askT')), 60);
+  }
+  function askClose(back) {
+    const box = $('#ask'); if (box.hidden) return;
+    box.hidden = true; document.documentElement.style.overflow = '';
+    try { if (/^#ask/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* بيئة مقيّدة */ }
+    if (back !== false) focusQuiet(AK.last);
+  }
+  function akMap(place) {
+    const r = AK.res; if (!r || !r.F) return;
+    const P = r.P, lab = esc(AK.q.replace(/[؟?]+$/, ''));
+    askClose(false);
+    if (place && placeBy[place]) { selectPlace(place); setList(r.F.filter(f => f.s.some(s => key(s.b, s.c) === place)), lab); }
+    else {
+      const w = P.w.length === 1 ? P.w[0] : null;
+      if (w && w.cs && w.cs.size === 1) selectCountry([...w.cs][0]);
+      else if (w && w.ks && w.ks.size === 1) selectPlace([...w.ks][0]);
+      setList(r.F, lab);
+    }
+    openMap();
+  }
+  function akRecMap() {
+    const r = AK.res; if (!r || !r.recs) return;
+    const L = r.recs.filter(x => x.pl && x.x != null);
+    askClose(false);
+    openMap('layers');
+    presetApply('all');
+    if (L.length) zoomTo6(L.reduce((s, p) => s + p.x, 0) / L.length, L.reduce((s, p) => s + p.y2, 0) / L.length, 3);
+  }
+  function akShare(btn) {
+    const url = location.origin + location.pathname + '#ask=' + encodeURIComponent(AK.q);
+    const ok = () => { const t = btn.textContent; btn.textContent = 'تم نسخ الرابط'; setTimeout(() => { btn.textContent = t; }, 2000); };
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: 'أطلس الأنصار', text: AK.q, url }).catch(() => { /* أُلغيت المشاركة */ });
+    else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, () => { btn.textContent = url; });
+    else btn.textContent = url;
+  }
+  $('#askF').addEventListener('submit', e => { e.preventDefault(); clearTimeout(AK.t); askRun($('#askQ').value.trim()); });
+  $('#askQ').addEventListener('input', e => { clearTimeout(AK.t); const v = e.target.value; AK.t = setTimeout(() => askRun(v.trim()), 280); });
+  $('#ask').addEventListener('click', e => {
+    const t = e.target;
+    if (t.closest('[data-ax]')) { askClose(); return; }
+    const x = t.closest('[data-akq]'); if (x) { askRun(x.dataset.akq); return; }
+    const d = t.closest('[data-drop]'); if (d) { AK.drop.add(d.dataset.drop); askRun(AK.q, true); return; }
+    const dd = t.closest('[data-akd]'); if (dd) { dd.dataset.akd.split('|').forEach(id => AK.drop.add(id)); askRun(AK.q, true); return; }
+    const f = t.closest('[data-akf]'); if (f) { askClose(false); fshOpen(f.dataset.akf); return; }
+    const rr = t.closest('[data-akr]'); if (rr) { askClose(false); showRecById(rr.dataset.akr); return; }
+    const p = t.closest('[data-akp]'); if (p) { const k = p.dataset.akp; if (placeBy[k]) akMap(k); else if (AK.res) { const w = AK.res.P.w; if (!w.length) { askRun(AK.q + ' في ' + k, true); } } return; }
+    const b = t.closest('[data-ak]'); if (!b) return;
+    const [k, v] = b.dataset.ak.split(/:(.*)/);
+    if (k === 'map') akMap();
+    else if (k === 'recs') akRecMap();
+    else if (k === 'share') akShare(b);
+    else if (k === 'more') { AK.n = (AK.n || 6) + 30; akRender(); }
+    else if (k === 'story') { askClose(false); storyOpen(+v); }
+    else if (k === 'fams') { askClose(false); fshOpen(); }
+    else if (k === 'research') { askClose(false); researchOpen(); }
+    else if (k === 'fam') { askClose(false); fshOpen(v); }
+    else if (k === 'per') { askClose(false); openPerson(v); }
+    else if (k === 'spread') { askClose(false); setSpread(v); const m = $('#lmore'); if (m) m.open = true; }
+    else if (k === 'preset') { askClose(false); openMap('layers'); presetApply(v); }
+  });
+  $('#ask').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); askClose(); return; }
+    if (e.key !== 'Tab') return;
+    const F = [...$('#askPanel').querySelectorAll('button:not([disabled]), input, [href]')].filter(x => x.offsetParent !== null);
+    if (!F.length) return;
+    if (e.shiftKey && document.activeElement === F[0]) { e.preventDefault(); F[F.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === F[F.length - 1]) { e.preventDefault(); F[0].focus(); }
+  });
+  /* المداخل: سطر تحت الأبواب، والبحث في الشريط العلوي (Enter، أو صف «اسأل الأطلس» في النتائج) */
+  (function askEntries() {
+    const hf = $('#askH');
+    if (hf) {
+      hf.addEventListener('submit', e => { e.preventDefault(); askOpen($('#askHQ').value.trim()); $('#askHQ').value = ''; });
+      hf.addEventListener('click', e => { const x = e.target.closest('[data-akq]'); if (x) askOpen(x.dataset.akq); });
+    }
+    const qi = $('#q'), res = $('#results'), wrap = qi.closest('.search');
+    qi.addEventListener('keydown', e => { if (e.key === 'Enter' && qi.value.trim()) { e.preventDefault(); res.hidden = true; askOpen(qi.value.trim()); qi.value = ''; } });
+    qi.addEventListener('input', () => {
+      const v = qi.value.trim(); if (akToks(v).length < 2) return;
+      res.insertAdjacentHTML('afterbegin', `<button type="button" class="ask-row" data-t="ask"><span>اسأل الأطلس: «${esc(v)}»</span><small>جواب</small></button>`);
+      res.querySelectorAll('.muted').forEach(m => m.remove());
+      res.hidden = false;
+    });
+    wrap.addEventListener('click', e => {
+      const b = e.target.closest('[data-t="ask"]'); if (!b) return;
+      e.stopPropagation(); res.hidden = true; const v = qi.value.trim(); qi.value = ''; askOpen(v);
+    }, true);
+  })();
 
   /* البداية: فجرٌ يتسلل من المدينة، ثم تمتد الهجرات إلى كل قُطر تسكنه أسر الأنصار اليوم */
   function heroLightInit() {
