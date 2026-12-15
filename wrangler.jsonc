@@ -1,0 +1,16 @@
+{
+  // الموقع ثابت كما هو، والعامل يتولى فقط مسارات /api لاستقبال الوثائق ولوحة المشرف.
+  "name": "atlas-ansar-site",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "r2_buckets": [{ "binding": "DOCS", "bucket_name": "atlas-ansar-submissions" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "atlas-ansar-submissions", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true }
+}

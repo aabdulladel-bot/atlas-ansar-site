@@ -937,7 +937,7 @@ function landHas(mask, x, y, dpr) {
     const parent = f.par ? byId[f.par] : null;
     const sec = (h, body) => body ? `<div class="pd-sec"><h4>${h}</h4>${body}</div>` : '';
     const chips = `<div class="pd-sec">${f.t ? `<span class="chipb" style="border-color:${TRIBE_C8(f.t)}">${esc(f.t)}</span> ` : ''}${f.b ? `<span class="chipb">${esc(f.b)}${f.sub ? ' › ' + esc(f.sub) : ''}</span> ` : '<span class="chipb nob">البطن: غير منسوب في السجل</span> '}${f.c ? `<span class="chipb">الجدّ المذكور: ${esc(f.c)}</span>` : ''}</div>`;
-    const basis = `<p>${esc(f.bs || 'لم يُذكر نوع الثبوت')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<small>موضع ${esc(String(f.ln))} من الكتاب</small>` : ''}`;
+    const basis = `<p>${esc(f.bs || 'لم يُذكر نوع الثبوت')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<small>موضع ${esc(String(f.ln))} من الكتاب</small>` : ''}<p><button type="button" class="pd-adddoc" data-adddoc="${esc(fid)}">عندك وثيقة لهذه الأسرة؟ أرسلها</button></p>`;
     const places = (f.s || []).map(x => `<li>${esc(x.p || '')}${x.c ? '، ' + esc(x.c) : ''}${x.k ? ` <small>· ${esc(x.k)}</small>` : ''}</li>`).join('');
     beginLayer(f.n);
     $('#pdBody').innerHTML = chips +
@@ -1185,6 +1185,7 @@ function landHas(mask, x, y, dpr) {
     const rd = e.target.closest('[data-rid]'); if (rd) { closePerson(); showRecById(rd.dataset.rid); return; }
     const pp = e.target.closest('[data-pp]'); if (pp) { openPerson(pp.dataset.pp); return; }
     const fm = e.target.closest('[data-fmap]'); if (fm) { closePerson(); openFam(fm.dataset.fmap); return; }
+    const ad = e.target.closest('[data-adddoc]'); if (ad) { closePerson(); if (window.atlasAddDoc) window.atlasAddDoc(ad.dataset.adddoc); return; }
     const fi = e.target.closest('[data-fam]'); if (fi) { openFamLayer(fi.dataset.fam); }
   });
   $('#pdlg').addEventListener('click', e => { if (e.target.closest('[data-close]')) closePerson(); });
@@ -3394,6 +3395,7 @@ function landHas(mask, x, y, dpr) {
       <div class="fk-next">
         <button type="button" id="fkMap">رحلتها على الخريطة <span>افتح ‹</span></button>
         <button type="button" id="fkFull">الملف الكامل: النسب والمواضع والأعلام <span>افتح ‹</span></button>
+        <button type="button" id="fkDoc">عندك وثيقة تخص هذه الأسرة؟ <span>أرسلها ‹</span></button>
         ${parent ? `<div class="fk-br"><h4>فرع من</h4><div class="li"><button type="button" data-fk="${esc(parent.id)}">${esc(parent.n)}</button></div></div>` : ''}
         ${kids.length || subsTxt.length ? `<div class="fk-br"><h4>فروعها (${AR(kids.length + subsTxt.length)})</h4><div class="li">${kids.map(k => `<button type="button" data-fk="${esc(k.id)}">${esc(k.n)}</button>`).join('')}${subsTxt.map(n => `<span>${esc(n)}</span>`).join('')}</div></div>` : ''}
       </div>`;
@@ -3404,6 +3406,7 @@ function landHas(mask, x, y, dpr) {
     try { history.replaceState(null, '', '#' + famHashKey8(f.id)); } catch (e) { /* بيئة مقيّدة */ }
     $('#fkMap').addEventListener('click', () => { fshClose(); openFam(f.id); });
     $('#fkFull').addEventListener('click', () => { fshClose(); openFamLayer(f.id); });
+    $('#fkDoc').addEventListener('click', () => { fshClose(); if (window.atlasAddDoc) window.atlasAddDoc(f.id); });
     $('#fkShare').addEventListener('click', () => famShare(f));
     $('#fkCopy').addEventListener('click', () => famCopy(f, $('#fkCopy')));
     famImage(f).then(b => { if (FS.f === f && b && typeof File === 'function') FS.img = new File([b], 'atlas-ansar-' + f.id + '.png', { type: 'image/png' }); }, () => {});
@@ -3771,7 +3774,7 @@ function landHas(mask, x, y, dpr) {
       return { title: 'كيف نعرف نسب الأسرة؟', lead: 'لكل أسرة في الأطلس دليل نسب، ونقول بوضوح نوعه: وثيقة أسرية مؤرخة، أو مصدر مدوّن، أو رواية الأسرة نفسها.', bars: [...m].sort((a, b) => b[1] - a[1]).map(([l, n]) => ({ l, n })), acts: [['fams', 'ابحث عن أسرة وشف دليلها']] };
     }
     if (plain && !P.t.length && has(/(اضيف|اضافه|ضيف|اسجل|تسجيل|انضم).*(اسر|عايل|عائل)|(اسرتي|عايلتي|عائلتي|اسرتنا) (مو|ليست|غير|مب|ما هي) موجود/))
-      return { title: 'أسرتي ليست في الأطلس', lead: 'يضم الأطلس الأسر التي لها دليل نسب مذكور: وثيقة، أو مصدر مدوّن، أو رواية أسرية منقولة في المصادر. وخاصية إرسال الوثائق إلى الأطلس قيد الإعداد.', acts: [['fams', 'ابحث في الأسر أولًا']] };
+      return { title: 'أسرتي ليست في الأطلس', lead: 'يضم الأطلس الأسر التي لها دليل نسب مذكور: وثيقة، أو مصدر مدوّن، أو رواية أسرية منقولة في المصادر.', note: 'إن كانت عند أسرتك وثيقة أو مصدر يذكر نسبها، أرسله من هنا. يُقرأ المستند، ثم يراجعه المشرف قبل أي إضافة.', acts: [['doc:family', 'أضف أسرتك بوثيقة'], ['fams', 'ابحث في الأسر أولًا']] };
     if (plain && !P.t.length && has(/(وش|ايش|ما|ماهو|ما هو) (هو |هذا |هذي )?(ال)?(اطلس|موقع)/))
       return { title: 'ما هو أطلس الأنصار؟', lead: `أطلس يتتبّع أسر الأنصار من المدينة إلى اليوم: ${AKN(D.fams.length)} في ${AR(C.size)} دولة، ولكل أسرة رحلتها على الخريطة ودليل نسبها.`, acts: [['story:0', 'ابدأ بقصة الأنصار'], ['fams', 'أُسر الأنصار'], ['research', 'للباحثين']] };
     return null;
@@ -3851,7 +3854,7 @@ function landHas(mask, x, y, dpr) {
         const now = nowPlaces(f), v = EVOf(f.bs);
         const lin = [f.t ? 'من ' + f.t : '', f.b ? akBeni(f.b) : '', f.c ? 'تنتسب إلى ' + akGen(f.c) : ''].filter(Boolean).join('، ');
         const sent = [lin ? lin + '.' : 'أسرة أنصارية لم يُسمَّ بطنها بعد.', now.length ? `تسكن اليوم ${placesTxt(now)}.` : ''].filter(Boolean).join(' ');
-        h = `<h4 class="ak-t">${esc(f.n)}</h4><p class="ak-lead">${esc(sent)}</p><p class="ak-note">${evBadge(f)} ${esc(v.d)}</p><div class="ak-acts">${akBtn(['fam:' + f.id, 'رحلتها ودليل نسبها'], true)}${akBtn(['share', 'انسخ رابط الجواب'])}</div>`;
+        h = `<h4 class="ak-t">${esc(f.n)}</h4><p class="ak-lead">${esc(sent)}</p><p class="ak-note">${evBadge(f)} ${esc(v.d)}</p><div class="ak-acts">${akBtn(['fam:' + f.id, 'رحلتها ودليل نسبها'], true)}${akBtn(['docf:' + f.id, 'عندك وثيقة لها؟'])}${akBtn(['share', 'انسخ رابط الجواب'])}</div>`;
       } else h = `<p class="ak-lead">وجدتُ ${AKN(r.F.length)} بهذا الاسم:</p><div class="fsh-res">${r.F.map(akRow).join('')}</div>`;
     } else if (r.kind === 'none') {
       const un = r.unk.filter(w => w.length > 2).slice(0, 2).join(' ');
@@ -3968,6 +3971,7 @@ function landHas(mask, x, y, dpr) {
     else if (k === 'research') { askClose(false); researchOpen(); }
     else if (k === 'fam') { askClose(false); fshOpen(v); }
     else if (k === 'per') { askClose(false); openPerson(v); }
+    else if ((k === 'doc' || k === 'docf') && window.atlasAddDoc) { askClose(false); if (k === 'doc') window.atlasAddDoc(null, v); else window.atlasAddDoc(v); }
     else if (k === 'spread') { askClose(false); setSpread(v); const m = $('#lmore'); if (m) m.open = true; }
     else if (k === 'preset') { askClose(false); openMap('layers'); presetApply(v); }
   });
