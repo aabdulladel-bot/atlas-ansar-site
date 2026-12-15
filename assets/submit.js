@@ -155,14 +155,15 @@
   });
 
   /* from a family card: «عندك وثيقة لهذه الأسرة؟» */
-  window.atlasAddDoc = fid => {
-    const f = fams().find(x => x.id === fid);
-    form.querySelector('input[value=strengthen]').checked = true;
+  window.atlasAddDoc = (fid, kind) => {
+    const f = fid ? fams().find(x => x.id === fid) : null;
+    const k = ['strengthen', 'branch', 'family', 'place'].includes(kind) ? kind : 'strengthen';
+    form.querySelector(`input[value=${k}]`).checked = true;
     syncKind();
     if (f) { $('#addFam').value = f.n; $('#addFam').dispatchEvent(new Event('input')); }
     if (form.hidden) { $('#addDone').hidden = true; form.hidden = false; }
     document.getElementById('add').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setTimeout(() => $('#addLineage').focus({ preventScroll: true }), 600);
+    setTimeout(() => $(k === 'family' ? '#addName' : '#addLineage').focus({ preventScroll: true }), 600);
   };
   syncKind();
 })();

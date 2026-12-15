@@ -13,6 +13,9 @@ function landHas(mask, x, y, dpr) {
   return mask.a[(py * mask.w + px) * 4 + 3] > 127;
 }
   const D = JSON.parse(document.getElementById('data').textContent);
+  const HASH0 = location.hash;
+  /* أسماء المراحل بكلام بسيط، في الأزرار والمفتاح والبطاقات */
+  { const PL = { L1: 'الأصل في اليمن', L2: 'منازلهم في يثرب', L3: 'زمن النبي ﷺ', L5: 'الخروج إلى البلدان', L4: 'محطات الأسر', L6: 'اليوم' }; D.layers.forEach(l => { if (PL[l.key]) l.short = PL[l.key]; }); }
   /* تفريق النقاط: سجلات الموضع الواحد كانت تقع على نقطة واحدة، فتتوزع الآن حولها بزاوية ذهبية ونصف قطر يتسع مع العدد.
      النقطة الأولى تبقى في مكانها، ويتغيّر الموضع المعروض فقط لا السجل. */
   (function spreadPts8() {
@@ -47,7 +50,9 @@ function landHas(mask, x, y, dpr) {
   const S = D.stats;
   $('#stats').innerHTML = [[S.fams, 'أسرة'], [S.places, 'مدينة وموضعًا'], [S.countries, 'دولة'], [S.studies, 'كتابًا ودراسة']].map(([n, l]) => `<span><b>${n}</b>${l}</span>`).join('');
 
-  const st = { country: null, place: null, list: [], idx: 0 };
+  const st = { country: null, place: null, list: [], idx: 0, focus: false };
+  /* الأسرة المختارة: لا تُعدّ أسرة مختارة إلا إذا اختارها الزائر بنفسه، فلا تُعرض أسرة بعينها افتراضيًا */
+  const curFam = () => (st.focus && !mapQuiet()) ? st.list[st.idx] : null;
 
   /* countries and the ranked city strip */
   const cc = {}; D.places.forEach(p => cc[p.c] = (cc[p.c] || 0) + 1);
@@ -169,11 +174,13 @@ function landHas(mask, x, y, dpr) {
 
     function frame(now) {
       raf = 0;
-      if (!vis) return;
+      // لا رسم خلف نافذة الخريطة المفتوحة: تبقى قدرة الجهاز لحركة الخريطة
+      if (!vis || !document.getElementById('sheet').hidden) return;
       draw(now);
       if (!RM && tNow(now) < END + 0.5) raf = requestAnimationFrame(frame);
     }
     function kick() { if (!raf && vis && !RM) raf = requestAnimationFrame(frame); }
+    addEventListener('atlas:mapclose', kick);
     function redraw() { draw(performance.now()); }
     function refresh() { layout(); draw(performance.now()); kick(); }
 
@@ -363,6 +370,7 @@ function landHas(mask, x, y, dpr) {
     LS.picked = true;
     st.list = famSort8(list.filter(Boolean));
     st.idx = Math.max(0, famId ? st.list.findIndex(f => f.id === famId) : 0);
+    st.focus = !!famId;
     $('#crumb').innerHTML = `${st.list.length} ${st.list.length === 1 ? 'أسرة' : 'أسر'} · ${label}`;
     $('#track').innerHTML = st.list.map((f, i) => `<button class="fc" type="button" data-i="${i}" data-t="${tribeKey(f.t)}" aria-label="${esc(f.n)}">${famCard(f)}</button>`).join('');
     layout();
@@ -400,7 +408,7 @@ function landHas(mask, x, y, dpr) {
     }
     const fc = e.target.closest('.fanc');
     if (fc) {
-      st.idx = +fc.dataset.fi; layout();
+      st.idx = +fc.dataset.fi; st.focus = true; layout();
       $('#fan').classList.remove('open'); $('#pileBtn').setAttribute('aria-expanded', 'false');
     }
   });
@@ -419,16 +427,16 @@ function landHas(mask, x, y, dpr) {
       el.style.filter = a ? 'saturate(.7)' : 'none';
       el.classList.toggle('on', a === 0); el.tabIndex = a === 0 ? 0 : -1;
     });
-    $('#counter').textContent = n ? `${st.idx + 1} من ${n}` : 'لا توجد أسر هنا';
+    $('#counter').textContent = !n ? 'لا توجد أسر هنا' : st.focus ? `${st.idx + 1} من ${n}` : `${n} ${n === 1 ? 'أسرة' : 'أسر'} في هذا الموضع · اضغط بطاقة أسرة لعرض مسارها`;
     $('#prev').disabled = st.idx === 0; $('#next').disabled = st.idx >= n - 1;
     markHot8(); drawMaps(); saveHash();
   }
-  const go = d => { st.idx = Math.max(0, Math.min(st.list.length - 1, st.idx + d)); layout(); };
+  const go = d => { st.idx = Math.max(0, Math.min(st.list.length - 1, st.idx + d)); st.focus = true; layout(); };
   $('#prev').addEventListener('click', () => go(-1));
   $('#next').addEventListener('click', () => go(1));
   $('#track').addEventListener('click', e => {
     const t = e.target.closest('[data-goto]'); if (t) { e.stopPropagation(); selectPlace(t.dataset.goto, st.list[st.idx] && st.list[st.idx].id); return; }
-    const c = e.target.closest('.fc'); if (c && +c.dataset.i !== st.idx) { st.idx = +c.dataset.i; layout(); }
+    const c = e.target.closest('.fc'); if (c && (+c.dataset.i !== st.idx || !st.focus)) { st.idx = +c.dataset.i; st.focus = true; layout(); }
   });
   $('#stage').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(1); if (e.key === 'ArrowRight') go(-1); });
   function swipe(el, cb) {
@@ -466,23 +474,32 @@ function landHas(mask, x, y, dpr) {
     }
     return d;
   }
+  /* اليابسة والحدود تُرسم مرة واحدة بخط ثابت السماكة، ويُعاد رسم الطبقة العليا وحدها */
+  function mapLayer(svg, html) {
+    let ov = svg.querySelector(':scope > g.mov');
+    if (!ov || !svg.querySelector(':scope > g.mbase')) {
+      svg.innerHTML = `<g class="mbase"><path class="land" d="${D.land}" vector-effect="non-scaling-stroke" style="stroke-width:.8px"/><path class="border" d="${D.border}" vector-effect="non-scaling-stroke" style="stroke-width:.6px"/></g><g class="mov"></g>`;
+      ov = svg.querySelector(':scope > g.mov');
+    }
+    ov.innerHTML = html;
+  }
   function paint(svg, big) {
-    const f = st.list[st.idx];
-    /* في «كل الأطلس» قبل اختيار موضع تبقى النقاط وحدها: لا مسارات ولا خطوط أسرة */
-    const quiet = mapQuiet();
-    const pts = quiet ? [] : routePts(f);
-    const here = (LS.all ? D.places : D.places.filter(p => p.c === st.country)).filter(p => p.x != null);
+    const f = curFam();
+    /* قبل أن يختار الزائر موضعًا تظهر المدن كلها، ولا يُرسم مسار أي أسرة */
+    const quiet = mapQuiet(), wide = LS.all || quiet;
+    const pts = routePts(f);
+    const here = (wide ? D.places : D.places.filter(p => p.c === st.country)).filter(p => p.x != null);
     /* القياس بالتخطيط لا بالمربع المرسوم، لأن نافذة الخريطة تتحرك بتحويل أثناء فتحها */
     const box = svg.getBoundingClientRect(), bw = svg.clientWidth || box.width || (svg.parentElement && svg.parentElement.clientWidth) || 300, bh = svg.clientHeight || box.height || 160;
-    const focus = (pts.length && !LS.all) ? pts : (LS.all ? here.filter(p => p.x < 700 && p.f.length) : here).map(p => [p.x, p.y]);
+    const focus = (pts.length && !LS.all) ? pts : (wide ? here.filter(p => p.x < 700 && p.f.length) : here).map(p => [p.x, p.y]);
     let vb = fit(focus, big ? 30 : 18, big ? 160 : 90, bw / bh);
     if (big && MV.on && LS.mode !== 'layers') { const hh = MV.w * bh / bw; vb = [MV.cx - MV.w / 2, MV.cy - hh / 2, MV.w, hh]; }
     if (big) MV.lastVB = vb;
     svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' '));
     const k = vb[2] / bw;
-    let html = `<path class="land" d="${D.land}" style="stroke-width:${.8 * k}px"/><path class="border" d="${D.border}" style="stroke-width:${.6 * k}px"/>`;
-    const rOf = p => (LS.all && big ? 2.2 + Math.sqrt(p.f.length) * 1.1 : big ? 3.4 + Math.sqrt(p.f.length) * 1.6 : 3) * k;
-    html += here.map(p => `<circle class="pin${key(p.p, p.c) === st.place ? ' here' : ''}${big ? ' hit' : ''}" data-k="${esc(key(p.p, p.c))}" cx="${p.x}" cy="${p.y}" r="${rOf(p)}"><title>${esc(p.p)} · ${p.f.length} أسرة</title></circle>`).join('');
+    let html = '';
+    const rOf = p => (wide && big ? 2.2 + Math.sqrt(p.f.length) * 1.1 : big ? 3.4 + Math.sqrt(p.f.length) * 1.6 : 3) * k;
+    html += here.map(p => `<circle class="pin${!quiet && key(p.p, p.c) === st.place ? ' here' : ''}${big ? ' hit' : ''}" data-k="${esc(key(p.p, p.c))}" cx="${p.x}" cy="${p.y}" r="${rOf(p)}"><title>${esc(p.p)} · ${p.f.length} أسرة</title></circle>`).join('');
     if (f && f.o && !quiet) {
       const op = D.places.find(q => q.x != null && q.p === f.o.p);
       if (op) f.s.filter(q => q.k === 'معاصر' && q.x != null).forEach(q => {
@@ -494,21 +511,21 @@ function landHas(mask, x, y, dpr) {
     }
     if (pts.length > 1) html += `<path class="rt" d="${curve(pts)}" style="stroke-width:${2.4 * k}px;stroke-dasharray:${6 * k} ${5 * k}"/>`;
     pts.forEach((q, i) => { const last = i === pts.length - 1; html += `<circle class="${last ? 'rtnow' : 'rtdot'}" cx="${q[0]}" cy="${q[1]}" r="${(last ? 5.5 : 3.6) * k}" style="stroke-width:${1.5 * k}px"/>`; });
-    if (big) html += placeLabelHTML(here.filter(p => p.tr <= 3).slice(0, 12).map(p => ({ x: p.x, y: p.y - 9 * k, t: p.p })), 12 * k, 2 * k);
-    if (LS.all) {
+    if (big && !wide) html += placeLabelHTML(here.filter(p => p.tr <= 3).slice(0, 12).map(p => ({ x: p.x, y: p.y - 9 * k, t: p.p })), 12 * k, 2 * k);
+    if (wide) {
       if (big) html += placeLabelHTML(here.slice().sort((a, b) => b.f.length - a.f.length).slice(0, 8).map(p => ({ x: p.x, y: p.y - 9 * k, t: p.p })), 12 * k, 3 * k);
     }
-    svg.innerHTML = html;
+    mapLayer(svg, html);
   }
   function drawMaps() {
     if (typeof drawTopCities8 === 'function') drawTopCities8();
     if (LS.mode === 'layers' && !$('#sheet').hidden) updateChipCounts();
-    const f = st.list[st.idx];
-    if (!$('#sheet').hidden && LS.mode === 'layers') { paintLayers(); $('#sheetTitle').textContent = 'الطبقات والزمن'; }
+    const f = curFam();
+    if (!$('#sheet').hidden && LS.mode === 'layers') { paintLayers(); $('#sheetTitle').textContent = 'عبر الزمن: من الأصل إلى اليوم'; }
     if (!$('#mini').hidden) paint($('#miniSvg'), false);
-    $('#miniCap').textContent = f ? f.n : '';
+    $('#miniCap').textContent = f ? f.n : 'خريطة الأطلس';
     const dock = document.querySelector('.fam-dock'); if (dock) dock.hidden = mapQuiet();
-    if (!$('#sheet').hidden && LS.mode !== 'layers') { paint($('#bigSvg'), true); $('#sheetTitle').textContent = LS.all ? 'كل الأطلس: نقاط وجود الأسر' : (f ? `${f.n}: من ${f.o ? f.o.p : 'أصل غير منصوص'} إلى اليوم` : 'الخريطة'); }
+    if (!$('#sheet').hidden && LS.mode !== 'layers') { paint($('#bigSvg'), true); $('#sheetTitle').textContent = LS.all ? 'كل الأطلس: نقاط وجود الأسر' : mapQuiet() ? 'المدينة المختارة: اضغط أي مدينة لعرض أسرها' : f ? `${f.n}: من ${f.o ? f.o.p : 'أصل غير منصوص'} إلى اليوم` : `${(placeBy[st.place] || {}).p || 'هذا الموضع'}: ${st.list.length} ${st.list.length === 1 ? 'أسرة' : 'أسر'} · اختر أسرة لعرض مسارها`; }
   }
   /* عرض يدوي للمدن والكل: سحب للتحريك، وعجلة للتكبير، ونقرتان مزدوجتان للعودة */
   const MV = { on: false, cx: 0, cy: 0, w: 0, lastVB: null, drag: null };
@@ -522,7 +539,7 @@ function landHas(mask, x, y, dpr) {
     setMapMode(typeof m === 'string' ? m : 'city'); $('#closeMap').focus();
     requestAnimationFrame(() => { drawMaps(); bubbleSync(); });
   }
-  function closeMap() { $('#sheet').hidden = true; $('#mini').hidden = false; drawMaps(); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function closeMap() { $('#sheet').hidden = true; $('#mini').hidden = false; drawMaps(); dispatchEvent(new Event('atlas:mapclose')); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
   $('#openMap').addEventListener('click', () => openMap('all'));
   $('#mini').addEventListener('click', () => openMap('all'));
   $('#closeMap').addEventListener('click', closeMap);
@@ -544,7 +561,6 @@ function landHas(mask, x, y, dpr) {
     if (MV.lastVB && !MV.on) { const vb = MV.lastVB; MV.cx = vb[0] + vb[2] / 2; MV.cy = vb[1] + vb[3] / 2; MV.w = vb[2]; MV.on = true; }
     selectPlace(k);
   });
-  $('#bigSvg').addEventListener('dblclick', () => { MV.on = false; drawMaps(); });
 
   /* search */
   const norm = s => String(s || '').replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
@@ -603,24 +619,47 @@ function landHas(mask, x, y, dpr) {
   function drawLibCats() {
     const counts = new Map();
     D.studies.forEach(b => { const k = catKey(b); counts.set(k, (counts.get(k) || 0) + 1); });
-    const keys = [...counts.keys()].sort((a, c) => counts.get(c) - counts.get(a) || a.localeCompare(c, 'ar'));
+    const first = new Map(); D.studies.forEach((b, i) => { const k = catKey(b); if (!first.has(k)) first.set(k, i); });
+    const keys = [...counts.keys()].sort((a, c) => (a === 'أخرى') - (c === 'أخرى') || first.get(a) - first.get(c));
     $('#libCats').innerHTML = [`<button type="button" class="chipb" data-lc="" aria-pressed="${!libCat}">الكل · ${D.studies.length}</button>`]
       .concat(keys.map(k => `<button type="button" class="chipb" data-lc="${esc(k)}" aria-pressed="${libCat === k}">${esc(k)} · ${counts.get(k)}</button>`)).join('');
   }
   $('#libCats').addEventListener('click', e => { const b = e.target.closest('[data-lc]'); if (!b) return; libCat = b.dataset.lc; applyLib(); });
   drawLibCats();
-  function drawRing() {
-    $('#ring').innerHTML = books.map(b => `<div class="bk"><span class="spine"></span><span class="bc">${esc(b.cat)}</span><span class="bt">${esc(b.title)}</span><span class="ba">${esc(b.author || 'المؤلف غير مثبت')}${b.year ? ' · ' + esc(b.year) : ''}</span></div>`).join('');
-    layoutRing();
-  }
+  /* الحلقة تعرض نافذة من ١٣ بطاقة حول الكتاب الحالي، لا كل الكتب: كل بطاقة ثلاثية الأبعاد طبقة مستقلة في ذاكرة الرسوم،
+     ومع مئات الكتب كان سفاري على الجوال يُغلق الصفحة لنفاد الذاكرة */
+  const RING_SLOTS = 13, RING_STEP = 360 / RING_SLOTS, RING_R = Math.round(100 / Math.tan(Math.PI / RING_SLOTS)) + 24;
+  const ringBase = `translateZ(${-RING_R}px)`;
+  let ringBusy = false;
+  const bookCard = b => `<div class="bk"><span class="spine"></span><span class="bc">${esc(b.cat)}</span><span class="bt">${esc(b.title)}</span><span class="ba">${esc(b.author || 'المؤلف غير مثبت')}${b.year ? ' · ' + esc(b.year) : ''}</span></div>`;
+  function drawRing() { layoutRing(); }
   function layoutRing() {
-    if (!books.length) { $('#ring').innerHTML = ''; $('#bookNote').textContent = 'لا كتب تطابق البحث'; return; }
-    const n = books.length, step = 360 / n, radius = Math.round(100 / Math.tan(Math.PI / n)) + 24;
-    [...$('#ring').children].forEach((el, i) => { el.style.transform = `rotateY(${i * step}deg) translateZ(${radius}px)`; el.classList.toggle('on', i === ri); });
-    $('#ring').style.transform = `translateZ(${-radius}px) rotateY(${-ri * step}deg)`;
+    const ring = $('#ring');
+    if (!books.length) { ring.innerHTML = ''; $('#bookNote').textContent = 'لا كتب تطابق البحث'; return; }
+    const n = books.length, back = Math.min(6, Math.floor((n - 1) / 2)), fwd = Math.min(6, n - 1 - back);
+    const ks = []; for (let k = -back; k <= fwd; k++) ks.push(k);
+    ring.innerHTML = ks.map(k => bookCard(books[(ri + k + n) % n])).join('');
+    [...ring.children].forEach((el, j) => { el.style.transform = `rotateY(${ks[j] * RING_STEP}deg) translateZ(${RING_R}px)`; el.classList.toggle('on', ks[j] === 0); });
+    ring.style.transform = ringBase;
     const b = books[ri]; $('#bookNote').textContent = [b.src, b.note].filter(Boolean).join(' · ');
   }
-  const rgo = d => { if (!books.length) return; ri = (ri + d + books.length) % books.length; layoutRing(); };
+  const rgo = d => {
+    if (!books.length || ringBusy) return;
+    const ring = $('#ring');
+    const settle = () => {
+      ri = (ri + d + books.length) % books.length;
+      ring.style.transition = 'none';
+      layoutRing();
+      void ring.offsetWidth;
+      ring.style.transition = '';
+      ringBusy = false;
+    };
+    if (reduce || books.length < 2) { settle(); return; }
+    ringBusy = true;
+    ring.style.transition = 'transform .45s cubic-bezier(.2,.8,.2,1)';
+    ring.style.transform = `${ringBase} rotateY(${-d * RING_STEP}deg)`;
+    setTimeout(settle, 470);
+  };
   $('#rprev').addEventListener('click', () => rgo(-1));
   $('#rnext').addEventListener('click', () => rgo(1));
   swipe($('#ringbox'), d => rgo(d > 0 ? -1 : 1));
@@ -653,6 +692,7 @@ function landHas(mask, x, y, dpr) {
   const LNAME = Object.fromEntries(D.layers.map(l => [l.key, l.short]));
   function drawLayerChips() {
     $('#layerchips').innerHTML = D.layers.map(l => `<button class="lchip" type="button" data-l="${esc(l.key)}" aria-pressed="${LS.lay.has(l.key)}"><i style="background:${esc(l.color)}"></i>${esc(l.short)} <small>${D.pts.filter(p => p.l === l.key).length}</small></button>`).join('');
+    document.querySelectorAll('#lpre [data-pre]').forEach(b => { const L = b.dataset.lay.split(' '); b.setAttribute('aria-pressed', String(L.length === LS.lay.size && L.every(k => LS.lay.has(k)) && b.dataset.route === LS3.route && LS.year >= 15 && LS.yfrom === 0 && LS.era === 'all')); });
   }
   function drawEraChips() {
     $('#erachips').innerHTML = ERAS.map(([k, l]) => `<button class="chipb" type="button" data-era="${k}" aria-pressed="${LS.era === k}">${esc(l)}</button>`).join('');
@@ -678,7 +718,7 @@ function landHas(mask, x, y, dpr) {
     LS.mode = m === 'layers' ? 'layers' : 'city';
     $$('#mapmode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     $('#lctl').hidden = m !== 'layers';
-    document.querySelector('.sheet .panel').style.height = m === 'layers' ? 'min(92vh, 900px)' : '';
+    document.querySelector('#sheet .panel').dataset.mode = m;
     document.querySelector('.sheet .legend').hidden = m === 'layers';
     drawMaps();
   }
@@ -1097,11 +1137,13 @@ function landHas(mask, x, y, dpr) {
 
     function frame(now) {
       raf = 0;
-      if (!vis) return;
+      // لا رسم خلف نافذة الخريطة المفتوحة: تبقى قدرة الجهاز لحركة الخريطة
+      if (!vis || !document.getElementById('sheet').hidden) return;
       draw(now);
       if (!RM) raf = requestAnimationFrame(frame);
     }
     function kick() { if (!raf && vis && !RM) raf = requestAnimationFrame(frame); else if (RM) draw(performance.now()); }
+    addEventListener('atlas:mapclose', kick);
     function refresh() { layout(); draw(performance.now()); kick(); }
 
     host.addEventListener('pointermove', e => {
@@ -1281,15 +1323,16 @@ function landHas(mask, x, y, dpr) {
   const LS3 = { col: 'layer', route: 'sel' };
   const PRES = p => /حضور/.test(p.sn || '') ? 'presence' : (/محطة/.test(p.sn || '') ? 'history' : 'other');
   const PCOL3 = { presence: '#0e7c86', history: '#3f5f8a', other: '#9aa5a0' };
-  const PLAB3 = { presence: 'حضور اليوم', history: 'محطة تاريخية', other: 'أخرى' };
+  const PLAB3 = { presence: 'هناك اليوم', history: 'كانوا هناك قديمًا', other: 'أخرى' };
   function colOf3(p) {
-    if (LS3.col === 'basis') { const f = p.fid && byId[p.fid]; return f ? (BCOL[f.bs] || '#a8977a') : '#c9cdca'; }
+    if (LS3.col === 'basis') { const f = p.fid && byId[p.fid]; return f ? (BCOLL()[EVOf(f.bs).l] || '#a8977a') : '#c9cdca'; }
     if (LS3.col === 'presence') return PCOL3[PRES(p)];
     return LCOL[p.l] || '#888';
   }
+  function BCOLL() { const o = {}; Object.entries(BCOL).forEach(([k, c]) => { const l = EVOf(k).l; if (!o[l]) o[l] = c; }); return o; }
   function drawColorLegend3() {
     const items = LS3.col === 'basis'
-      ? [...Object.entries(BCOL).map(([k, c]) => [k, c]), ['نقطة بلا أسرة', '#c9cdca']]
+      ? [...Object.entries(BCOLL()), ['نقطة بلا أسرة', '#c9cdca']]
       : LS3.col === 'presence'
         ? ['presence', 'history', 'other'].map(k => [PLAB3[k], PCOL3[k]])
         : D.layers.map(l => [l.short, l.color]);
@@ -1359,15 +1402,17 @@ function landHas(mask, x, y, dpr) {
     const focus = vis.length ? vis.map(([p]) => [p.x, p.y2]) : D.pts.map(p => [p.x, p.y2]);
     lsumUpdate(vis);
     drawTBars();
-    const f = mapQuiet() ? null : st.list[st.idx];
+    const f = curFam();
     const extra = f && LS3.route === 'sel' ? routePts(f) : [];
-    const vb = viewOf6(fit(focus.concat(extra), 30, 200, bw / bh));
+    LS8.baseVB = fit(focus.concat(extra), 30, 200, bw / bh);
+    const vb = viewOf6(LS8.baseVB);
     LS8.lastVB = vb;
     svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' '));
     const k = vb[2] / bw;
-    let html = `<path class="land" d="${D.land}" style="stroke-width:${.8 * k}px"/><path class="border" d="${D.border}" style="stroke-width:${.6 * k}px"/>`;
+    let html = '';
     if (LS3.route === 'all') html += routeAllSVG(k);
     CLUSTERS = [];
+    const clNames = [], placedL = [];
     if (LS5.clus) {
       // شبكة بحجم ثابت نسبةً للعرض الحالي؛ النقاط في الخلية الواحدة تُجمع في عنقود
       const cell = vb[2] / 42, cells = new Map();
@@ -1385,15 +1430,17 @@ function landHas(mask, x, y, dpr) {
         const ci = CLUSTERS.length; CLUSTERS.push(list.map(([, i]) => i));
         const cx = list.reduce((s, [p]) => s + p.x, 0) / list.length, cy = list.reduce((s, [p]) => s + p.y2, 0) / list.length;
         const r = (4.5 + Math.sqrt(list.length) * 1.6) * k;
-        html += `<g class="cl" data-cl="${ci}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--accent)" fill-opacity=".85" stroke="#fff" stroke-width="${.8 * k}"/><text x="${cx}" y="${cy + 3.5 * k}" text-anchor="middle" font-size="${10 * k}" style="fill:#fff;font-weight:700;paint-order:stroke;stroke:none">${list.length}</text><text x="${cx}" y="${cy + r + 10 * k}" text-anchor="middle" font-size="${10 * k}" style="fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:${3 * k}px">${esc(clusterName8(list))}</text><title>${list.length} نقطة في هذا الموضع</title></g>`;
+        clNames.push({ x: cx, y: cy + r + 10 * k, t: clusterName8(list), n: list.length });
+        html += `<g class="cl" data-cl="${ci}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--accent)" fill-opacity=".85" stroke="#fff" stroke-width="${.8 * k}"/><text x="${cx}" y="${cy + 3.5 * k}" text-anchor="middle" font-size="${10 * k}" style="fill:#fff;font-weight:700;paint-order:stroke;stroke:none">${list.length}</text><title>${list.length} نقطة في هذا الموضع</title></g>`;
       });
     } else {
       html += vis.map(([p, i]) => `<circle class="lpt" data-pi="${i}" cx="${p.x}" cy="${p.y2}" r="${3.4 * k}" fill="${esc(colOf3(p))}" style="stroke-width:${.6 * k}px"><title>${esc(p.n)}</title></circle>`).join('');
     }
     html += routeSVG3(f, k);
-    html += labels6(vis, k) + recOverlay6(k);
-    html += geoLabels6(k) + spiderSVG8(k);
-    svg.innerHTML = html;
+    const geoHTML = geoLabels6(k, placedL), seenL = new Set();
+    const clHTML = clusterNames8(clNames, k, placedL, seenL);
+    html += labels6(vis, k, placedL, seenL) + recOverlay6(k) + clHTML + geoHTML + spiderSVG8(k);
+    mapLayer(svg, html);
     $('#ylab').textContent = (LS.yfrom > 0 ? 'من ' + cLabel(LS.yfrom) + ' ' : '') + (LS.year >= 15 ? (LS.yfrom > 0 ? 'إلى الآن' : 'كل العصور') : 'حتى ' + cLabel(LS.year));
     $('#yfromlab').textContent = cLabel(LS.yfrom);
     drawColorLegend3();
@@ -1767,9 +1814,16 @@ function landHas(mask, x, y, dpr) {
     }
     drawMaps();
   });
-  $('#lzin').addEventListener('click', () => { LS6.box = null; LS6.z *= 1.6; drawMaps(); });
-  $('#lzout').addEventListener('click', () => { LS6.box = null; LS6.z = Math.max(1, LS6.z / 1.6); drawMaps(); });
-  $('#lzfit').addEventListener('click', () => { resetView6(); drawMaps(); });
+  $('#lzin').addEventListener('click', () => mapZoom(1.6));
+  $('#lzout').addEventListener('click', () => mapZoom(1 / 1.6));
+  $('#lzfit').addEventListener('click', () => mapFit());
+  /* أزرار التكبير فوق الخريطة، في الأوضاع الثلاثة */
+  function mapZoom(f) { const r = $('#bigSvg').getBoundingClientRect(); mzHintOff(); hideTip8(); camZoomAt(r.left + r.width / 2, r.top + r.height / 2, f, true); }
+  function mapFit() { camFit(); }
+  function mzHintOff() { const h = $('#mzHint'); if (h) h.classList.add('gone'); }
+  $('#mzIn').addEventListener('click', () => mapZoom(1.6));
+  $('#mzOut').addEventListener('click', () => mapZoom(1 / 1.6));
+  $('#mzFit').addEventListener('click', mapFit);
   $('#spreadmode').addEventListener('click', e => {
     const b = e.target.closest('[data-sp]'); if (!b) return;
     LS6.sp = b.dataset.sp; $$('#spreadmode button').forEach(x => x.classList.toggle('on', x === b));
@@ -1823,24 +1877,45 @@ function landHas(mask, x, y, dpr) {
     return out;
   }
   /* الأسماء: يُرسم الاسم إن لم يتقاطع مع اسم سبق رسمه. الترتيب الأصلي هو الأولوية */
-  function labels6(vis, k) {
+  function labels6(vis, k, placed = [], seen = new Set()) {
     if (LS6.z < 2 && !LS6.box) return '<g id="labels"></g>';
-    const placed = [], fs = 10 * k, pad = 2 * k;
+    const fs = 10 * k, pad = 3 * k, max = LS6.z >= 5 ? 60 : LS6.z >= 3 ? 35 : 20;
     const out = [];
     for (const [p] of vis) {
-      if (out.length >= 120) break;
+      if (out.length >= max) break;
       const text = nz(p.pp) || p.n;
+      if (!text || seen.has(text)) continue;
       const w = text.length * fs * 0.62, x = p.x, y = p.y2 - 6 * k;
       const box = [x - w / 2 - pad, y - fs - pad, x + w / 2 + pad, y + pad];
       if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-      placed.push(box);
+      placed.push(box); seen.add(text);
       out.push(`<text class="plab" x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" style="stroke-width:${3 * k}px">${esc(text)}</text>`);
     }
     return '<g id="labels">' + out.join('') + '</g>';
   }
-  function geoLabels6(k) {
+  /* أسماء العناقيد: الأكبر أولًا، ويُترك الاسم الذي يزاحم اسمًا آخر أو اسم دولة */
+  function clusterNames8(items, k, placed, seen = new Set()) {
+    const fs = 10 * k, pad = 3 * k, max = LS6.z >= 3 ? 40 : LS6.z >= 2 ? 24 : 12;
+    const out = [];
+    for (const it of items.slice().sort((a, b) => b.n - a.n)) {
+      if (out.length >= max) break;
+      if (!it.t || seen.has(it.t)) continue;
+      const w = it.t.length * fs * 0.6, box = [it.x - w / 2 - pad, it.y - fs - pad, it.x + w / 2 + pad, it.y + pad];
+      if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      placed.push(box); seen.add(it.t);
+      out.push(`<text class="cln" x="${it.x}" y="${it.y}" text-anchor="middle" font-size="${fs}" style="fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:${3 * k}px;pointer-events:none">${esc(it.t)}</text>`);
+    }
+    return '<g id="clnames">' + out.join('') + '</g>';
+  }
+  function geoLabels6(k, placed = []) {
     if (LS6.z >= 2 || LS6.box) return '<g id="geo"></g>';
-    return '<g id="geo">' + D.geo.map(g => `<text class="plab gl" x="${g.x}" y="${g.y}" text-anchor="middle" font-size="${13 * k}" style="stroke-width:${3 * k}px">${esc(g.name)}</text>`).join('') + '</g>';
+    const fs = 12 * k, pad = 3 * k;
+    const out = D.geo.filter(g => {
+      const w = g.name.length * fs * 0.62, box = [g.x - w / 2 - pad, g.y - fs - pad, g.x + w / 2 + pad, g.y + pad];
+      if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return false;
+      placed.push(box); return true;
+    });
+    return '<g id="geo">' + out.map(g => `<text class="plab gl" x="${g.x}" y="${g.y}" text-anchor="middle" font-size="${fs}" style="stroke-width:${3 * k}px">${esc(g.name)}</text>`).join('') + '</g>';
   }
   function zoomTo6(x, y, z) { resetView6(); LS6.fx = x; LS6.fy = y; LS6.z = z; drawMaps(); }
   $('#ptcard').addEventListener('click', e => {
@@ -1993,7 +2068,7 @@ function landHas(mask, x, y, dpr) {
   /* نص كل فصل كاملًا من السردية نفسها، يُعرض داخل لوح الرحلة */
   const FULL8 = (() => { const t = document.createElement('div'); t.innerHTML = NARR8_HTML; return [...t.querySelectorAll('.nr-ch')].map((sec, k) => { sec.querySelectorAll('h4, .nr-n, .nr-go' + (k === 6 ? '' : ', .nr-lead')).forEach(x => x.remove()); return sec.innerHTML; }); })();
   /* المرحلة على الخريطة: تنتقل الافتتاحية إليها */
-  function opGo8(i) { if (OPX.go) OPX.go(i); }
+  function opGo8(i) { const f = $('#h-open') && $('#h-open').classList.contains('fold'); unfoldSalt(false); if (OPX.go) { if (f) setTimeout(() => OPX.go(i), 80); else OPX.go(i); } }
 
   const STAGES8 = [
     ["يثرب: من الاستقرار إلى الانقسام", "قبل أن يكونوا حاضنة الإسلام، كانت لهم حكاية وصول.\nثم جاء أبو جبيلة، وجاء بُعاث آخر حروبهم."],
@@ -2724,13 +2799,15 @@ function landHas(mask, x, y, dpr) {
 
     function frame(now) {
       raf = 0;
-      if (!vis) return;
+      // لا رسم خلف نافذة الخريطة المفتوحة: تبقى قدرة الجهاز لحركة الخريطة
+      if (!vis || !document.getElementById('sheet').hidden) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       drawRays(dt);
       if (!RM && Math.abs(rays - raysTo) > 0.05) raf = requestAnimationFrame(frame);
       else if (!RM) raf = requestAnimationFrame(frame);
     }
     function kick() { if (!raf && vis) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+    addEventListener('atlas:mapclose', kick);
 
     $('#qPrev').addEventListener('click', () => show(cur - 1));
     $('#qNext').addEventListener('click', () => show(cur + 1));
@@ -2949,9 +3026,984 @@ function landHas(mask, x, y, dpr) {
     if (k === 'texts') foldTexts();
   }
   $$('[data-entry]').forEach(b => b.addEventListener('click', () => openEntry(b.dataset.entry)));
-  $('#heroStart').addEventListener('click', () => $('#h-open').scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  $('#heroMap').addEventListener('click', () => $('#openMap').click());
   $('#geoMap').addEventListener('click', () => openMap('all'));
+  /* ===== تجربة أوضح: ثلاثة أبواب، وقصة في سبع محطات، وأُسر الأنصار ببطاقة لكل أسرة ===== */
+  const AR = n => Number(n).toLocaleString('ar-EG');
+  const NOW_C = new Set(D.fams.flatMap(f => f.s.filter(s => s.k === 'معاصر').map(s => s.c)));
+  const HS = { on: false, i: 0, t0: 0, auto: true, timer: 0 };
+  const HL = { refresh() {}, kick() {}, vis: () => true };
+  /* المحطات السبع: كل محطة بجملة واحدة، ومواضعها على الخريطة المضيئة (خط الطول، خط العرض، الاسم) */
+  const STORY7 = [
+    { era: 'قبل الإسلام', t: 'الوصول', p: 'قبيلتان من الأزد، الأوس والخزرج، تخرجان من اليمن وتستقران في يثرب.', go: 'in', pts: [[45.32, 15.46, 'مأرب']], col: '#e4bb62', med: 'يثرب', map: 'roots' },
+    { era: 'قبل الهجرة', t: 'البيعة', p: 'يلقون النبي ﷺ في العقبة، فيبايعونه ويدعونه إلى مدينتهم.', go: 'link', pts: [[39.89, 21.41, 'العقبة']], col: '#e4bb62', med: 'يثرب', map: 'prophet' },
+    { era: 'السنة الأولى للهجرة', t: 'النصرة', p: 'يؤوون المهاجرين في بيوتهم ويُشركونهم في ثمر نخلهم، فسمّاهم الله «الأنصار».', go: 'in', pts: [[39.83, 21.42, 'مكة']], col: '#5fd3b8', ring: true, map: 'prophet' },
+    { era: '١٥–٥٢هـ', t: 'الخروج', p: 'يخرجون مع الفتوح معلّمين وقضاة إلى الشام والعراق ومصر.', go: 'out', pts: [[36.3, 33.51, 'الشام'], [44.4, 32.0, 'الكوفة'], [47.8, 30.5, 'البصرة'], [31.23, 30.0, 'مصر']], col: '#5fd3b8', map: 'out' },
+    { era: '٦٣هـ', t: 'الحرّة', p: 'تفقد المدينة كثيرًا من أبنائها في وقعة الحرّة، ويتفرّق كثير منهم.', go: 'scatter', col: '#f0a078', map: 'out' },
+    { era: 'ق٢–١٣هـ', t: 'الانتشار', p: 'تتجذّر أسرهم في الأندلس والمغرب واليمن ونجد.', go: 'out', pts: [[-4.78, 37.88, 'الأندلس'], [-5.0, 34.03, 'المغرب'], [10.1, 35.68, 'القيروان'], [43.3, 14.2, 'اليمن'], [46.7, 24.7, 'نجد']], col: '#5fd3b8', map: 'out' },
+    { era: 'اليوم', t: 'الأثر', p: `${AR(D.fams.length)} أسرة في ${AR(NOW_C.size)} دولة تُنسب إليهم، ولكل أسرة دليلها.`, go: 'today', col: '#e4bb62', map: 'today' },
+  ];
+  const STAY = 22;
+  const markSeen = () => { try { localStorage.setItem('atlas:seen', '1'); } catch (e) { /* تخزين محجوب */ } };
+  const focusQuiet = el => { if (el && el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } } };
+  function goSec(id) {
+    const h = document.getElementById(id); if (!h) return;
+    const s = h.closest('section') || h, nav = $('.secnav'), bar = $('.bar');
+    const top = s.getBoundingClientRect().top + scrollY - ((nav ? nav.offsetHeight : 0) + (bar ? bar.offsetHeight : 0) + 14);
+    scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+  }
+
+  /* --- الأبواب --- */
+  $('#doorN').textContent = AR(D.fams.length) + ' أسرة';
+  (function doorsInit() {
+    let seen = false;
+    try { seen = localStorage.getItem('atlas:seen') === '1'; } catch (e) { /* تخزين محجوب */ }
+    if (seen) {
+      $('#doors').classList.add('ret');
+      $('#heroStart').classList.remove('main'); $('#heroFams').classList.add('main');
+      $('#heroQ').textContent = 'أهلًا بعودتك. بماذا نبدأ؟';
+    }
+    $('#heroStart').addEventListener('click', () => storyOpen(0));
+    $('#heroFams').addEventListener('click', () => fshOpen());
+    $('#heroMap').addEventListener('click', researchOpen);
+  })();
+  function researchOpen() {
+    markSeen();
+    openMap('layers');
+    const m = $('#lmore'); if (m) m.open = true;
+  }
+
+  /* --- القصة على الخريطة المضيئة --- */
+  /* «المجلس»: القصة بصوت راوٍ. كل محطة تسجيل في assets/majlis/ بترتيب المحطات، وتنتقل المحطة حين ينتهي صوتها.
+     وما دامت القائمة فارغة تبقى القصة صامتة كما هي، ويبقى زر الصوت مخفيًا */
+  const MAJLIS = { files: [] };
+  /* نص الراوي: يظهر لمن لا يسمع، ويطابق التسجيل */
+  const SAY7 = [
+    'قبل الإسلام بزمن طويل، كانت الأزد في اليمن. وتقول الأخبار إنه لمّا تصدّع سدّ مأرب تفرّقوا في البلاد، وطلع منهم الأوس والخزرج، أبناء حارثة بن ثعلبة. مشوا شمال لين وصلوا يثرب، واحة نخل وماء، فنزلوها جيرانًا ليهودها، وبنوا فيها آطامهم، وصارت ديارهم. ومن هنا تبدأ القصة.',
+    'مرّت السنين، وبين الأوس والخزرج حروب طويلة. وفي موسم الحج لقي ستة من الخزرج النبي صلى الله عليه وسلم عند العقبة في منى، فسمعوا منه وآمنوا. ورجعوا السنة اللي بعدها اثنا عشر رجلًا فبايعوه، وبعدها بسنة جاه ثلاثة وسبعون رجلًا وامرأتان، فبايعوه على النصرة، ودعوه إلى مدينتهم.',
+    'وهاجر النبي صلى الله عليه وسلم من مكة إلى يثرب، وصار اسمها المدينة. واستقبل أهلها المهاجرين اللي تركوا بيوتهم وأموالهم، وآخى النبي بينهم، فآووهم في بيوتهم، وقالوا: يا رسول الله، اقسم النخل بيننا وبينهم. قال: لا. فأشركوهم في ثمره. وسمّاهم الله في كتابه الأنصار، وقال عنهم النبي: لولا الهجرة لكنت امرأً من الأنصار.',
+    'وبعد وفاة النبي ما بقي الأنصار كلهم في المدينة. طلعوا مع الفتوح، وما طلعوا مقاتلين بس، طلعوا معلّمين وقضاة. عبادة بن الصامت يعلّم القرآن في الشام ويقضي في فلسطين، وأبو الدرداء قاضي دمشق، وقرظة بن كعب يعلّم أهل الكوفة. وأبو أيوب الأنصاري وصل أسوار القسطنطينية، ودُفن عندها.',
+    'وفي سنة ثلاث وستين صارت وقعة الحرّة. دخل جيش يزيد المدينة، وكان عبد الله بن حنظلة في مقدّمة الأنصار، فقدّم عياله واحد بعد واحد حتى قُتلوا، ثم قُتل. وعدّ خليفة بن خياط من قتلى الأنصار مئة وثلاثة وسبعين رجلًا. بيوتٌ فقدت رجالها، وكثير ممن بقي تفرّقوا في البلاد.',
+    'ومع القرون تجذّرت أسر الأنصار بعيد عن المدينة. في الأندلس صاروا من أكثر القبائل، وانتسب بنو الأحمر ملوك غرناطة إلى الخزرج. وتعجّب المؤرخ ابن سعيد المغربي في زمانه: النسب الأنصاري نادر في المدينة، وكثير في الأندلس. وفي المغرب واليمن ونجد والسودان بقيت أسر تحفظ نسبها، جيلًا بعد جيل.',
+    'واليوم يجمع هذا الأطلس أكثر من مئة وستين أسرة في أكثر من عشرين دولة، تنتسب كلها إلى الأنصار. وكل أسرة معها دليلها: وثيقة، أو كتاب، أو رواية الأسرة، ونقول لك بوضوح أيّها. دوّر على أسرتك، أو أي أسرة تعرفها، وشف رحلتها ودليلها. القصة ما خلصت.',
+  ];
+  const AU = { el: null, pre: null, ok: MAJLIS.files.length === STORY7.length, snd: true, cur: -1, dur: 0, blocked: false, err: false };
+  try { AU.snd = localStorage.getItem('atlas:mute') !== '1'; } catch (e) { /* تخزين محجوب */ }
+  const voiced = () => AU.ok && AU.snd && !AU.blocked && !AU.err;
+  function auEl() {
+    if (AU.el) return AU.el;
+    const a = AU.el = new Audio(); a.preload = 'auto';
+    a.addEventListener('loadedmetadata', () => { if (AU.cur === HS.i && isFinite(a.duration)) { AU.dur = a.duration; progSync(); } });
+    a.addEventListener('ended', () => {
+      if (!HS.on || AU.cur !== HS.i || !HS.auto || HS.i >= STORY7.length - 1) return;
+      clearTimeout(HS.timer); HS.timer = setTimeout(storyAdvance, 1200);
+    });
+    a.addEventListener('error', () => { if (!AU.ok) return; AU.err = true; sndSync(); storySchedule(); progSync(); });
+    return a;
+  }
+  function auPlay(fromStart) {
+    if (!voiced() || !HS.on || !HS.auto) return;
+    const a = auEl();
+    if (AU.cur !== HS.i) { AU.cur = HS.i; AU.dur = 0; a.src = MAJLIS.files[HS.i]; }
+    else if (fromStart) { try { a.currentTime = 0; } catch (e) { /* قبل التحميل */ } }
+    const p = a.play();
+    if (p && p.catch) p.catch(e => { if (e && e.name === 'AbortError') return; AU.blocked = true; sndSync(); storySchedule(); progSync(); });
+    const nx = MAJLIS.files[HS.i + 1];
+    if (nx) { if (!AU.pre) { AU.pre = new Audio(); AU.pre.preload = 'auto'; } AU.pre.src = nx; }
+  }
+  function auStop() { if (AU.el) AU.el.pause(); }
+  const SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+  const SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg>';
+  function sndSync() {
+    const b = $('#hsSnd'); if (!b) return;
+    b.hidden = !AU.ok || AU.err;
+    const on = voiced();
+    b.innerHTML = on ? SND_ON : SND_OFF;
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', on ? 'أسكت صوت الراوي' : 'اسمع صوت الراوي');
+  }
+  if (AU.ok) { const d = $('#heroStart .door-dur'); if (d) d.textContent = '٣ دقائق · بصوت راوٍ'; }
+  function progSync() {
+    const last = HS.i === STORY7.length - 1, v = voiced();
+    $('#hsProg').style.setProperty('--hsd', (v && AU.dur ? AU.dur + (last ? 0 : 1.2) : STAY) + 's');
+    $('#hsProg').innerHTML = STORY7.map((_, k) => `<i class="${k < HS.i ? 'done' : k === HS.i ? 'on' + (v ? (AU.dur ? '' : ' wait') : (last || !HS.auto ? ' still' : '')) : ''}"></i>`).join('');
+  }
+  function storyRender() {
+    const s = STORY7[HS.i], n = STORY7.length, last = HS.i === n - 1;
+    $('#hsEra').innerHTML = `<em>${AR(HS.i + 1)} / ${AR(n)}</em>${esc(s.era)}`;
+    $('#hsT').textContent = s.t;
+    $('#hsP').textContent = s.p;
+    const say = $('#hsSay'); if (say) { say.hidden = !AU.ok; $('#hsSayP').textContent = SAY7[HS.i] || ''; }
+    $('#hsActs').innerHTML = last
+      ? '<button type="button" class="pri" data-hs="fams">تعرّف على أُسر الأنصار</button><button type="button" data-hs="again">أعد القصة</button><button type="button" data-hs="map" aria-label="خذ الدفة: افتح الخريطة واستكشفها بنفسك">خذ الدفة</button>'
+      : `<button type="button" data-hs="prev"${HS.i ? '' : ' disabled'}>السابقة</button><button type="button" class="pri" data-hs="next">التالية ‹</button><button type="button" data-hs="map" aria-label="خذ الدفة: افتح الخريطة على هذه المحطة واستكشفها بنفسك">خذ الدفة</button>`;
+    progSync();
+    const c = $('#hsCard'); c.classList.remove('swap'); void c.offsetWidth; c.classList.add('swap');
+  }
+  function ppSync() {
+    const b = $('#hsPP');
+    b.textContent = HS.auto ? '❚❚' : '▶';
+    b.setAttribute('aria-pressed', String(!HS.auto));
+    b.setAttribute('aria-label', HS.auto ? (voiced() ? 'أوقف الراوي مؤقتًا' : 'أوقف التقدّم التلقائي') : (voiced() ? 'أكمل مع الراوي' : 'شغّل التقدّم التلقائي'));
+    $('#hs').classList.toggle('paused', !HS.auto);
+  }
+  function storyPause() { HS.auto = false; clearTimeout(HS.timer); auStop(); ppSync(); if (!voiced()) progSync(); }
+  /* ينتقل إلى المحطة التالية إن كان الزائر ما زال يشاهد، وإلا يتوقف حتى يعود */
+  function storyAdvance() {
+    if (!HS.on) return;
+    if (HL.vis() && !document.hidden && $('#sheet').hidden && $('#fsh').hidden) storyGo(HS.i + 1);
+    else storyPause();
+  }
+  function storySchedule() {
+    clearTimeout(HS.timer);
+    if (!HS.on || !HS.auto || HS.i >= STORY7.length - 1 || voiced()) return;
+    HS.timer = setTimeout(storyAdvance, STAY * 1000);
+  }
+  function storyGo(i) {
+    clearTimeout(HS.timer);
+    HS.i = Math.max(0, Math.min(STORY7.length - 1, i));
+    HS.t0 = performance.now();
+    if (AU.cur !== HS.i) AU.dur = 0;
+    auStop();
+    storyRender(); HL.kick();
+    if (voiced()) auPlay(true); else storySchedule();
+  }
+  function storyOpen(i) {
+    markSeen();
+    const hero = $('header.hero');
+    HS.on = true; AU.err = false;
+    HS.auto = voiced() ? true : !reduce;
+    hero.classList.add('hs-on'); $('#hs').hidden = false; ppSync(); sndSync();
+    HL.refresh();
+    const bar = $('.bar'), top = hero.getBoundingClientRect().top + scrollY - ((bar ? bar.offsetHeight : 0) + 6);
+    scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+    storyGo(i || 0);
+    setTimeout(() => focusQuiet($('#hsActs .pri')), 60);
+  }
+  function storyClose() {
+    if (!HS.on) return;
+    HS.on = false; clearTimeout(HS.timer); auStop();
+    $('header.hero').classList.remove('hs-on'); $('#hs').hidden = true;
+    HL.refresh();
+    focusQuiet($('#heroStart'));
+  }
+  $('#hsActs').addEventListener('click', e => {
+    const b = e.target.closest('[data-hs]'); if (!b) return;
+    const k = b.dataset.hs;
+    if (k === 'next') storyGo(HS.i + 1);
+    else if (k === 'prev') storyGo(HS.i - 1);
+    else if (k === 'again') { HS.auto = voiced() ? true : !reduce; ppSync(); storyGo(0); }
+    else if (k === 'fams') { storyPause(); fshOpen(); }
+    else if (k === 'map') { storyPause(); progSync(); openMap('layers'); presetApply(STORY7[HS.i].map); }
+    if (k === 'next' || k === 'prev' || k === 'again') focusQuiet($('#hsActs .pri') || b);
+  });
+  $('#hsPP').addEventListener('click', () => {
+    if (HS.auto) { storyPause(); return; }
+    HS.auto = true; ppSync();
+    if (voiced()) { const a = AU.el; if (a && AU.cur === HS.i && !a.ended && a.currentTime > 0) { const p = a.play(); if (p && p.catch) p.catch(() => {}); } else auPlay(true); }
+    else { progSync(); storySchedule(); }
+  });
+  $('#hsSnd').addEventListener('click', () => {
+    if (AU.blocked) { AU.blocked = false; AU.snd = true; } else AU.snd = !AU.snd;
+    try { localStorage.setItem('atlas:mute', AU.snd ? '0' : '1'); } catch (e) { /* تخزين محجوب */ }
+    clearTimeout(HS.timer); sndSync();
+    if (voiced()) { HS.auto = true; ppSync(); AU.dur = AU.el && AU.cur === HS.i && isFinite(AU.el.duration) ? AU.el.duration : 0; progSync(); auPlay(true); }
+    else { auStop(); ppSync(); progSync(); storySchedule(); }
+  });
+  /* يتوقف الراوي إذا غادر الزائر الصفحة أو مرّر بعيدًا عن الخريطة */
+  document.addEventListener('visibilitychange', () => { if (document.hidden && HS.on && HS.auto) storyPause(); });
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => { if (HS.on && HS.auto && !es[0].isIntersecting) storyPause(); }, { threshold: 0 }).observe($('header.hero'));
+  $('#hsX').addEventListener('click', storyClose);
+  $('header.hero').addEventListener('keydown', e => {
+    if (!HS.on) return;
+    if (e.key === 'Escape') { e.preventDefault(); storyClose(); }
+    else if (e.key === 'ArrowLeft' && !e.target.closest('input')) { e.preventDefault(); storyGo(HS.i + 1); }
+    else if (e.key === 'ArrowRight' && !e.target.closest('input')) { e.preventDefault(); storyGo(HS.i - 1); }
+  });
+
+  /* --- القصة المختصرة، والرحلة الكاملة خلف زر --- */
+  $('#s7tl').innerHTML = STORY7.map((s, i) => `<li><span class="dot" aria-hidden="true">${AR(i + 1)}</span><button type="button" data-s7="${i}" aria-label="المحطة ${AR(i + 1)}: ${esc(s.t)}، شاهدها على الخريطة"><span class="era">${esc(s.era)}</span><b>${esc(s.t)}</b><span class="p">${esc(s.p)}</span></button></li>`).join('');
+  $('#s7tl').addEventListener('click', e => { const b = e.target.closest('[data-s7]'); if (b) storyOpen(+b.dataset.s7); });
+  $('#s7play').addEventListener('click', () => storyOpen(0));
+  $('#s7fams').addEventListener('click', () => fshOpen());
+  $('#s7full').addEventListener('click', () => unfoldSalt(true));
+  let saltReady = false;
+  function unfoldSalt(go) {
+    const sec = $('#h-open'); if (!sec) return;
+    if (sec.classList.contains('fold')) {
+      sec.classList.remove('fold');
+      const b = $('#s7full'); b.setAttribute('aria-expanded', 'true'); b.textContent = 'الرحلة الكاملة ↓';
+      if (!saltReady) { saltReady = true; saltInit(); }
+      dispatchEvent(new Event('resize'));
+    }
+    if (go) requestAnimationFrame(() => sec.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
+  }
+  document.addEventListener('click', e => { const a = e.target.closest('a[href="#h-open"]'); if (a) { e.preventDefault(); unfoldSalt(true); } });
+
+  /* --- دليل النسب بكلام بسيط --- */
+  function EVOf(bs) {
+    bs = bs || '';
+    if (/وثيقة/.test(bs)) return { c: 'ev-doc', l: 'ثابتة بوثيقة', r: 0, d: 'نسبها ثابت بوثيقة أسرية مؤرخة.' };
+    if (/مصدر مدوّن|مصادر قديمة/.test(bs)) return { c: 'ev-book', l: 'مذكورة في كتاب', r: 1, d: 'نسبها مذكور في مصدر مدوّن.' };
+    if (/رواية الأسرة/.test(bs)) return { c: 'ev-oral', l: 'بحسب رواية الأسرة', r: 2, d: 'تذكر الأسرة جدًّا مسمّى من الأنصار، ونسبها قائم على روايتها.' };
+    if (/فرع من/.test(bs)) return { c: 'ev-oral', l: 'فرع من أسرة ثابتة', r: 3, d: 'هي فرع من أسرة أنصارية مذكورة في الأطلس.' };
+    if (/رواية/.test(bs)) return { c: 'ev-oral', l: 'رواية منقولة', r: 4, d: 'نسبها قائم على رواية منقولة.' };
+    if (/عامة/.test(bs)) return { c: 'ev-oral', l: 'نسبة عامة تحتاج تفصيلًا', r: 5, d: 'تُنسب إلى الأنصار نسبة عامة، بلا جدّ أو بطن محدد بعد.' };
+    return { c: 'ev-oral', l: bs || 'لم يُذكر الدليل', r: 6, d: '' };
+  }
+  const evBadge = f => { const v = EVOf(f.bs); return `<span class="evb ${v.c}"><i></i>${esc(v.l)}</span>`; };
+  const nowPlaces = f => { const seen = new Set(); return f.s.filter(s => s.k === 'معاصر').map(s => s.b || s.p).filter(x => x && !seen.has(x) && seen.add(x)); };
+  const placesTxt = L => L.length <= 3 ? L.join('، ') : L.slice(0, 2).join('، ') + ` و${AR(L.length - 2)} غيرها`;
+
+  /* --- أُسر الأنصار: البحث --- */
+  const qn = s => norm(s).toLowerCase().replace(/[^ء-ي0-9a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const skel = s => qn(s).replace(/(^| )ال/g, '$1').replace(/[اويءئؤ ]/g, '');
+  let FIDX = null;
+  const FS = { q: '', t: '', n: 40, f: null, last: null, img: null };
+  function fidx() {
+    if (!FIDX) FIDX = D.fams.map(f => ({
+      f, n: qn(f.n), all: qn([f.n, f.sub, (f.subs || []).join(' '), f.c, f.b, f.pa].filter(Boolean).join(' ')),
+      sk: [f.n, f.sub, ...(f.subs || [])].filter(Boolean).map(skel).join(' '), r: EVOf(f.bs).r,
+    }));
+    return FIDX;
+  }
+  function fshSearch() {
+    const raw = qn(FS.q).replace(/^ال /, ''), sk = skel(FS.q);
+    let L = fidx().filter(x => !FS.t || tribeKey(x.f.t) === FS.t);
+    if (raw) {
+      L = L.map(x => {
+        let sc = -1;
+        if (x.n.startsWith(raw) || x.n.startsWith('ال ' + raw) || x.n.startsWith('ال' + raw)) sc = 0;
+        else if (x.n.includes(raw)) sc = 1;
+        else if (x.all.includes(raw)) sc = 2;
+        else if (sk.length >= 3 && x.sk.includes(sk)) sc = 3;
+        return [x, sc];
+      }).filter(([, sc]) => sc >= 0).sort((a, b) => a[1] - b[1] || a[0].r - b[0].r || a[0].f.n.localeCompare(b[0].f.n, 'ar')).map(([x]) => x);
+    } else L = L.slice().sort((a, b) => a.r - b.r || a.f.n.localeCompare(b.f.n, 'ar'));
+    return L.map(x => x.f);
+  }
+  function fshRender() {
+    const L = fshSearch(), total = D.fams.length;
+    $('#fshHint').textContent = FS.q.trim()
+      ? (L.length === 1 ? 'أسرة واحدة تطابق بحثك' : L.length === 2 ? 'أسرتان تطابقان بحثك' : L.length ? `${AR(L.length)} ${L.length <= 10 ? 'أسر' : 'أسرة'} تطابق بحثك` : '')
+      : `يبحث في ${AR(total)} أسرة وفروعها، وفي أسماء الأجداد والبطون. الأسر الأوثق دليلًا أولًا.`;
+    if (!L.length) {
+      $('#fshRes').innerHTML = '<div class="fsh-none"><b>لم نجد أسرة بهذا الاسم.</b><br>جرّب جزءًا من الاسم، أو اسم الجدّ أو البطن. والأطلس يضمّ الأسر التي لها دليل نسب مذكور، ويُحدَّث كلما ثبت جديد.</div>';
+      return;
+    }
+    const rows = L.slice(0, FS.n).map(f => {
+      const now = placesTxt(nowPlaces(f));
+      const line = [f.t, f.b, now ? `اليوم في ${now}` : ''].filter(Boolean).join(' · ');
+      return `<button type="button" class="fr" data-fk="${esc(f.id)}"><span><b>${esc(f.n)}</b><small>${esc(line)}</small>${evBadge(f)}</span><span class="go" aria-hidden="true">دليلها ‹</span></button>`;
+    }).join('');
+    $('#fshRes').innerHTML = rows + (L.length > FS.n ? `<button type="button" class="fsh-more" id="fshMore">اعرض ${AR(Math.min(40, L.length - FS.n))} أسرة أخرى</button>` : '');
+  }
+  function stepsSync(view) {
+    $$('#fshSteps button').forEach(b => {
+      const k = +b.dataset.step;
+      b.classList.toggle('done', view === 'card' && k === 1);
+      b.disabled = view === 'find' && k > 1;
+      if ((view === 'find' && k === 1) || (view === 'card' && k === FS.step)) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+  }
+  function fshFind() {
+    FS.f = null; FS.img = null;
+    $('#fshFind').hidden = false; $('#fshCard').hidden = true; $('#fshCard').innerHTML = '';
+    stepsSync('find'); fshRender();
+    try { if (/^#fam-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* بيئة مقيّدة */ }
+  }
+  function fshOpen(fid) {
+    markSeen();
+    const box = $('#fsh');
+    if (box.hidden) { FS.last = document.activeElement; box.hidden = false; document.documentElement.style.overflow = 'hidden'; }
+    if (fid && byId[fid]) fshCard(fid);
+    else { fshFind(); if (matchMedia('(hover: hover)').matches) focusQuiet($('#fshQ')); else focusQuiet($('#fshPanel .fsh-x')); }
+  }
+  function fshClose() {
+    const box = $('#fsh'); if (box.hidden) return;
+    box.hidden = true; document.documentElement.style.overflow = '';
+    try { if (/^#fam-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* بيئة مقيّدة */ }
+    focusQuiet(FS.last);
+  }
+  $('#fshQ').addEventListener('input', e => { FS.q = e.target.value; FS.n = 40; fshRender(); $('#fshBody').scrollTop = 0; });
+  $('#fshFilt').addEventListener('click', e => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    FS.t = b.dataset.t; FS.n = 40;
+    $$('#fshFilt button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    fshRender();
+  });
+  $('#fsh').addEventListener('click', e => {
+    if (e.target.closest('[data-fx]')) { fshClose(); return; }
+    if (e.target.closest('#fshMore')) { FS.n += 40; fshRender(); return; }
+    const r = e.target.closest('[data-fk]'); if (r) { fshCard(r.dataset.fk); return; }
+    const st = e.target.closest('[data-step]');
+    if (st && !st.disabled && FS.f) {
+      const k = +st.dataset.step;
+      if (k === 1) { fshFind(); focusQuiet($('#fshQ')); return; }
+      FS.step = k; stepsSync('card');
+      const t = k === 2 ? $('#fshCard .fk-map, #fshCard .fk-route') : $('#fshCard .fk-ev');
+      if (t) t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    }
+  });
+  $('#fsh').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); fshClose(); return; }
+    if (e.key !== 'Tab') return;
+    const F = [...$('#fshPanel').querySelectorAll('button:not([disabled]), input, [href]')].filter(x => x.offsetParent !== null);
+    if (!F.length) return;
+    if (e.shiftKey && document.activeElement === F[0]) { e.preventDefault(); F[F.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === F[F.length - 1]) { e.preventDefault(); F[0].focus(); }
+  });
+
+  /* --- بطاقة الأسرة: رحلتها ودليل نسبها، قابلة للمشاركة --- */
+  const MED_PT = (() => { const q = D.places.find(x => x.p === 'المدينة المنورة' && x.x != null); return q ? [q.x, q.y] : null; })();
+  function famRoute(f) {
+    const pts = routePts(f);
+    if (pts.length < 2 && MED_PT) pts.unshift(MED_PT);
+    return pts.length >= 2 ? pts : [];
+  }
+  function famMapSVG(f) {
+    const pts = famRoute(f); if (!pts.length) return '';
+    const vb = fit(pts, 26, 110, 2.1), k = vb[2] / 360, a = pts[0], b = pts[pts.length - 1];
+    const mid = pts.slice(1, -1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${2.4 * k}" fill="#e4bb62" opacity=".8"/>`).join('');
+    return `<svg class="fk-map" viewBox="${vb.map(v => v.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="رحلة الأسرة على الخريطة">
+      <path d="${D.land}" fill="rgba(159,216,198,.10)" stroke="rgba(159,216,198,.28)" stroke-width="${0.6 * k}"/>
+      <path d="${curve(pts)}" fill="none" stroke="#e4bb62" stroke-width="${2.2 * k}" stroke-dasharray="${5 * k} ${4 * k}" stroke-linecap="round"/>
+      ${mid}<circle cx="${a[0]}" cy="${a[1]}" r="${10 * k}" fill="#e4bb62" opacity=".2"/><circle cx="${a[0]}" cy="${a[1]}" r="${3.6 * k}" fill="#e4bb62"/>
+      <circle cx="${b[0]}" cy="${b[1]}" r="${11 * k}" fill="#5fd3b8" opacity=".22"/><circle cx="${b[0]}" cy="${b[1]}" r="${4 * k}" fill="#5fd3b8"/></svg>`;
+  }
+  function famFrom(f) { return f.o && f.o.p ? [f.o.p, 'الأصل'] : ['المدينة', 'منطلق الأنصار']; }
+  function famTo(f) { const L = nowPlaces(f); return L.length ? [placesTxt(L), 'اليوم'] : ['', '']; }
+  function fshCard(fid) {
+    const f = byId[fid]; if (!f) return;
+    FS.f = f; FS.step = 2; FS.img = null;
+    const ev = EVOf(f.bs), [o1, o2] = famFrom(f), [t1, t2] = famTo(f);
+    const kids = D.fams.filter(x => x.par === f.id), parent = f.par && byId[f.par];
+    const gs = f.gs && f.gs !== 'مدوّنات ووثائق تاريخية عن الأسرة.' ? f.gs : '';
+    const why = [ev.d, f.bn, gs].filter(Boolean).filter((x, i, A) => A.indexOf(x) === i).join(' ');
+    const subsTxt = (f.subs || []).filter(n => !kids.some(k => k.n === n));
+    $('#fshCard').innerHTML = `<button type="button" class="fk-back" data-step="1">→ كل الأسر</button>
+      <article class="fk" aria-labelledby="fkName">
+        <span class="fk-stamp">أطلس الأنصار</span>
+        <span class="fk-tb">${esc([f.t, f.b, f.sub].filter(Boolean).join(' · ') || 'الأنصار')}</span>
+        <h3 id="fkName" tabindex="-1">${esc(f.n)}</h3>
+        ${f.c ? `<span class="fk-anc">الجدّ المذكور: ${esc(f.c)}</span>` : ''}
+        ${famMapSVG(f)}
+        <div class="fk-route"><span><b>${esc(o1)}</b>${esc(o2)}</span><span class="ln" aria-hidden="true"></span><span>${t1 ? `<b>${esc(t1)}</b>${esc(t2)}` : '<b>اليوم</b>بالتواصل مع الأسرة'}</span></div>
+        <div class="fk-ev">${evBadge(f)}<br><b>كيف عرفنا؟</b> ${esc(why || 'لم يُذكر تفصيل الدليل بعد.')}${f.dis ? ' <b>تنبيه:</b> اختُلف في نسبها بين المصادر.' : ''}</div>
+      </article>
+      <div class="fk-share"><button type="button" id="fkShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>شاركها مع العائلة</button><button type="button" class="sec" id="fkCopy">انسخ الرابط</button></div>
+      <p class="fk-note" id="fkNote" aria-live="polite"></p>
+      <div class="fk-next">
+        <button type="button" id="fkMap">رحلتها على الخريطة <span>افتح ‹</span></button>
+        <button type="button" id="fkFull">الملف الكامل: النسب والمواضع والأعلام <span>افتح ‹</span></button>
+        <button type="button" id="fkDoc">عندك وثيقة تخص هذه الأسرة؟ <span>أرسلها ‹</span></button>
+        ${parent ? `<div class="fk-br"><h4>فرع من</h4><div class="li"><button type="button" data-fk="${esc(parent.id)}">${esc(parent.n)}</button></div></div>` : ''}
+        ${kids.length || subsTxt.length ? `<div class="fk-br"><h4>فروعها (${AR(kids.length + subsTxt.length)})</h4><div class="li">${kids.map(k => `<button type="button" data-fk="${esc(k.id)}">${esc(k.n)}</button>`).join('')}${subsTxt.map(n => `<span>${esc(n)}</span>`).join('')}</div></div>` : ''}
+      </div>`;
+    $('#fshFind').hidden = true; $('#fshCard').hidden = false;
+    stepsSync('card');
+    $('#fshBody').scrollTop = 0;
+    focusQuiet($('#fkName'));
+    try { history.replaceState(null, '', '#' + famHashKey8(f.id)); } catch (e) { /* بيئة مقيّدة */ }
+    $('#fkMap').addEventListener('click', () => { fshClose(); openFam(f.id); });
+    $('#fkFull').addEventListener('click', () => { fshClose(); openFamLayer(f.id); });
+    $('#fkDoc').addEventListener('click', () => { fshClose(); if (window.atlasAddDoc) window.atlasAddDoc(f.id); });
+    $('#fkShare').addEventListener('click', () => famShare(f));
+    $('#fkCopy').addEventListener('click', () => famCopy(f, $('#fkCopy')));
+    famImage(f).then(b => { if (FS.f === f && b && typeof File === 'function') FS.img = new File([b], 'atlas-ansar-' + f.id + '.png', { type: 'image/png' }); }, () => {});
+  }
+  const famURL = f => location.origin + location.pathname + '#' + famHashKey8(f.id);
+  function famCopy(f, btn) {
+    const url = famURL(f), note = $('#fkNote');
+    const ok = () => { if (btn) { const t = btn.textContent; btn.textContent = 'تم نسخ الرابط'; setTimeout(() => { btn.textContent = t; }, 2000); } if (note) note.textContent = 'نُسخ رابط الأسرة، ألصقه حيث تشاء.'; };
+    const no = () => { if (note) note.textContent = url; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, no); else no();
+  }
+  function famShare(f) {
+    const url = famURL(f), text = `${f.n}: من أسر الأنصار، ودليل نسبها في «أطلس الأنصار»`;
+    if (navigator.share) {
+      const d = { title: f.n, text, url };
+      try { if (FS.img && navigator.canShare && navigator.canShare({ files: [FS.img] })) d.files = [FS.img]; } catch (e) { /* لا مشاركة ملفات */ }
+      navigator.share(d).catch(e => { if (!e || e.name !== 'AbortError') famCopy(f, $('#fkShare')); });
+      return;
+    }
+    famCopy(f, null);
+  }
+  /* صورة للمشاركة: اسم الأسرة ورحلتها ودليلها، بألوان الموقع */
+  function famImage(f) {
+    return new Promise((res, rej) => {
+      try {
+        const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+        const x = c.getContext('2d'); if (!x || !c.toBlob) { rej(); return; }
+        const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0f2a23'); g.addColorStop(1, '#06100d');
+        x.fillStyle = g; x.fillRect(0, 0, W, H);
+        const R = { x: 60, y: 520, w: 960, h: 440 }, pts = famRoute(f);
+        if (pts.length && typeof Path2D !== 'undefined') {
+          const vb = fit(pts, 30, 120, R.w / R.h), sc = R.w / vb[2];
+          x.save(); x.beginPath(); x.rect(R.x, R.y, R.w, R.h); x.clip();
+          x.setTransform(sc, 0, 0, sc, R.x - vb[0] * sc, R.y - vb[1] * sc);
+          x.fillStyle = 'rgba(159,216,198,.12)'; x.strokeStyle = 'rgba(159,216,198,.3)'; x.lineWidth = 1.2 / sc;
+          const land = new Path2D(D.land); x.fill(land); x.stroke(land);
+          x.setLineDash([16 / sc, 12 / sc]); x.lineCap = 'round'; x.strokeStyle = '#e4bb62'; x.lineWidth = 6 / sc; x.stroke(new Path2D(curve(pts))); x.setLineDash([]);
+          const dot = (p, col, r) => { x.globalAlpha = .25; x.fillStyle = col; x.beginPath(); x.arc(p[0], p[1], r * 2.6 / sc, 0, 6.2832); x.fill(); x.globalAlpha = 1; x.beginPath(); x.arc(p[0], p[1], r / sc, 0, 6.2832); x.fill(); };
+          dot(pts[0], '#e4bb62', 11); dot(pts[pts.length - 1], '#5fd3b8', 12);
+          x.restore();
+        }
+        const FD = 'ThmDisplay, "Reem Kufi", Amiri, serif', FB = 'ThmSans, Almarai, sans-serif';
+        x.direction = 'rtl'; x.textAlign = 'right'; x.textBaseline = 'alphabetic';
+        const fitFont = (t, w, size, fam, wt) => { let s = size; x.font = `${wt} ${s}px ${fam}`; while (x.measureText(t).width > w && s > 28) { s -= 2; x.font = `${wt} ${s}px ${fam}`; } };
+        x.fillStyle = '#5fd3b8'; x.font = `700 34px ${FB}`; x.fillText('أطلس الأنصار', W - 70, 120);
+        x.fillStyle = '#9fe0cf'; fitFont([f.t, f.b].filter(Boolean).join(' · '), 940, 38, FB, 700); x.fillText([f.t, f.b].filter(Boolean).join(' · '), W - 70, 240);
+        x.fillStyle = '#ffffff'; fitFont(f.n, 940, 92, FD, 700); x.fillText(f.n, W - 70, 350);
+        if (f.c) { x.fillStyle = '#b9cdc6'; fitFont('الجدّ المذكور: ' + f.c, 940, 34, FB, 400); x.fillText('الجدّ المذكور: ' + f.c, W - 70, 420); }
+        const [o1] = famFrom(f), [t1] = famTo(f), route = t1 ? `${o1} ← ${t1}` : o1;
+        x.fillStyle = '#eef6f2'; fitFont(route, 940, 40, FB, 700); x.fillText(route, W - 70, 1040);
+        const ev = EVOf(f.bs);
+        x.font = `700 34px ${FB}`; const ew = x.measureText(ev.l).width + 60;
+        x.fillStyle = 'rgba(228,187,98,.16)'; x.beginPath(); if (x.roundRect) x.roundRect(W - 70 - ew, 1092, ew, 64, 32); else x.rect(W - 70 - ew, 1092, ew, 64); x.fill();
+        x.fillStyle = '#e4bb62'; x.fillText(ev.l, W - 100, 1136);
+        x.fillStyle = '#9fe0cf'; x.font = `500 30px ${FB}`; x.fillText('رحلة الأسرة ودليل نسبها في الأطلس', W - 70, 1260);
+        x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#5fd3b8'; x.font = `700 30px ${FB}`; x.fillText(location.host || 'alansar-atlas.com', 70, 1260);
+        c.toBlob(b => b ? res(b) : rej(), 'image/png');
+      } catch (e) { rej(e); }
+    });
+  }
+
+  /* --- الشريط السفلي على الجوال --- */
+  (function dockInit() {
+    const dock = $('#dock'); if (!dock) return;
+    dock.addEventListener('click', e => {
+      const b = e.target.closest('[data-dk]'); if (!b) return;
+      const k = b.dataset.dk;
+      if (k === 'fams') fshOpen();
+      else if (k === 'map') openMap('all');
+      else if (k === 'tree') goSec('h-tree');
+      else if (k === 'lib') goSec('h-lib');
+    });
+    const hero = $('header.hero');
+    if ('IntersectionObserver' in window && hero) {
+      new IntersectionObserver(es => es.forEach(e => document.body.classList.toggle('hero-in', e.isIntersecting && e.intersectionRect.height > innerHeight * 0.35)),
+        { threshold: [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1] }).observe(hero);
+      const mark = { 'h-tree': 'tree', 'h-lib': 'lib' }, on = new Set();
+      const spy = new IntersectionObserver(es => {
+        es.forEach(e => { const k = mark[e.target.querySelector('h2').id]; if (e.isIntersecting) on.add(k); else on.delete(k); });
+        dock.querySelectorAll('[data-dk]').forEach(b => b.setAttribute('aria-current', String(on.has(b.dataset.dk))));
+      }, { rootMargin: '-40% 0px -50% 0px' });
+      Object.keys(mark).forEach(id => { const h = document.getElementById(id); if (h && h.closest('section')) spy.observe(h.closest('section')); });
+    } else document.body.classList.add('hero-in');
+  })();
+
+  /* --- الخريطة: قصص جاهزة، وشرح لكل مصطلح --- */
+  const PIN_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>';
+  const CLK_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  $('#lpre').innerHTML = [
+    ['today', PIN_I + 'أين هم اليوم؟', 'L6', 'sel'],
+    ['prophet', CLK_I + 'في زمن النبي ﷺ', 'L2 L3', 'sel'],
+    ['out', 'من المدينة إلى الأندلس', 'L5', 'sel'],
+    ['journeys', 'رحلات الأسر', 'L4 L6', 'all'],
+    ['roots', 'الأصل في اليمن', 'L1 L2', 'sel'],
+    ['all', 'الكل', D.layers.map(l => l.key).join(' '), 'sel'],
+  ].map(([k, l, lay, r]) => `<button type="button" data-pre="${k}" data-lay="${lay}" data-route="${r}" aria-pressed="false">${l}</button>`).join('');
+  function presetApply(k) {
+    const b = $(`#lpre [data-pre="${k}"]`); if (!b) return;
+    tlStop();
+    LS.lay = new Set(b.dataset.lay.split(' ')); LS.era = 'all'; LS.year = 15; LS.yfrom = 0; LS.undated = true; LS.src = 'all';
+    $('#year').value = 15; $('#yfrom').value = 0; $('#undated').checked = true;
+    $$('#srcmode button').forEach(x => x.classList.toggle('on', x.dataset.s === 'all'));
+    LS3.route = b.dataset.route; $$('#routemode button').forEach(x => x.classList.toggle('on', x.dataset.r === LS3.route));
+    resetView6(); drawLayerChips(); drawEraChips(); drawMaps();
+  }
+  $('#lpre').addEventListener('click', e => { const b = e.target.closest('[data-pre]'); if (b) presetApply(b.dataset.pre); });
+  const TERMS = {
+    color: '<dl><div><dt>المرحلة:</dt> <dd>لكل مرحلة من القصة لون، من الأصل في اليمن إلى اليوم.</dd></div><div><dt>كيف عرفنا؟</dt> <dd>اللون بحسب دليل نسب الأسرة: وثيقة، أو كتاب، أو رواية الأسرة.</dd></div><div><dt>هل ما زالوا هناك؟</dt> <dd>يفرّق بين مكان تسكنه الأسرة اليوم، ومكان كانت فيه قديمًا.</dd></div></dl>',
+    stages: () => `<dl>${D.layers.map(l => `<div><dt>${esc(l.short)}:</dt> <dd>${esc(String(l.name || '').split('—').pop().trim())}${l.era ? ' · ' + esc(l.era) : ''}</dd></div>`).join('')}</dl>`,
+  };
+  $('#layerchips').insertAdjacentHTML('beforebegin', '<div class="lrow"><span class="lpre-l" style="margin:0">المراحل</span><button type="button" class="termq" data-term="stages" aria-label="ما هذه المراحل؟" aria-expanded="false">؟</button></div>');
+  $('#lctl').addEventListener('click', e => {
+    const b = e.target.closest('[data-term]'); if (!b) return;
+    const row = b.closest('.lrow'), open = b.getAttribute('aria-expanded') === 'true';
+    $$('#lctl .termtip').forEach(t => t.remove()); $$('#lctl [data-term]').forEach(x => x.setAttribute('aria-expanded', 'false'));
+    if (open) return;
+    const t = TERMS[b.dataset.term];
+    row.insertAdjacentHTML('afterend', `<div class="termtip" role="note">${typeof t === 'function' ? t() : t}</div>`);
+    b.setAttribute('aria-expanded', 'true');
+  });
+
+  /* --- روابط مباشرة: #story و#fams و#research و#journey و#ask=سؤال --- */
+  setTimeout(() => {
+    const h = HASH0;
+    if (h === '#story') storyOpen(0);
+    else if (h === '#fams' || h === '#families') fshOpen();
+    else if (h === '#research') researchOpen();
+    else if (h === '#journey') unfoldSalt(true);
+    else if (h === '#ask') askOpen();
+    else if (/^#ask=/.test(h)) { let v = ''; try { v = decodeURIComponent(h.slice(5)); } catch (e) { v = ''; } askOpen(v.slice(0, 200)); }
+  }, 300);
+
+  /* --- «اسأل الأطلس»: سؤال بكلام الناس، يجيب عنه الأطلس من بياناته مباشرة، بلا ذكاء اصطناعي ولا خادم.
+     كل جواب يقول ما فهمه من السؤال، ويُعدّ من الأسر والسجلات نفسها، ثم يفتح الخريطة على ما سُئل عنه. --- */
+  const akAl = w => w.length > 3 ? w.replace(/^ال/, '') : w;
+  const akToks = s => qn(s).replace(/عبدال/g, 'عبد ال').split(' ').filter(Boolean);
+  const AKW = s => akToks(s).map(akAl).join(' ');
+  const akBase = s => String(s || '').split(/[(·،]/)[0].trim();
+  function akVars(w) {
+    const out = [akAl(w)]; let x = w;
+    for (let i = 0; i < 2; i++) {
+      if (/^لل/.test(x) && x.length > 4) x = 'ال' + x.slice(2);
+      else if (/^[وفبلك]/.test(x) && x.length > 3) x = x.slice(1);
+      else break;
+      out.push(akAl(x));
+    }
+    return out;
+  }
+  /* كلمات السؤال نفسها: لا تُحسب كيانات، ولا تُعدّ مجهولة */
+  const AK_STOP = new Set(AKW(['في من الى إلى على عن مع هل ما ماذا وش ايش إيش شو اللي الذي التي الذين هم هو هي كم عدد وين اين أين فين متى كيف ليش لماذا لم يا',
+    'انتشر انتشروا انتشرت ينتشر ينتشرون انتشار توزع توزعت توزيع يسكن يسكنون تسكن سكن ساكنين موجود موجودين موجودة يوجد توجد فيه فيها بها به مواطن اماكن أماكن مكان أين',
+    'اسر أسر اسرة أسرة الأسر عوايل عوائل عايلة عائلة عوائل بيت بيوت قبيلة قبائل قبايل الأنصار انصار أنصار انصاري الأنصاري الانصارية الأنصارية',
+    'ذرية احفاد أحفاد نسل ابناء أبناء ينتسب ينتسبون تنتسب منتسب منسوب نسبهم نسب اعرض اعرضها ابي ابغى أبغى ابغا اعرف أعرف ودي شي شيء كل جميع اكثر أكثر اقل أقل',
+    'اليوم الان الآن حاليا حالياً الحين ذحين معاصر المعاصر حالي قديما قديماً تاريخيا تاريخياً قديم زمان التاريخ',
+    'دليل الدليل اثبات إثبات يثبت ثبوت صحة صحيح مصدر مصادر وثيقة عرفتم تعرفون بني بنو بطن بطون الى و او أو ثم بعد غير ايضا أيضا كانوا كان كانت صار صاروا راحوا طلعوا خرجوا هاجروا هاجر'].join(' ')).split(' '));
+  const AK_NOW = new Set(AKW('اليوم الان الآن حاليا الحين ذحين معاصر حالي').split(' '));
+  const AK_OLD = new Set(AKW('قديما قديم تاريخيا زمان التاريخ').split(' '));
+  const AK_RANK = { where: 0, tribe: 1, belly: 2, anc: 3, fam: 4 };
+  /* مناطق تجمع مدنًا أو دولًا. المدن خارج القائمة لا تُنسب إلى منطقة. */
+  const AK_REG = [
+    { l: 'الشام', al: ['الشام', 'بلاد الشام'], cs: ['سوريا', 'لبنان', 'فلسطين', 'الأردن'], hn: ['الشام', 'دمشق', 'حمص', 'بيت المقدس', 'فلسطين', 'كفر قدوم', 'صيدا'] },
+    { l: 'الخليج', al: ['الخليج', 'الخليج العربي', 'دول الخليج'], cs: ['السعودية', 'الكويت', 'البحرين', 'قطر', 'الإمارات', 'عُمان'] },
+    { l: 'المغرب العربي', al: ['المغرب العربي', 'بلاد المغرب', 'شمال افريقيا'], cs: ['المغرب', 'الجزائر', 'ليبيا', 'تونس', 'موريتانيا'] },
+    { l: 'أفريقيا', al: ['افريقيا', 'أفريقيا', 'إفريقيا'], cs: ['مصر', 'السودان', 'ليبيا', 'الجزائر', 'المغرب', 'تونس', 'موريتانيا', 'مالي', 'نيجيريا'] },
+    { l: 'الأندلس', al: ['الأندلس', 'اسبانيا', 'إسبانيا'], cs: [], hn: ['الأندلس', 'قرطبة', 'إشبيلية', 'شذونة'], st: 5,
+      note: 'في الأندلس كان الأنصار من أكثر القبائل، وانتسب بنو الأحمر ملوك غرناطة إلى سعد بن عبادة. ولا يسجّل الأطلس أسرة أنصارية تسكن إسبانيا اليوم.' },
+    { l: 'نجد', al: ['نجد'], c: 'السعودية', ks: ['الرياض', 'بريدة', 'جلاجل', 'عنيزة', 'شقراء', 'الخرج', 'الدرعية', 'حائل', 'المجمعة', 'الزلفي'], hn: ['القصب', 'القرعة'] },
+    { l: 'القصيم', al: ['القصيم'], c: 'السعودية', ks: ['بريدة', 'عنيزة', 'الرس', 'البكيرية'] },
+    { l: 'الحجاز', al: ['الحجاز'], c: 'السعودية', ks: ['مكة المكرمة', 'المدينة المنورة', 'جدة', 'الطائف', 'ينبع البحر', 'ينبع النخل', 'وادي فاطمة', 'البرابر', 'الحميمة', 'حداء', 'هدى الشام', 'ساية', 'الجمالة', 'بحرة', 'دف زيني', 'المقيطع', 'رابغ'], hn: ['الحجاز', 'المدينة', 'المدينة المنورة', 'مكة', 'مكة المكرمة', 'قباء', 'جدة', 'حداء', 'وادي فاطمة', 'الحميمة', 'ينبع النخل', 'الأبواء', 'هدى الشام', 'تيماء'] },
+    { l: 'المنطقة الشرقية', al: ['المنطقة الشرقية', 'الشرقية'], c: 'السعودية', ks: ['الدمام', 'الأحساء', 'الجبيل', 'رأس تنورة', 'دارين', 'رحيمة', 'القطيف', 'الخبر'], hn: ['جزيرة تاروت'] },
+    { l: 'صعيد مصر', al: ['الصعيد', 'صعيد مصر'], c: 'مصر', ks: ['جرجا', 'إدفو', 'إسنا', 'طهطا', 'أبو قرقاص', 'فرشوط', 'السمطا', 'بني مزار', 'بني حرام', 'البلينا', 'الكنوز', 'صعايدة كلح الجبل', 'برديس', 'هو', 'حجازة قبلي', 'الأنصار', 'محافظة سوهاج'], hn: ['قوص', 'بحري منفلوط', 'برديس'] },
+    { l: 'حضرموت', al: ['حضرموت'], c: 'اليمن', ks: ['تريم', 'شبام', 'المكلا', 'وادي باوزير', 'مودودة', 'الدوعن', 'حورة', 'ضري', 'الواسطة', 'الواسطة وقسم', 'سدبة', 'الديس'], hn: ['حضرموت', 'تريم', 'شبام وتريم', 'غيظة باكريت'] },
+  ];
+  const AK_CAL = { 'السعودية': ['السعودية', 'المملكة', 'المملكة العربية السعودية'], 'الإمارات': ['الإمارات', 'الامارات العربية المتحدة'], 'عُمان': ['عمان', 'سلطنة عمان'], 'مصر': ['مصر'], 'السودان': ['السودان'], 'سوريا': ['سوريا', 'سورية'], 'المغرب': ['المغرب', 'المملكة المغربية'], 'تركيا': ['تركيا'], 'إندونيسيا': ['إندونيسيا', 'اندونيسيا'], 'فلسطين': ['فلسطين'], 'الأردن': ['الأردن'], 'العراق': ['العراق'] };
+  const AK_PAL = { 'المدينة المنورة': ['المدينة', 'يثرب', 'طيبة', 'المدينة النبوية'], 'مكة المكرمة': ['مكة'], 'القدس': ['بيت المقدس'], 'الأحساء': ['الاحسا', 'الحسا'], 'إسطنبول': ['اسطنبول', 'القسطنطينية'] };
+  /* أسماء أماكن تشبه كلمات عامة، فلا يُتعرَّف عليها وحدها */
+  const AK_PSKIP = new Set(['السوق', 'هو', 'الأنصار', 'المصدر', 'البحر', 'أهل ماء', 'حسان', 'بيت عطاء', 'بلاد عك', 'الجزيرة']);
+  let AKD = null;
+  function akDict() {
+    if (AKD) return AKD;
+    const M = new Map(); let maxN = 1;
+    const add = (phrase, e) => {
+      const k = AKW(phrase); if (!k) return;
+      const n = k.split(' ').length;
+      if (n === 1 && (k.length < 3 || AK_STOP.has(k))) return;
+      if (n > maxN) maxN = n;
+      const L = M.get(k) || [];
+      const same = L.find(x => x.id === e.id); if (same) return;
+      if (e.ty === 'anc') { const o = L.findIndex(x => x.ty === 'anc'); if (o >= 0) { if ((L[o].w || 0) >= (e.w || 0)) return; L.splice(o, 1); } }
+      L.push(e); M.set(k, L);
+    };
+    const W = {};
+    const where = (id, label) => (W[id] = W[id] || { id: 'w:' + id, ty: 'where', label, cs: null, ks: null, hn: new Set() });
+    /* الأماكن التاريخية في السجل (الطبقات القديمة) */
+    const HB = new Set(D.pts.filter(r => r.l === 'L1' || r.l === 'L4').map(r => akBase(r.pp || r.p)).filter(Boolean));
+    ['الأوس', 'الخزرج'].forEach(t => {
+      const e = { id: 't:' + t, ty: 'tribe', v: t, label: t };
+      [t, t + 'ي', t + 'يون'].forEach(p => add(p, e));
+    });
+    const BN = new Map();
+    D.groups.forEach(g => { if (g.b) BN.set(g.b, -1); });
+    ((D.bellies && D.bellies.bellies) || []).forEach((b, i) => BN.set(b.name, i));
+    BN.forEach((bi, name) => {
+      const e = { id: 'b:' + name, ty: 'belly', v: name, bi, label: name };
+      const core = name.replace(/^بنو\s+/, '');
+      ['بنو ', 'بني ', 'بطن '].forEach(p => add(p + core, e));
+      if (core.split(' ').length > 2) { const c2 = core.split(' ').slice(0, 1).join(' '); ['بنو ', 'بني '].forEach(p => add(p + c2, e)); }
+    });
+    const countries = new Set([...D.places.map(p => p.c), ...D.fams.flatMap(f => f.s.map(s => s.c))].filter(Boolean));
+    countries.forEach(c => {
+      const w = where('c:' + c, c); w.cs = new Set([c]);
+      if (HB.has(c)) w.hn.add(c);
+      [c, ...(AK_CAL[c] || [])].forEach(p => add(p, w));
+    });
+    D.places.forEach(p => {
+      const b = akBase(p.p); if (!b || countries.has(b) || AK_PSKIP.has(b)) return;
+      const w = where('p:' + b, b); w.ks = w.ks || new Set(); w.ks.add(key(p.p, p.c));
+      if (HB.has(b)) w.hn.add(b);
+      (AK_PAL[b] || []).forEach(a => { if (HB.has(a)) w.hn.add(a); add(a, w); });
+      add(b, w);
+    });
+    AK_REG.forEach(r => {
+      const w = where('r:' + r.l, r.l); w.reg = r; w.note = r.note || ''; w.st = r.st;
+      if (r.ks) { w.ks = new Set(D.places.filter(p => p.c === r.c && r.ks.includes(akBase(p.p))).map(p => key(p.p, p.c))); }
+      else w.cs = new Set(r.cs);
+      (r.hn || []).forEach(h => w.hn.add(h));
+      r.al.forEach(a => { const o = (M.get(AKW(a)) || []).find(x => x.ty === 'where'); if (o && o !== w) M.set(AKW(a), (M.get(AKW(a)) || []).filter(x => x !== o)); add(a, w); });
+    });
+    /* اسم تاريخي لمكان معروف («المدينة»، «الشام») يُضمّ إليه، ولا يصير مكانًا ثانيًا */
+    HB.forEach(b => {
+      if (AK_PSKIP.has(b) || b.length < 3) return;
+      const o = (M.get(AKW(b)) || []).find(x => x.ty === 'where');
+      if (o) { o.hn.add(b); return; }
+      const w = where('h:' + b, b); w.hn.add(b); add(b, w);
+    });
+    /* الأجداد: كما في سجل الأسر، ثم الأشخاص في الموسوعة */
+    const famsOfC = c => D.fams.filter(f => f.c === c).length;
+    const ANC = {};
+    D.fams.forEach(f => { if (f.c && !/كما في/.test(f.c) && !ANC[f.c]) ANC[f.c] = { id: 'a:' + f.c, ty: 'anc', v: f.c, pid: null, label: f.c, w: famsOfC(f.c) }; });
+    /* «عبد الله» و«أبو أيوب» وحدة واحدة، ثم يكفي الاسم واسم الأب: «جابر بن عبد الله» */
+    const ancKeys = n => {
+      const b = akBase(n), t = b.split(/\s+/), u = [], out = [b];
+      for (let i = 0; i < t.length; i++) { if (/^(عبد|أبو|ابو)$/.test(t[i]) && t[i + 1]) { u.push(t[i] + ' ' + t[i + 1]); i++; } else u.push(t[i]); }
+      if (/^(أبو|ابو) /.test(u[0])) { out.push(u[0]); if (u[1] && u[1] !== 'بن') out.push(u.slice(0, 2).join(' ')); }
+      if (u[1] === 'بن' && u.length > 3) out.push(u.slice(0, 3).join(' '));
+      return out;
+    };
+    Object.entries(PEO).forEach(([pid, p]) => {
+      const b = akBase(p.name);
+      const fc = Object.keys(ANC).find(c => AKW(c) === AKW(b));
+      const e = fc ? ANC[fc] : { id: 'a:p:' + pid, ty: 'anc', v: null, pid, label: b, w: 0 };
+      if (fc) { e.pid = e.pid || pid; }
+      e.w = Math.max(e.w || 0, (fc ? famsOfC(fc) : 0) + famIdsOf(p).length + (p.recs || []).length * 0.01);
+      ancKeys(p.name).forEach(k => add(k, e));
+    });
+    Object.values(ANC).forEach(e => ancKeys(e.v).forEach(k => add(k, e)));
+    D.fams.forEach(f => {
+      const e = { id: 'f:' + f.id, ty: 'fam', fid: f.id, label: f.n };
+      const b = akBase(f.n); add(b, e);
+      const t = akToks(b); if (t[0] === 'ال' && t.length > 1) add(t.slice(1).join(' '), e);
+    });
+    AKD = { M, maxN };
+    return AKD;
+  }
+  function akParse(q) {
+    const { M, maxN } = akDict(), toks = akToks(q);
+    const ents = [], unk = []; let tm = '';
+    let i = 0;
+    while (i < toks.length) {
+      let hit = null;
+      for (let n = Math.min(maxN, toks.length - i); n >= 1 && !hit; n--) {
+        const tail = toks.slice(i + 1, i + n).map(akAl).join(' ');
+        for (const v of akVars(toks[i])) { const L = M.get(tail ? v + ' ' + tail : v); if (L) { hit = { L, n }; break; } }
+      }
+      if (hit) {
+        const top = Math.min(...hit.L.map(e => AK_RANK[e.ty]));
+        hit.L.filter(e => AK_RANK[e.ty] === top).forEach(e => { if (!ents.some(x => x.id === e.id)) ents.push(e); });
+        i += hit.n; continue;
+      }
+      const v = akVars(toks[i]);
+      if (v.some(x => AK_NOW.has(x))) tm = 'now';
+      else if (v.some(x => AK_OLD.has(x))) tm = tm || 'old';
+      else if (!v.some(x => AK_STOP.has(x)) && !/^\d+$/.test(toks[i]) && toks[i].length > 1) unk.push(toks[i]);
+      i++;
+    }
+    return { ents, unk, tm, toks };
+  }
+  const AKN = n => n === 1 ? 'أسرة واحدة' : n === 2 ? 'أسرتان' : n <= 10 ? `${AR(n)} أسر` : `${AR(n)} أسرة`;
+  const akBeni = v => String(v).replace(/^بنو /, 'بني ');
+  const akGen = v => String(v).replace(/^(أبو|ابو) /, 'أبي ');
+  const akSIn = (w, s) => (w.cs && w.cs.has(s.c)) || (w.ks && (w.ks.has(key(s.b, s.c)) || w.ks.has(key(s.p, s.c))));
+  const akTm = (tm, s) => !tm || (tm === 'now' ? s.k === 'معاصر' : s.k !== 'معاصر');
+  function akAnc(e, f) { return (e.v && f.c === e.v) || (e.pid && PEO[e.pid] && famIdsOf(PEO[e.pid]).includes(f.id)); }
+  function akFilter(P) {
+    return D.fams.filter(f => {
+      if (P.t.length && !P.t.some(e => f.t === e.v)) return false;
+      if (P.b.length && !P.b.some(e => f.b === e.v)) return false;
+      if (P.a.length && !P.a.some(e => akAnc(e, f))) return false;
+      if ((P.w.length || P.tm) && !f.s.some(s => akTm(P.tm, s) && (!P.w.length || P.w.some(w => akSIn(w, s))))) return false;
+      return true;
+    });
+  }
+  function akRecs(P) {
+    if (!P.w.length || P.tm === 'now') return [];
+    const hn = new Set(P.w.flatMap(w => [...w.hn]));
+    if (!hn.size) return [];
+    return D.pts.filter(r => (r.l === 'L1' || r.l === 'L4') && r.k !== 'fam' && hn.has(akBase(r.pp || r.p))).filter(r => {
+      const p = PEO[r.id];
+      if (P.t.length && !(p && P.t.some(e => p.tribe === e.v))) return false;
+      if (P.b.length && !(p && P.b.some(e => p.belly === e.v || p.bc === e.v))) return false;
+      return !P.a.length;
+    });
+  }
+  /* توزيع الأسر: بالمدن داخل البلد أو المنطقة، وبالبلدان إذا لم يُسأل عن مكان */
+  function akBreak(F, P) {
+    const one = P.w.length === 1 && !P.w[0].cs && P.w[0].ks && P.w[0].ks.size === 1;
+    if (one) return { by: '', rows: [] };
+    const byCity = P.w.length > 0, m = new Map();
+    F.forEach(f => {
+      const seen = new Set();
+      f.s.filter(s => akTm(P.tm || (byCity ? '' : 'now'), s) && (!byCity || P.w.some(w => akSIn(w, s)))).forEach(s => {
+        const k = byCity ? key(s.b, s.c) : s.c; if (!k || seen.has(k)) return; seen.add(k);
+        const r = m.get(k) || { k, l: byCity ? (s.b || s.p) : s.c, c: s.c, n: 0 }; r.n++; m.set(k, r);
+      });
+    });
+    return { by: byCity ? 'city' : 'country', rows: [...m.values()].sort((a, b) => b.n - a.n || a.l.localeCompare(b.l, 'ar')) };
+  }
+  function akEv(F) {
+    const n = { s: 0, br: 0, o: 0 };
+    F.forEach(f => { const r = EVOf(f.bs).r; if (r <= 1) n.s++; else if (r === 3) n.br++; else n.o++; });
+    const parts = [];
+    if (n.s) parts.push(`بوثيقة أو كتاب: ${AR(n.s)}`);
+    if (n.br) parts.push(`فرع من أسرة ثابتة: ${AR(n.br)}`);
+    if (n.o) parts.push(`بحسب رواية الأسرة: ${AR(n.o)}`);
+    return parts.length ? 'دليل النسب · ' + parts.join(' · ') : '';
+  }
+  const AK_EX = ['وين ينتشر الخزرج في مصر؟', 'أسر بني النجار اليوم', 'ذرية سعد بن عبادة في اليمن', 'من الأنصار في الكوفة؟', 'كم أسرة من الأوس؟', 'ليش سُمّوا الأنصار؟'];
+  const AK = { q: '', drop: new Set(), res: null, last: null, t: 0 };
+  /* أسئلة عامة لها جواب ثابت مأخوذ من نص القصة المراجَع */
+  function akTopic(nq, P) {
+    const has = re => re.test(nq);
+    const plain = !P.w.length && !P.b.length && !P.a.length;
+    const C = new Set(D.fams.flatMap(f => f.s.filter(s => s.k === 'معاصر').map(s => s.c)));
+    if (plain && has(/(ليش|لماذا|لم|سبب|ليه).*(سمو|سموا|تسمي|سميت|سماهم)|(تسميه|معنى|سبب تسميه) (ال)?انصار/))
+      return { title: 'لماذا سُمّوا «الأنصار»؟', lead: 'لأنهم آووا النبي ﷺ والمهاجرين ونصروهم، فسمّاهم الله بهذا الاسم في كتابه: ﴿وَالسَّابِقُونَ الْأَوَّلُونَ مِنَ الْمُهَاجِرِينَ وَالْأَنصَارِ﴾ (التوبة: ١٠٠).', note: 'وسُئل أنس بن مالك: أكنتم تُسمَّون به أم سمّاكم الله؟ قال: «بل سمّانا الله» (صحيح البخاري).', acts: [['story:2', 'شاهد محطة «النصرة» على الخريطة']] };
+    if (plain && !P.t.length && has(/(من|مين|منو|وش|ايش|ما) (هم )?(هم )?(ال)?انصار( |$)|^(ال)?انصار$/))
+      return { title: 'من هم الأنصار؟', lead: 'الأنصار هم الأوس والخزرج، أهل يثرب (المدينة) من الأزد. بايعوا النبي ﷺ في العقبة، ثم آووه والمهاجرين ونصروهم، فسمّاهم الله «الأنصار».', note: `ويجمع الأطلس ${AKN(D.fams.length)} تنتسب إليهم، تسكن اليوم ${AR(C.size)} دولة.`, acts: [['story:0', 'شاهد قصتهم في ٣ دقائق'], ['fams', 'أُسر الأنصار']] };
+    if (plain && has(/(فرق|الفرق|بين) .*(اوس|خزرج)|(من|مين) (هم )?(ال)?(اوس|خزرج) (و|او) ?(ال)?(اوس|خزرج)/)) {
+      const a = D.fams.filter(f => f.t === 'الأوس').length, k = D.fams.filter(f => f.t === 'الخزرج').length;
+      return { title: 'الأوس والخزرج', lead: 'الأوس والخزرج أخوان، ابنا حارثة بن ثعلبة من الأزد، وأمّهما قَيلة، ولذلك يُقال لهم «بنو قيلة». نزلوا يثرب قبل الإسلام، وصاروا معًا «الأنصار».', note: `في الأطلس ${AKN(k)} من الخزرج، و${AKN(a)} من الأوس، والباقي لم تُحدَّد قبيلته في مصدره.`, acts: [['story:0', 'من أين جاؤوا؟ شاهد المحطة الأولى']] };
+    }
+    if (!P.w.some(w => w.label !== 'بدر') && !P.a.length && has(/(^| )(ب|ل|و)?بدر( |$)|بدري|بدريين|البدريون/)) {
+      const B = Object.values(PEO).filter(p => p.cat === 'badr'), Bd = Object.values(PEO).filter(p => p.cat === 'badr_disputed');
+      const kh = B.filter(p => p.tribe === 'الخزرج').length, aw = B.filter(p => p.tribe === 'الأوس').length;
+      return { title: 'الأنصار في بدر', lead: `يسجّل الأطلس ${AR(B.length)} من الأنصار شهدوا بدرًا سنة ٢هـ، منهم ${AR(kh)} من الخزرج و${AR(aw)} من الأوس${Bd.length ? `، و${AR(Bd.length)} آخرين مختلَف في شهودهم` : ''}.`, note: 'الأسماء من قوائم ابن إسحاق وابن هشام وغيرهما، ولكل اسم إحالته.', acts: [['preset:prophet', 'اعرضهم على الخريطة']] };
+    }
+    if (plain && has(/عقبه|بيعه|بايعو|بايعوا/))
+      return { title: 'بيعة العقبة', lead: 'في موسم الحج لقي ستة من الخزرج النبيَّ ﷺ عند العقبة فآمنوا. وفي العام التالي بايعه اثنا عشر رجلًا (العقبة الأولى)، ثم ثلاثة وسبعون رجلًا وامرأتان (العقبة الثانية) على النصرة.', note: `بحسب سيرة ابن إسحاق. ويسمّي الأطلس ${AR(AQ1_8.size)} من أهل العقبة الأولى، و${AR(AQ2_8.size)} من أهل الثانية.`, acts: [['story:1', 'شاهد محطة «البيعة»']] };
+    if (plain && has(/حره/)) {
+      const n = D.fams.filter(f => (D.moves[f.id] || []).some(m => /الحرّة|الحره/.test(norm(m.c)) || /الحرّة/.test(m.c))).length;
+      return { title: 'وقعة الحرّة (٦٣هـ)', lead: 'في ذي الحجة سنة ٦٣هـ دخل جيش يزيد المدينة. قاد عبد الله بن حنظلة الأنصار، فقدّم أبناءه واحدًا بعد واحد حتى قُتلوا، ثم قُتل. وعدّ خليفة بن خياط من قتلى الأنصار مئة وثلاثة وسبعين رجلًا.', note: n ? `ويصنّف الأطلس خروج ${AKN(n)} من المدينة ضمن «حركة الحرّة».` : '', acts: [['story:4', 'شاهد محطة «الحرّة»']] };
+    }
+    if (plain && !P.t.length && has(/(كيف|وش|ايش|ما) .*(عرفتم|تعرفون|تثبتون|تتحققون|دليل|الادله|اثبات)|(ما|وش) (هو )?(ال)?دليل/)) {
+      const m = new Map(); D.fams.forEach(f => { const l = EVOf(f.bs).l; m.set(l, (m.get(l) || 0) + 1); });
+      return { title: 'كيف نعرف نسب الأسرة؟', lead: 'لكل أسرة في الأطلس دليل نسب، ونقول بوضوح نوعه: وثيقة أسرية مؤرخة، أو مصدر مدوّن، أو رواية الأسرة نفسها.', bars: [...m].sort((a, b) => b[1] - a[1]).map(([l, n]) => ({ l, n })), acts: [['fams', 'ابحث عن أسرة وشف دليلها']] };
+    }
+    if (plain && !P.t.length && has(/(اضيف|اضافه|ضيف|اسجل|تسجيل|انضم).*(اسر|عايل|عائل)|(اسرتي|عايلتي|عائلتي|اسرتنا) (مو|ليست|غير|مب|ما هي) موجود/))
+      return { title: 'أسرتي ليست في الأطلس', lead: 'يضم الأطلس الأسر التي لها دليل نسب مذكور: وثيقة، أو مصدر مدوّن، أو رواية أسرية منقولة في المصادر.', note: 'إن كانت عند أسرتك وثيقة أو مصدر يذكر نسبها، أرسله من هنا. يُقرأ المستند، ثم يراجعه المشرف قبل أي إضافة.', acts: [['doc:family', 'أضف أسرتك بوثيقة'], ['fams', 'ابحث في الأسر أولًا']] };
+    if (plain && !P.t.length && has(/(وش|ايش|ما|ماهو|ما هو) (هو |هذا |هذي )?(ال)?(اطلس|موقع)/))
+      return { title: 'ما هو أطلس الأنصار؟', lead: `أطلس يتتبّع أسر الأنصار من المدينة إلى اليوم: ${AKN(D.fams.length)} في ${AR(C.size)} دولة، ولكل أسرة رحلتها على الخريطة ودليل نسبها.`, acts: [['story:0', 'ابدأ بقصة الأنصار'], ['fams', 'أُسر الأنصار'], ['research', 'للباحثين']] };
+    return null;
+  }
+  function akAnswer(q) {
+    const R = akParse(q), nq = ' ' + AKW(q) + ' ';
+    const orig = new Map(String(q).split(/\s+/).map(w => w.replace(/[؟?!.,،:«»"]/g, '')).filter(Boolean).map(w => [qn(w), w]));
+    R.unk = R.unk.map(t => orig.get(t) || t);
+    const ents = R.ents.filter(e => !AK.drop.has(e.id));
+    const P = { t: ents.filter(e => e.ty === 'tribe'), b: ents.filter(e => e.ty === 'belly'), a: ents.filter(e => e.ty === 'anc'), w: ents.filter(e => e.ty === 'where'), fa: ents.filter(e => e.ty === 'fam'), tm: AK.drop.has('tm') ? '' : R.tm };
+    const res = { q, ents, unk: R.unk, P, tm: P.tm };
+    if (P.fa.length && !P.t.length && !P.b.length && !P.a.length && !P.w.length) {
+      res.kind = 'fam'; res.F = P.fa.map(e => byId[e.fid]).filter(Boolean); return res;
+    }
+    const T = akTopic(nq.trim(), P);
+    if (T) { res.kind = 'topic'; Object.assign(res, T); return res; }
+    if (!P.t.length && !P.b.length && !P.a.length && !P.w.length && !P.tm) {
+      res.kind = 'none';
+      const raw = R.unk.join(' ');
+      if (raw) {
+        const old = FS.q, oldT = FS.t; FS.q = raw; FS.t = '';
+        res.sug = fshSearch().slice(0, 5); FS.q = old; FS.t = oldT;
+      } else res.sug = [];
+      return res;
+    }
+    res.kind = 'list';
+    res.F = akFilter(P); res.recs = akRecs(P); res.br = akBreak(res.F, P);
+    if (!res.F.length && !res.recs.length) {
+      res.alt = [];
+      const tryP = (lab, Q) => { const n = akFilter(Q).length; if (n) res.alt.push({ lab: lab(n), drop: Q.dropIds }); };
+      if (P.w.length && (P.t.length || P.b.length || P.a.length)) tryP(n => `${AKN(n)} ${akWho(P)} في أماكن أخرى`, Object.assign({}, P, { w: [], tm: '', dropIds: P.w.map(w => w.id) }));
+      if (P.w.length && (P.t.length || P.b.length || P.a.length)) tryP(n => `${AKN(n)} في ${P.w.map(w => w.label).join(' و')} من قبائل وبطون أخرى`, Object.assign({}, P, { t: [], b: [], a: [], dropIds: [...P.t, ...P.b, ...P.a].map(e => e.id) }));
+      if (P.tm) tryP(n => `${AKN(n)} إذا لم نقيّد بالزمن`, Object.assign({}, P, { tm: '', dropIds: ['tm'] }));
+    }
+    return res;
+  }
+  /* الأسر التي تسكن المكان اليوم أولًا، ثم الأوثق دليلًا */
+  function akOrder(F, P) {
+    const here = f => P.w.length && f.s.some(s => s.k === 'معاصر' && P.w.some(w => akSIn(w, s))) ? 0 : 1;
+    return famSort8(F).map((f, i) => [f, i]).sort((a, b) => here(a[0]) - here(b[0]) || EVOf(a[0].bs).r - EVOf(b[0].bs).r || a[1] - b[1]).map(x => x[0]);
+  }
+  function akWho(P) {
+    const parts = [];
+    if (P.b.length) parts.push('من ' + P.b.map(e => akBeni(e.v)).join(' و'));
+    else if (P.t.length) parts.push('من ' + P.t.map(e => e.v).join(' و'));
+    if (P.a.length) parts.push('من ذرية ' + P.a.map(e => akGen(e.label)).join(' و'));
+    return parts.join(' ');
+  }
+  const akRow = f => {
+    const now = placesTxt(nowPlaces(f));
+    const line = [f.t, f.b, now ? `اليوم في ${now}` : ''].filter(Boolean).join(' · ');
+    return `<button type="button" class="fr" data-akf="${esc(f.id)}"><span><b>${esc(f.n)}</b><small>${esc(line)}</small>${evBadge(f)}</span><span class="go" aria-hidden="true">دليلها ‹</span></button>`;
+  };
+  const akBars = (rows, attr) => {
+    const mx = Math.max(1, ...rows.map(r => r.n));
+    return `<div class="ak-bars">${rows.map(r => `<${attr ? 'button type="button"' : 'div'} class="akb"${attr ? ` ${attr}="${esc(r.k)}"` : ''}><span>${esc(r.l)}</span><i style="--w:${Math.max(6, Math.round(100 * r.n / mx))}%"></i><b>${AR(r.n)}</b></${attr ? 'button' : 'div'}>`).join('')}</div>`;
+  };
+  const akBtn = ([k, l], main) => `<button type="button" class="ak-btn${main ? ' main' : ''}" data-ak="${esc(k)}">${esc(l)}</button>`;
+  function akRender() {
+    const box = $('#askAns'), got = $('#askGot'), q = AK.q.trim();
+    if (!q) {
+      got.innerHTML = '';
+      box.innerHTML = `<p class="ak-intro">اكتب سؤالك بكلامك، ويجيبك الأطلس من بياناته نفسها، ثم يفتح لك الخريطة على الجواب.</p><p class="ak-h">جرّب</p><div class="ak-ex">${AK_EX.map(x => `<button type="button" data-akq="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+      AK.res = null; return;
+    }
+    const r = akAnswer(q); AK.res = r;
+    const chips = r.ents.map(e => `<button type="button" class="akc" data-drop="${esc(e.id)}" aria-label="احذف «${esc(e.label)}» من السؤال">${esc(e.ty === 'anc' ? 'ذرية ' + akGen(e.label) : e.ty === 'belly' ? akBeni(e.v) : e.label)}<span aria-hidden="true">✕</span></button>`);
+    if (r.tm) chips.push(`<button type="button" class="akc" data-drop="tm" aria-label="احذف الزمن من السؤال">${r.tm === 'now' ? 'اليوم' : 'قديمًا'}<span aria-hidden="true">✕</span></button>`);
+    const unk = r.unk.length && r.kind !== 'none' && r.kind !== 'topic' ? `<span class="akc unk">لم أتعرّف على: ${esc(r.unk.slice(0, 3).join('، '))}</span>` : '';
+    got.innerHTML = chips.length || unk ? `<span class="ak-gl">فهمتُ سؤالك هكذا:</span>${chips.join('')}${unk}` : '';
+    let h = '';
+    if (r.kind === 'topic') {
+      h = `<h4 class="ak-t">${esc(r.title)}</h4><p class="ak-lead">${esc(r.lead)}</p>${r.note ? `<p class="ak-note">${esc(r.note)}</p>` : ''}${r.bars ? akBars(r.bars.map(x => ({ k: x.l, l: x.l, n: x.n }))) : ''}<div class="ak-acts">${r.acts.map((a, i) => akBtn(a, i === 0)).join('')}</div>`;
+    } else if (r.kind === 'fam') {
+      const f = r.F[0];
+      if (r.F.length === 1) {
+        const now = nowPlaces(f), v = EVOf(f.bs);
+        const lin = [f.t ? 'من ' + f.t : '', f.b ? akBeni(f.b) : '', f.c ? 'تنتسب إلى ' + akGen(f.c) : ''].filter(Boolean).join('، ');
+        const sent = [lin ? lin + '.' : 'أسرة أنصارية لم يُسمَّ بطنها بعد.', now.length ? `تسكن اليوم ${placesTxt(now)}.` : ''].filter(Boolean).join(' ');
+        h = `<h4 class="ak-t">${esc(f.n)}</h4><p class="ak-lead">${esc(sent)}</p><p class="ak-note">${evBadge(f)} ${esc(v.d)}</p><div class="ak-acts">${akBtn(['fam:' + f.id, 'رحلتها ودليل نسبها'], true)}${akBtn(['docf:' + f.id, 'عندك وثيقة لها؟'])}${akBtn(['share', 'انسخ رابط الجواب'])}</div>`;
+      } else h = `<p class="ak-lead">وجدتُ ${AKN(r.F.length)} بهذا الاسم:</p><div class="fsh-res">${r.F.map(akRow).join('')}</div>`;
+    } else if (r.kind === 'none') {
+      const un = r.unk.filter(w => w.length > 2).slice(0, 2).join(' ');
+      h = `<p class="ak-lead">${un ? (r.sug.length ? `لم أجد اسمًا مطابقًا تمامًا لـ«${esc(un)}»، وهذا أقرب ما في الأطلس:` : `لا أجد في الأطلس أسرة أو مكانًا أو شخصًا باسم «${esc(un)}».`) : 'لم أفهم السؤال تمامًا.'}</p>` + (r.sug.length ? `<div class="fsh-res">${r.sug.map(akRow).join('')}</div>` : '') + `<p class="ak-note">اسأل عن قبيلة (الأوس، الخزرج)، أو بطن (بنو النجار)، أو صحابي (سعد بن عبادة)، أو بلد ومدينة، أو اسم أسرة.</p>` +
+        `<p class="ak-h">أو جرّب</p><div class="ak-ex">${AK_EX.slice(0, 4).map(x => `<button type="button" data-akq="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+    } else {
+      const P = r.P, F = r.F, who = akWho(P), wh = P.w.map(w => w.label).join(' و');
+      const tmTxt = r.tm === 'now' ? '، بحسب مواطنها اليوم' : r.tm === 'old' ? '، بحسب محطاتها التاريخية' : '';
+      const per = P.a.length === 1 && P.a[0].pid ? PEO[P.a[0].pid] : null;
+      if (per) {
+        const tags = [per.tribe, per.belly ? akBeni(per.belly) : '', CATL[per.cat] || ''].filter(Boolean);
+        h += `<div class="ak-per"><b>${esc(akBase(per.name))}</b><small>${esc(tags.join(' · '))}</small></div>`;
+      }
+      const notes = P.w.map(w => w.note).filter(Boolean);
+      if (P.t.length === 1 && !P.b.length && !P.a.length && !P.w.length) notes.push('الأوس والخزرج أخوان، ابنا حارثة بن ثعلبة من الأزد، وكلاهما من الأنصار.');
+      if (F.length) {
+        h += `<p class="ak-lead">في الأطلس <b>${AKN(F.length)}</b> ${esc(who)}${wh ? ' في ' + esc(wh) : ''}${esc(tmTxt)}.</p>`;
+        if (P.w.length && !r.tm) {
+          const nowN = F.filter(f => f.s.some(s => s.k === 'معاصر' && P.w.some(w => akSIn(w, s)))).length;
+          if (nowN && nowN < F.length) h += `<p class="ak-note">منها ${AR(nowN)} تسكنها اليوم، و${AR(F.length - nowN)} مرّت بها في تاريخها.</p>`;
+          else if (!nowN) h += `<p class="ak-note">كلها مرّت بها في تاريخها، ولا تسكنها اليوم بحسب الأطلس.</p>`;
+        }
+        notes.forEach(n => { h += `<p class="ak-note">${esc(n)}</p>`; });
+        if (r.br.rows.length > 1) h += `<p class="ak-h">${r.br.by === 'city' ? 'أين تسكن؟' : 'في أيّ البلدان؟'}</p>` + akBars(r.br.rows.slice(0, 8), 'data-akp');
+        const ev = akEv(F); if (ev) h += `<p class="ak-ev">${esc(ev)}</p>`;
+        const acts = [['map', 'اعرضها على الخريطة']];
+        if (per && (spreadSet(P.a[0].pid).fids.size)) acts.push(['spread:' + P.a[0].pid, 'انتشار ذريته على الخريطة']);
+        if (per) acts.push(['per:' + P.a[0].pid, 'ترجمته وأدلّته']);
+        acts.push(['share', 'انسخ رابط الجواب']);
+        h += `<div class="ak-acts">${acts.map((a, i) => akBtn(a, i === 0)).join('')}</div>`;
+        const n = AK.n || 6;
+        h += `<p class="ak-h">${F.length === 1 ? 'الأسرة' : 'الأسر'}</p><div class="fsh-res">${akOrder(F, P).slice(0, n).map(akRow).join('')}</div>`;
+        if (F.length > n) h += `<button type="button" class="fsh-more" data-ak="more">اعرض ${AKN(Math.min(30, F.length - n))} أخرى</button>`;
+      } else if (!r.recs.length) {
+        h += `<p class="ak-lead">لا يسجّل الأطلس أسرة ${esc(who)}${wh ? ' في ' + esc(wh) : ''}${esc(tmTxt)}.</p>`;
+        notes.forEach(n => { h += `<p class="ak-note">${esc(n)}</p>`; });
+        if (r.alt && r.alt.length) h += `<p class="ak-h">لكن</p><div class="ak-ex">${r.alt.map(a => `<button type="button" data-akd="${esc(a.drop.join('|'))}">${esc(a.lab)}</button>`).join('')}</div>`;
+      } else notes.forEach(n => { h += `<p class="ak-note">${esc(n)}</p>`; });
+      if (r.recs.length) {
+        const names = r.recs.slice(0, 8);
+        h += `<p class="ak-h">في السجل التاريخي</p><p class="ak-note">ذكرت المصادر ${AR(r.recs.length)} ${r.recs.length > 10 ? 'اسمًا' : r.recs.length > 2 ? 'أسماء' : r.recs.length === 2 ? 'اسمين' : 'اسمًا'} من الأنصار ${esc(who)} ارتبطت بـ${esc(wh)}:</p><div class="ak-recs">${names.map(x => `<button type="button" data-akr="${esc(x.id)}"><b>${esc(akBase(x.n))}</b><small>${esc([akBase(x.pp || x.p), x.srcs && x.srcs[0] ? x.srcs[0].b : ''].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`;
+        if (!F.length) h += `<div class="ak-acts">${akBtn(['recs', 'اعرضها على الخريطة'], true)}${P.w[0] && P.w[0].st != null ? akBtn(['story:' + P.w[0].st, 'شاهد المحطة في القصة']) : ''}${akBtn(['share', 'انسخ رابط الجواب'])}</div>`;
+      }
+    }
+    box.innerHTML = `<article class="ak">${h}</article>`;
+    try { history.replaceState(null, '', location.pathname + location.search + '#ask=' + encodeURIComponent(q)); } catch (e) { /* بيئة مقيّدة */ }
+  }
+  function askRun(q, keepDrop) {
+    AK.q = q; AK.n = 6; if (!keepDrop) AK.drop = new Set();
+    const i = $('#askQ'); if (i.value !== q) i.value = q;
+    akRender(); $('#askBody').scrollTop = 0;
+  }
+  function askOpen(q) {
+    markSeen();
+    const box = $('#ask');
+    if (box.hidden) { AK.last = document.activeElement; box.hidden = false; document.documentElement.style.overflow = 'hidden'; }
+    askRun(q || '');
+    if (!q) setTimeout(() => focusQuiet($('#askQ')), 60);
+    else setTimeout(() => focusQuiet($('#askT')), 60);
+  }
+  function askClose(back) {
+    const box = $('#ask'); if (box.hidden) return;
+    box.hidden = true; document.documentElement.style.overflow = '';
+    try { if (/^#ask/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* بيئة مقيّدة */ }
+    if (back !== false) focusQuiet(AK.last);
+  }
+  function akMap(place) {
+    const r = AK.res; if (!r || !r.F) return;
+    const P = r.P, lab = esc(AK.q.replace(/[؟?]+$/, ''));
+    askClose(false);
+    if (place && placeBy[place]) { selectPlace(place); setList(r.F.filter(f => f.s.some(s => key(s.b, s.c) === place)), lab); }
+    else {
+      const w = P.w.length === 1 ? P.w[0] : null;
+      if (w && w.cs && w.cs.size === 1) selectCountry([...w.cs][0]);
+      else if (w && w.ks && w.ks.size === 1) selectPlace([...w.ks][0]);
+      setList(r.F, lab);
+    }
+    openMap();
+  }
+  function akRecMap() {
+    const r = AK.res; if (!r || !r.recs) return;
+    const L = r.recs.filter(x => x.pl && x.x != null);
+    askClose(false);
+    openMap('layers');
+    presetApply('all');
+    if (L.length) zoomTo6(L.reduce((s, p) => s + p.x, 0) / L.length, L.reduce((s, p) => s + p.y2, 0) / L.length, 3);
+  }
+  function akShare(btn) {
+    const url = location.origin + location.pathname + '#ask=' + encodeURIComponent(AK.q);
+    const ok = () => { const t = btn.textContent; btn.textContent = 'تم نسخ الرابط'; setTimeout(() => { btn.textContent = t; }, 2000); };
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: 'أطلس الأنصار', text: AK.q, url }).catch(() => { /* أُلغيت المشاركة */ });
+    else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, () => { btn.textContent = url; });
+    else btn.textContent = url;
+  }
+  $('#askF').addEventListener('submit', e => { e.preventDefault(); clearTimeout(AK.t); askRun($('#askQ').value.trim()); });
+  $('#askQ').addEventListener('input', e => { clearTimeout(AK.t); const v = e.target.value; AK.t = setTimeout(() => askRun(v.trim()), 280); });
+  $('#ask').addEventListener('click', e => {
+    const t = e.target;
+    if (t.closest('[data-ax]')) { askClose(); return; }
+    const x = t.closest('[data-akq]'); if (x) { askRun(x.dataset.akq); return; }
+    const d = t.closest('[data-drop]'); if (d) { AK.drop.add(d.dataset.drop); askRun(AK.q, true); return; }
+    const dd = t.closest('[data-akd]'); if (dd) { dd.dataset.akd.split('|').forEach(id => AK.drop.add(id)); askRun(AK.q, true); return; }
+    const f = t.closest('[data-akf]'); if (f) { askClose(false); fshOpen(f.dataset.akf); return; }
+    const rr = t.closest('[data-akr]'); if (rr) { askClose(false); showRecById(rr.dataset.akr); return; }
+    const p = t.closest('[data-akp]'); if (p) { const k = p.dataset.akp; if (placeBy[k]) akMap(k); else if (AK.res) { const w = AK.res.P.w; if (!w.length) { askRun(AK.q + ' في ' + k, true); } } return; }
+    const b = t.closest('[data-ak]'); if (!b) return;
+    const [k, v] = b.dataset.ak.split(/:(.*)/);
+    if (k === 'map') akMap();
+    else if (k === 'recs') akRecMap();
+    else if (k === 'share') akShare(b);
+    else if (k === 'more') { AK.n = (AK.n || 6) + 30; akRender(); }
+    else if (k === 'story') { askClose(false); storyOpen(+v); }
+    else if (k === 'fams') { askClose(false); fshOpen(); }
+    else if (k === 'research') { askClose(false); researchOpen(); }
+    else if (k === 'fam') { askClose(false); fshOpen(v); }
+    else if (k === 'per') { askClose(false); openPerson(v); }
+    else if ((k === 'doc' || k === 'docf') && window.atlasAddDoc) { askClose(false); if (k === 'doc') window.atlasAddDoc(null, v); else window.atlasAddDoc(v); }
+    else if (k === 'spread') { askClose(false); setSpread(v); const m = $('#lmore'); if (m) m.open = true; }
+    else if (k === 'preset') { askClose(false); openMap('layers'); presetApply(v); }
+  });
+  $('#ask').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); askClose(); return; }
+    if (e.key !== 'Tab') return;
+    const F = [...$('#askPanel').querySelectorAll('button:not([disabled]), input, [href]')].filter(x => x.offsetParent !== null);
+    if (!F.length) return;
+    if (e.shiftKey && document.activeElement === F[0]) { e.preventDefault(); F[F.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === F[F.length - 1]) { e.preventDefault(); F[0].focus(); }
+  });
+  /* المداخل: سطر تحت الأبواب، والبحث في الشريط العلوي (Enter، أو صف «اسأل الأطلس» في النتائج) */
+  (function askEntries() {
+    const hf = $('#askH');
+    if (hf) {
+      hf.addEventListener('submit', e => { e.preventDefault(); askOpen($('#askHQ').value.trim()); $('#askHQ').value = ''; });
+      hf.addEventListener('click', e => { const x = e.target.closest('[data-akq]'); if (x) askOpen(x.dataset.akq); });
+    }
+    const qi = $('#q'), res = $('#results'), wrap = qi.closest('.search');
+    qi.addEventListener('keydown', e => { if (e.key === 'Enter' && qi.value.trim()) { e.preventDefault(); res.hidden = true; askOpen(qi.value.trim()); qi.value = ''; } });
+    qi.addEventListener('input', () => {
+      const v = qi.value.trim(); if (akToks(v).length < 2) return;
+      res.insertAdjacentHTML('afterbegin', `<button type="button" class="ask-row" data-t="ask"><span>اسأل الأطلس: «${esc(v)}»</span><small>جواب</small></button>`);
+      res.querySelectorAll('.muted').forEach(m => m.remove());
+      res.hidden = false;
+    });
+    wrap.addEventListener('click', e => {
+      const b = e.target.closest('[data-t="ask"]'); if (!b) return;
+      e.stopPropagation(); res.hidden = true; const v = qi.value.trim(); qi.value = ''; askOpen(v);
+    }, true);
+  })();
+
   /* البداية: فجرٌ يتسلل من المدينة، ثم تمتد الهجرات إلى كل قُطر تسكنه أسر الأنصار اليوم */
   function heroLightInit() {
     const cv = $('#hlCv'); if (!cv || !cv.getContext) return;
@@ -2969,7 +4021,7 @@ function landHas(mask, x, y, dpr) {
     const BY0 = Math.min(...PL.map(q => q.y)) - 26, BY1 = Math.max(...PL.map(q => q.y)) + 26;
     const BW = BX1 - BX0, BH = BY1 - BY0;
     const LAND = new Path2D(D.land);
-    const T0 = performance.now();
+    let T0 = performance.now();
     let W = 1, H = 1, dpr = 1, S = 1, OX = 0, OY = 0, dots = [], maxD = 1, ox0 = 0, oy0 = 0, arcs = [], PLC = [], END = DAWN + 4, vis = true, raf = 0;
     const toC = q => [OX + (q.x - BX0) * S, OY + (q.y - BY0) * S];
     const tNow = now => (now - T0) / 1000;
@@ -2985,9 +4037,10 @@ function landHas(mask, x, y, dpr) {
       const r = host.getBoundingClientRect();
       W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(2, window.devicePixelRatio || 1);
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-      if (W >= 720) { S = Math.min((W * 0.94) / BW, (H * 0.46) / BH); OX = (W - BW * S) / 2; OY = H - BH * S - H * 0.03; }
-      else { S = Math.min((W * 0.96) / BW, (H * 0.42) / BH); OX = (W - BW * S) / 2; OY = H * 0.5; }
+      if (W >= 720) { S = Math.min((W * 0.94) / BW, (H * (HS.on ? 0.6 : 0.46)) / BH); OX = (W - BW * S) / 2; OY = H - BH * S - H * 0.03; }
+      else { S = Math.min((W * 0.96) / BW, (H * 0.42) / BH); OX = (W - BW * S) / 2; OY = HS.on ? 96 : H * 0.5; }
       [ox0, oy0] = toC(origin);
+      host.style.setProperty('--hs-mb', Math.round(OY + BH * S) + 'px');
       const mask = landMask(LAND, [S * dpr, 0, 0, S * dpr, (OX - BX0 * S) * dpr, (OY - BY0 * S) * dpr], cv.width, cv.height);
       dots = [];
       const g = W >= 720 ? 4 : 3;
@@ -3049,7 +4102,7 @@ function landHas(mask, x, y, dpr) {
           const la = Math.max(0, Math.min(1, (t - a.at - 2.4) / 0.6));
           const w = ctx.measureText(a.k).width;
           const right = a.to[0] < ox0 && a.to[0] - w - 9 > 6;
-          if (!a.big) { ctx.globalAlpha = 1; ctx.fillStyle = '#e4bb62'; ctx.beginPath(); ctx.arc(a.to[0], a.to[1], 3.4, 0, 6.2832); ctx.fill(); continue; }
+          if (!a.big || HS.on) { ctx.globalAlpha = 1; ctx.fillStyle = '#e4bb62'; ctx.beginPath(); ctx.arc(a.to[0], a.to[1], 3.4, 0, 6.2832); ctx.fill(); continue; }
           ctx.globalAlpha = la; ctx.fillStyle = '#e4bb62';
           ctx.beginPath(); ctx.arc(a.to[0], a.to[1], 3.4, 0, 6.2832); ctx.fill();
           ctx.fillStyle = '#eef6f2'; ctx.textAlign = right ? 'right' : 'left';
@@ -3063,21 +4116,80 @@ function landHas(mask, x, y, dpr) {
       ctx.beginPath(); ctx.arc(ox0, oy0, 26 + 8 * pulse, 0, 6.2832); ctx.fill();
       ctx.fillStyle = '#fff6df'; ctx.beginPath(); ctx.arc(ox0, oy0, 3.4, 0, 6.2832); ctx.fill();
       ctx.font = '700 14px ThmDisplay, Reem Kufi, Amiri, sans-serif'; ctx.fillStyle = '#e4bb62';
+      if (HS.on) { drawStory(now); ctx.globalAlpha = 1; return; }
       if (W >= 720) { ctx.textAlign = 'right'; halo('المدينة المنورة', ox0 - 12, oy0 + 5); }
       else { ctx.textAlign = 'center'; halo('المدينة المنورة', ox0, oy0 + 26); }
       ctx.globalAlpha = 1;
     }
 
+    /* القصة: تخفت الخريطة، وتضيء المحطة وحدها: من أين جاؤوا، وإلى أين خرجوا */
+    const geoC = g => toC({ x: (g[0] + 20) * 8.5, y: (48 - g[1]) * 10 });
+    function storyLabel(txt, x, y, placed, col) {
+      const w = ctx.measureText(txt).width + 6, h = 16;
+      const cand = x < ox0 ? [[x - 8, y + 4, 'right'], [x, y - 10, 'center'], [x, y + 18, 'center'], [x + 8, y + 4, 'left']] : [[x + 8, y + 4, 'left'], [x, y - 10, 'center'], [x, y + 18, 'center'], [x - 8, y + 4, 'right']];
+      for (const [lx, ly, al] of cand) {
+        const x0 = al === 'right' ? lx - w : al === 'center' ? lx - w / 2 : lx, y0 = ly - 12;
+        if (x0 < 4 || x0 + w > W - 4) continue;
+        if (placed.some(r => x0 < r[0] + r[2] && x0 + w > r[0] && y0 < r[1] + r[3] && y0 + h > r[1])) continue;
+        placed.push([x0, y0, w, h]); ctx.textAlign = al; ctx.fillStyle = col; halo(txt, lx, ly); return;
+      }
+    }
+    function glowAt(x, y, col, r, a) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
+      g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = a * 0.55; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 4, 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+    }
+    function drawStory(now) {
+      const s = STORY7[HS.i]; if (!s) return;
+      const el = RM ? 99 : (now - HS.t0) / 1000, u = Math.min(1, el / 1.5), e = ease(u);
+      const placed = [];
+      if (s.go !== 'today') { ctx.globalAlpha = 0.72; ctx.fillStyle = '#06100d'; ctx.fillRect(0, 0, W, H); }
+      ctx.font = '700 13px ThmDisplay, Reem Kufi, Amiri, sans-serif';
+      const M = [ox0, oy0], P = (s.pts || []).map(g => ({ xy: geoC(g), k: g[2] }));
+      if (s.go === 'today') {
+        ctx.fillStyle = '#e4bb62';
+        PLC.forEach((q, j) => { const g = 0.5 + 0.5 * Math.sin(el * 2 + j * 0.7); ctx.globalAlpha = 0.25 + 0.35 * g * e; ctx.beginPath(); ctx.arc(q.xy[0], q.xy[1], 2.4 + 2.2 * g * e, 0, 6.2832); ctx.fill(); });
+      }
+      if (s.go === 'scatter') {
+        for (let j = 0; j < 14; j++) {
+          const a = j * 0.4488 + 0.2, L = (34 + (j * 37) % 40) * Math.max(0.6, S * 1.4), r0 = 10;
+          const x0 = ox0 + Math.cos(a) * r0, y0 = oy0 + Math.sin(a) * r0, x1 = ox0 + Math.cos(a) * (r0 + L * e), y1 = oy0 + Math.sin(a) * (r0 + L * e);
+          const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(240,160,120,.9)'); g.addColorStop(1, 'rgba(240,160,120,0)');
+          ctx.globalAlpha = 1; ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        }
+      }
+      P.forEach((p, j) => {
+        const f = s.go === 'in' || s.go === 'link' ? bez(p.xy, M) : bez(M, p.xy);
+        if (s.go === 'link') { ctx.setLineDash([4, 5]); strokeCurve(f, 0, e, s.col, 0.85, 1.6); ctx.setLineDash([]); }
+        else {
+          strokeCurve(f, 0, e, s.col, 0.95, 2);
+          if (u >= 1 && !RM) { const v = ((el - 1.5) / 2.4 + j * 0.17) % 1; const [hx, hy] = f(v); glowAt(hx, hy, '#fff6df', 1.8, 0.9); }
+        }
+        if (e > 0.6) glowAt(p.xy[0], p.xy[1], s.col, 3.4, Math.min(1, (e - 0.6) / 0.4));
+      });
+      if (s.ring) { const g = (el % 2.2) / 2.2; ctx.globalAlpha = (1 - g) * 0.8; ctx.strokeStyle = s.col; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(ox0, oy0, 8 + 34 * g, 0, 6.2832); ctx.stroke(); }
+      glowAt(ox0, oy0, s.go === 'scatter' ? '#f0a078' : '#fff6df', 4, 1);
+      ctx.globalAlpha = 1; ctx.font = '700 14px ThmDisplay, Reem Kufi, Amiri, sans-serif';
+      storyLabel(s.med || 'المدينة', ox0, oy0, placed, '#e4bb62');
+      ctx.font = '700 13px ThmDisplay, Reem Kufi, Amiri, sans-serif';
+      if (e > 0.6) { ctx.globalAlpha = Math.min(1, (e - 0.6) / 0.4); P.forEach(p => storyLabel(p.k, p.xy[0], p.xy[1], placed, '#eef6f2')); }
+      ctx.globalAlpha = 1;
+    }
+
     function frame(now) {
       raf = 0;
-      if (!vis) return;
+      // لا رسم خلف نافذة الخريطة المفتوحة: تبقى قدرة الجهاز لحركة الخريطة
+      if (!vis || !document.getElementById('sheet').hidden) return;
       draw(now);
-      if (!RM && tNow(now) < END) raf = requestAnimationFrame(frame);
+      if (!RM && (tNow(now) < END || HS.on)) raf = requestAnimationFrame(frame);
     }
     function kick() { if (!raf && vis && !RM) raf = requestAnimationFrame(frame); }
+    addEventListener('atlas:mapclose', kick);
     function refresh() { layout(); draw(performance.now()); kick(); }
 
     host.addEventListener('pointermove', e => {
+      if (HS.on) { tip.hidden = true; return; }
       const r = host.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, now = tNow(performance.now());
       let best = null, bd = 16;
       for (const a of arcs) {
@@ -3095,6 +4207,10 @@ function landHas(mask, x, y, dpr) {
       tip.style.left = best.at[0] + 'px'; tip.style.top = best.at[1] + 'px';
     });
     host.addEventListener('pointerleave', () => { tip.hidden = true; });
+    /* واجهة للقصة: تبدأ من صورة الخريطة كاملة، ويُعاد الرسم عند كل محطة */
+    HL.refresh = () => { if (HS.on && tNow(performance.now()) < END) T0 = performance.now() - END * 1000; refresh(); };
+    HL.kick = () => { draw(performance.now()); kick(); };
+    HL.vis = () => vis;
     if ('IntersectionObserver' in window) new IntersectionObserver(es => { vis = es[0].isIntersecting; if (vis) kick(); }).observe(host);
     if ('ResizeObserver' in window) new ResizeObserver(refresh).observe(host);
     else window.addEventListener('resize', refresh);
@@ -3197,11 +4313,13 @@ function landHas(mask, x, y, dpr) {
 
     function frame(now) {
       raf = 0;
-      if (!vis) return;
+      // لا رسم خلف نافذة الخريطة المفتوحة: تبقى قدرة الجهاز لحركة الخريطة
+      if (!vis || !document.getElementById('sheet').hidden) return;
       draw(now);
       if (!RM) raf = requestAnimationFrame(frame);
     }
     function kick() { if (!raf && vis && !RM) raf = requestAnimationFrame(frame); }
+    addEventListener('atlas:mapclose', kick);
     function refresh() { layout(); draw(performance.now()); kick(); }
 
     host.addEventListener('pointermove', e => {
@@ -3339,7 +4457,7 @@ function landHas(mask, x, y, dpr) {
     document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
   });
   /* البند الثاني للخريطة: عجلة وسحب، وتلميح عند المرور، وأسماء العناقيد، وإخفاء فروع الطبقة */
-  const LS8 = { br: new Set(), drag: null, moved: false, lastVB: null };
+  const LS8 = { br: new Set(), drag: null, moved: false, lastVB: null, baseVB: null };
   function clusterName8(list) {
     const c = {};
     list.forEach(([p]) => { const n = nz(p.pp) || nz(p.p) || p.n; c[n] = (c[n] || 0) + 1; });
@@ -3432,68 +4550,210 @@ function landHas(mask, x, y, dpr) {
     mapTip.style.top = (e.clientY - pr.top + 14) + 'px';
     mapTip.hidden = false;
   }
+  /* محرك الحركة: السحب والقرص والعجلة والنقر المزدوج تغيّر نافذة العرض مباشرة في كل إطار،
+     ولا يُعاد رسم النقاط والأسماء إلا حين تهدأ اليد، فتبقى الحركة سلسة على الجوال */
+  const CAM = { pend: null, raf: 0, anim: 0, timer: 0, idle: 0, lastFull: 0, fullW: 0, R: null };
+  // مربع الخريطة من الحاوية لا من الرسم نفسه، لأن الرسم يتحرك بتحويل أثناء الإيماءة
+  const mapRect = () => mapSvg.parentElement.getBoundingClientRect();
+  function normVB(vb) {
+    const W = mapSvg.clientWidth, H = mapSvg.clientHeight; if (!vb || !W || !H) return vb;
+    const sc = Math.max(vb[2] / W, vb[3] / H), w = W * sc, h = H * sc;
+    if (Math.abs(w - vb[2]) < 1e-6 && Math.abs(h - vb[3]) < 1e-6) return vb;
+    return [vb[0] + vb[2] / 2 - w / 2, vb[1] + vb[3] / 2 - h / 2, w, h];
+  }
+  const G = { pts: new Map(), mode: null, base: null, p0: null, d0: 1, m0: null, moved: false, v: [0, 0], lp: null, lt: 0, tap: null, ptype: 'mouse' };
+  const camVB = () => normVB(LS.mode === 'layers' ? LS8.lastVB : MV.lastVB);
+  function camClamp(vb) {
+    const base = LS.mode === 'layers' ? LS8.baseVB : null;
+    const maxW = Math.max(1500, base ? base[2] * 1.6 : 0), minW = 18;
+    const asp = vb[3] / vb[2], w = Math.min(maxW, Math.max(minW, vb[2])), h = w * asp;
+    const cx = Math.min(1460, Math.max(-120, vb[0] + vb[2] / 2)), cy = Math.min(760, Math.max(-160, vb[1] + vb[3] / 2));
+    return [cx - w / 2, cy - h / 2, w, h];
+  }
+  // يحفظ النافذة في حالة الوضع الحالي، فيرسمها drawMaps كما هي
+  function camStore(vb) {
+    if (LS.mode === 'layers') {
+      const base = LS8.baseVB || vb;
+      LS6.box = null; LS6.z = base[2] / vb[2]; LS6.fx = vb[0] + vb[2] / 2; LS6.fy = vb[1] + vb[3] / 2; LS8.lastVB = vb;
+    } else { MV.on = true; MV.w = vb[2]; MV.cx = vb[0] + vb[2] / 2; MV.cy = vb[1] + vb[3] / 2; MV.lastVB = vb; }
+  }
+  const camAttr = vb => mapSvg.setAttribute('viewBox', vb.map(v => v.toFixed(2)).join(' '));
+  /* أثناء الحركة يُنقل الرسم المرسوم كطبقة واحدة بالتحويل (تتكفل به بطاقة الرسوميات)،
+     ثم تُثبَّت النافذة الجديدة حين تتوقف اليد فيعود الرسم حادًّا */
+  function camShow(vb) {
+    if (!CAM.R) { CAM.R = normVB((mapSvg.getAttribute('viewBox') || '').split(' ').map(Number)); mapSvg.classList.add('moving'); }
+    const R = CAM.R, W = mapSvg.clientWidth, H = mapSvg.clientHeight;
+    const k = R[2] / vb[2], tx = (R[0] - vb[0]) * W / vb[2], ty = (R[1] - vb[1]) * H / vb[3];
+    mapSvg.style.transform = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${k.toFixed(5)})`;
+  }
+  function camRelease() { mapSvg.style.transform = ''; mapSvg.classList.remove('moving'); CAM.R = null; }
+  function camCommit() { clearTimeout(CAM.idle); if (!CAM.R) return; const v = camVB(); camRelease(); if (v) camAttr(v); }
+  function camFull() {
+    clearTimeout(CAM.timer); CAM.timer = 0; clearTimeout(CAM.idle); camRelease();
+    CAM.lastFull = performance.now(); drawMaps();
+    const vb = camVB(); CAM.fullW = vb ? vb[2] : 0;
+  }
+  function camLater(ms) { clearTimeout(CAM.timer); CAM.timer = setTimeout(camFull, ms); }
+  // تطبيق النافذة في الإطار التالي؛ وإن تغيّر التكبير كثيرًا أثناء حركة طويلة يُعاد الرسم مرة واحدة
+  function camLive(vb) {
+    vb = camClamp(vb); camStore(vb); CAM.pend = vb;
+    if (CAM.raf) return;
+    CAM.raf = requestAnimationFrame(() => {
+      CAM.raf = 0; const v = CAM.pend; if (!v) return;
+      camShow(v);
+      const now = performance.now();
+      if (CAM.fullW && Math.abs(Math.log(v[2] / CAM.fullW)) > 0.6 && now - CAM.lastFull > 450) { camFull(); return; }
+      // توقفت اليد لحظة: ثبّت النافذة ليعود الرسم حادًّا
+      clearTimeout(CAM.idle); CAM.idle = setTimeout(camCommit, 160);
+    });
+  }
+  function camStop() { if (CAM.anim) { cancelAnimationFrame(CAM.anim); CAM.anim = 0; camCommit(); } }
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  // انتقال ناعم بين نافذتين؛ العرض يُستوفى لوغاريتميًّا فيبدو التكبير متساويًا
+  function camAnimate(from, to, ms, store, done) {
+    camStop();
+    const t0 = performance.now(), lw0 = Math.log(from[2]), lw1 = Math.log(to[2]);
+    const c0 = [from[0] + from[2] / 2, from[1] + from[3] / 2], c1 = [to[0] + to[2] / 2, to[1] + to[3] / 2], asp = to[3] / to[2];
+    const step = now => {
+      const t = Math.min(1, (now - t0) / ms), e = ease(t);
+      const w = Math.exp(lw0 + (lw1 - lw0) * e), h = w * asp, cx = c0[0] + (c1[0] - c0[0]) * e, cy = c0[1] + (c1[1] - c0[1]) * e;
+      const vb = [cx - w / 2, cy - h / 2, w, h];
+      if (store) camStore(vb);
+      camShow(vb);
+      if (t < 1) CAM.anim = requestAnimationFrame(step); else { CAM.anim = 0; done && done(); }
+    };
+    CAM.anim = requestAnimationFrame(step);
+  }
+  const svgPt = (vb, r, x, y) => [vb[0] + (x - r.left) / r.width * vb[2], vb[1] + (y - r.top) / r.height * vb[3]];
+  // تكبير حول نقطة على الشاشة: النقطة التي تحت الإصبع أو المؤشر تبقى مكانها
+  function zoomedAt(vb, r, x, y, f) {
+    const c = camClamp([0, 0, vb[2] / f, vb[3] / f]), w = c[2], h = c[3];
+    const [ax, ay] = svgPt(vb, r, x, y);
+    return [ax - (x - r.left) / r.width * w, ay - (y - r.top) / r.height * h, w, h];
+  }
+  function camZoomAt(x, y, f, animate) {
+    const vb = camVB(); if (!vb) return;
+    const to = camClamp(zoomedAt(vb, mapRect(), x, y, f));
+    if (!animate) { camLive(to); camLater(170); return; }
+    camAnimate(vb.slice(), to, 260, true, camFull);
+  }
+  // العودة إلى العرض الكامل: يُرسم العرض الجديد ثم تنتقل النافذة إليه بنعومة
+  function camFit() {
+    camStop(); hideTip8();
+    const from = camVB() ? camVB().slice() : null;
+    if (LS.mode === 'layers') resetView6(); else MV.on = false;
+    camFull();
+    const to = camVB(); if (!from || !to) return;
+    camAnimate(from, to.slice(), 300, false, camRelease);
+  }
+  function camInertia() {
+    let [vx, vy] = G.v, last = performance.now();
+    if (Math.hypot(vx, vy) < 0.25) { camFull(); return; }
+    const step = now => {
+      const dt = Math.min(40, now - last); last = now;
+      const vb = camVB(), s = vb[2] / Math.max(1, mapSvg.clientWidth);
+      const nv = camClamp([vb[0] - vx * dt * s, vb[1] - vy * dt * s, vb[2], vb[3]]);
+      camStore(nv); camShow(nv);
+      const k = Math.pow(0.93, dt / 16); vx *= k; vy *= k;
+      if (Math.hypot(vx, vy) > 0.03) CAM.anim = requestAnimationFrame(step); else { CAM.anim = 0; camFull(); }
+    };
+    CAM.anim = requestAnimationFrame(step);
+  }
+  function gStartPinch() {
+    const [a, b] = [...G.pts.values()];
+    G.mode = 'pinch'; G.base = camVB().slice(); G.d0 = Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
+    G.m0 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; G.moved = true; LS8.moved = true;
+  }
+  function gStartPan(x, y) { G.mode = 'pan'; G.base = camVB().slice(); G.p0 = [x, y]; G.lp = [x, y]; G.lt = performance.now(); G.v = [0, 0]; }
   mapSvg.addEventListener('pointerdown', e => {
-    if (e.button === 0 && LS.mode !== 'layers' && MV.lastVB) {
-      const vb = MV.lastVB;
-      MV.drag = { x: e.clientX, y: e.clientY, cx: vb[0] + vb[2] / 2, cy: vb[1] + vb[3] / 2, w: vb[2] };
-      LS8.moved = false; return;
-    }
-    if (e.button !== 0 || LS.mode !== 'layers' || !LS8.lastVB) return;
-    const vb = LS8.lastVB;
-    LS8.drag = { x: e.clientX, y: e.clientY, cx: vb[0] + vb[2] / 2, cy: vb[1] + vb[3] / 2, w: vb[2] };
-    LS8.moved = false;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!camVB()) return;
+    camStop(); G.ptype = e.pointerType;
+    G.pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (G.pts.size === 1) { G.moved = false; LS8.moved = false; gStartPan(e.clientX, e.clientY); }
+    else if (G.pts.size === 2) { gStartPinch(); mzHintOff(); hideTip8(); try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {} }
   });
   mapSvg.addEventListener('pointermove', e => {
-    if (MV.drag) {
-      const dx = e.clientX - MV.drag.x, dy = e.clientY - MV.drag.y;
-      if (Math.hypot(dx, dy) > 4) LS8.moved = true;
-      if (LS8.moved) {
-        const r = mapSvg.getBoundingClientRect(), s = MV.drag.w / Math.max(1, r.width);
-        MV.on = true; MV.w = MV.drag.w; MV.cx = MV.drag.cx - dx * s; MV.cy = MV.drag.cy - dy * s;
-        hideTip8(); drawMaps();
-      }
+    if (!G.pts.has(e.pointerId)) { if (!G.pts.size) hover8(e); return; }
+    G.pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const r = mapRect();
+    if (G.mode === 'pinch' && G.pts.size >= 2) {
+      const [a, b] = [...G.pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const f = d / G.d0, w = camClamp([0, 0, G.base[2] / f, G.base[3] / f]);
+      const [ax, ay] = svgPt(G.base, r, G.m0[0], G.m0[1]);
+      camLive([ax - (m[0] - r.left) / r.width * w[2], ay - (m[1] - r.top) / r.height * w[3], w[2], w[3]]);
       return;
     }
-    if (LS8.drag) {
-      const dx = e.clientX - LS8.drag.x, dy = e.clientY - LS8.drag.y;
-      if (Math.hypot(dx, dy) > 4) LS8.moved = true;
-      if (LS8.moved) {
-        const r = mapSvg.getBoundingClientRect(), s = LS8.drag.w / Math.max(1, r.width);
-        LS6.box = null; LS6.fx = LS8.drag.cx - dx * s; LS6.fy = LS8.drag.cy - dy * s;
-        hideTip8(); drawMaps();
-        return;
-      }
+    if (G.mode !== 'pan') return;
+    const dx = e.clientX - G.p0[0], dy = e.clientY - G.p0[1];
+    if (!G.moved) {
+      if (Math.hypot(dx, dy) <= 5) return;
+      // يبدأ السحب بعد خمس نقاط، فلا تضيع النقرة على مدينة أو نقطة
+      G.moved = true; LS8.moved = true; mzHintOff(); hideTip8();
+      try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
     }
-    hover8(e);
+    const s = G.base[2] / Math.max(1, r.width);
+    camLive([G.base[0] - dx * s, G.base[1] - dy * s, G.base[2], G.base[3]]);
+    const now = performance.now(), dt = Math.max(1, now - G.lt);
+    const ivx = (e.clientX - G.lp[0]) / dt, ivy = (e.clientY - G.lp[1]) / dt;
+    G.v = [G.v[0] * 0.6 + ivx * 0.4, G.v[1] * 0.6 + ivy * 0.4]; G.lp = [e.clientX, e.clientY]; G.lt = now;
   });
-  const endDrag8 = () => { LS8.drag = null; MV.drag = null; };
-  mapSvg.addEventListener('pointerup', endDrag8);
-  mapSvg.addEventListener('pointerleave', () => { endDrag8(); hideTip8(); });
-  // بعد السحب لا يُعدّ النقر اختيارًا لنقطة
+  function gEnd(e) {
+    if (!G.pts.has(e.pointerId)) return;
+    G.pts.delete(e.pointerId);
+    if (G.mode === 'pinch') {
+      // رفع إصبع واحد يكمل السحب بالإصبع الباقي دون قفزة
+      if (G.pts.size === 1) { const [p] = [...G.pts.values()]; gStartPan(p[0], p[1]); G.moved = true; }
+      else if (!G.pts.size) { G.mode = null; camFull(); }
+      return;
+    }
+    if (G.pts.size) return;
+    const wasPan = G.mode === 'pan' && G.moved; G.mode = null;
+    if (wasPan) {
+      // سرعة آخر حركة فقط: إن توقفت اليد قبل الرفع فلا انزلاق
+      if (performance.now() - G.lt > 90) G.v = [0, 0];
+      camInertia(); return;
+    }
+    // نقرتان سريعتان باللمس: تكبير حول موضع النقر
+    if (e.type === 'pointerup' && e.pointerType !== 'mouse') {
+      const now = performance.now();
+      if (G.tap && now - G.tap.t < 320 && Math.hypot(e.clientX - G.tap.x, e.clientY - G.tap.y) < 30) { G.tap = null; mzHintOff(); camZoomAt(e.clientX, e.clientY, 2, true); }
+      else G.tap = { t: now, x: e.clientX, y: e.clientY };
+    }
+  }
+  ['pointerup', 'pointercancel'].forEach(t => mapSvg.addEventListener(t, gEnd));
+  mapSvg.addEventListener('pointerleave', e => { if (!G.pts.size) hideTip8(); if (e.pointerType === 'mouse') gEnd(e); });
+  mapSvg.addEventListener('dblclick', e => { if (G.ptype === 'mouse') { e.preventDefault(); camZoomAt(e.clientX, e.clientY, e.shiftKey ? 0.5 : 2, true); } });
+  // بعد السحب أو القرص لا يُعدّ النقر اختيارًا لنقطة
   mapSvg.addEventListener('click', e => {
     if (LS8.moved) { LS8.moved = false; e.stopImmediatePropagation(); e.preventDefault(); }
   }, true);
+  // العجلة ولوحة اللمس: تكبير متدرّج حول المؤشر، وقرص لوحة اللمس يصل بمفتاح ctrl
   mapSvg.addEventListener('wheel', e => {
-    if (LS.mode !== 'layers') {
-      if (!MV.lastVB) return;
-      e.preventDefault();
-      const vb = MV.lastVB;
-      MV.cx = vb[0] + vb[2] / 2; MV.cy = vb[1] + vb[3] / 2;
-      MV.w = Math.min(1400, Math.max(60, vb[2] * (e.deltaY < 0 ? 0.8 : 1.25))); MV.on = true;
-      hideTip8(); drawMaps(); return;
-    }
-    e.preventDefault();
-    LS6.box = null;
-    LS6.z = Math.min(20, Math.max(1, LS6.z * (e.deltaY < 0 ? 1.25 : 0.8)));
-    hideTip8(); drawMaps();
+    if (!camVB()) return;
+    e.preventDefault(); camStop(); mzHintOff(); hideTip8();
+    const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 300 : 1;
+    const dy = Math.max(-120, Math.min(120, e.deltaY * unit));
+    camZoomAt(e.clientX, e.clientY, Math.exp(-dy * (e.ctrlKey ? 0.012 : 0.0025)), false);
   }, { passive: false });
+  // لوحة المفاتيح: الأسهم للتحريك، و+ و− للتكبير، و0 للعرض الكامل
+  mapSvg.setAttribute('tabindex', '0');
+  mapSvg.addEventListener('keydown', e => {
+    const vb = camVB(); if (!vb) return;
+    const r = mapRect(), s = vb[2] * 0.15;
+    const mv = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
+    if (mv) { e.preventDefault(); camAnimate(vb.slice(), camClamp([vb[0] + mv[0], vb[1] + mv[1], vb[2], vb[3]]), 180, true, camFull); return; }
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); camZoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.6, true); }
+    else if (e.key === '-' || e.key === '_') { e.preventDefault(); camZoomAt(r.left + r.width / 2, r.top + r.height / 2, 1 / 1.6, true); }
+    else if (e.key === '0') { e.preventDefault(); camFit(); }
+  });
   function spiderSVG8(k) {
     if (!SPIDER6 || !SPIDER6.on || LS5.clus) return '';
     return '<g id="spider">' + SPIDER6.list.map(i => `<line x1="${SPIDER6.x}" y1="${SPIDER6.y}" x2="${D.pts[i].x}" y2="${D.pts[i].y2}" stroke="var(--muted)" stroke-width="${.7 * k}" opacity=".6"/>`).join('') + '</g>';
   }
   function markHot8() {
     HOTF = new Set();
-    for (let x = st.list[st.idx]; x; x = x.par ? byId[x.par] : null) HOTF.add(x.id);
+    for (let x = curFam(); x; x = x.par ? byId[x.par] : null) HOTF.add(x.id);
   }
   addEventListener('resize', () => { layout(); layoutRing(); });
 
@@ -3511,7 +4771,7 @@ function landHas(mask, x, y, dpr) {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const wrap = document.querySelector('.wrap');
     const bar = document.querySelector('.bar');
-    const secs = [...document.querySelectorAll('.wrap > section')].filter(s => s.querySelector('h2[id]'));
+    const secs = [...document.querySelectorAll('.wrap > section')].filter(s => s.querySelector('h2[id]') && !s.classList.contains('fold'));
     if (!wrap || !bar || !secs.length) return;
     const nav = document.createElement('nav');
     nav.className = 'secnav';
@@ -3524,7 +4784,7 @@ function landHas(mask, x, y, dpr) {
       const h = s.querySelector('h2');
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = h.textContent.trim();
+      b.textContent = h.dataset.nav || h.textContent.trim();
       b.dataset.sec = h.id;
       b.addEventListener('click', () => {
         const top = s.getBoundingClientRect().top + scrollY - (nav.offsetHeight + bar.offsetHeight + 14);
@@ -3572,11 +4832,14 @@ function landHas(mask, x, y, dpr) {
     const fallback = () => { b.textContent = url; };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fallback); else fallback();
   });
-  (function openFamFromHash() {
+  function openFamFromHash(delay) {
     const m = location.hash.match(/^#fam-(.+)$/); if (!m) return;
     const f = D.fams.find(x => famHashKey8(x.id) === location.hash.slice(1)); if (!f) return;
-    setTimeout(() => openFamLayer(f.id), 350);
-  })();
+    setTimeout(() => fshOpen(f.id), delay);
+  }
+  openFamFromHash(350);
+  /* رابط أسرة يُفتح والصفحة مفتوحة أصلًا: يتغير الرابط فقط، فتُفتح البطاقة هنا */
+  window.addEventListener('hashchange', () => openFamFromHash(0));
 
 
   /* السردية: الخط الزمني يتبع القراءة، وأزرار كل فصل تفتح ما يقابله في الأطلس */
@@ -3901,6 +5164,7 @@ function landHas(mask, x, y, dpr) {
       if (vis && !RM && !document.hidden) raf = requestAnimationFrame(tick);
     }
     function kick() { if (!raf && ready && vis) raf = requestAnimationFrame(tick); }
+    addEventListener('atlas:mapclose', kick);
     OP.onPaint = kick;
     new IntersectionObserver(es => { vis = es.some(e => e.isIntersecting); if (vis) kick(); }, { threshold: 0 }).observe(sec);
     new IntersectionObserver(es => { document.body.classList.toggle('in-salt', es.some(e => e.isIntersecting)); }, { threshold: 0.35 }).observe(host);
@@ -3913,6 +5177,6 @@ function landHas(mask, x, y, dpr) {
     }).observe(host);
     (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(layout, layout);
   }
-  saltInit();
+  if (!$('#h-open') || !$('#h-open').classList.contains('fold')) { saltReady = true; saltInit(); }
 
 })();
