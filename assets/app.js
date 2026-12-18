@@ -2588,7 +2588,7 @@ function landHas(mask, x, y, dpr) {
       x.fillText('المواضع منصوصة في الأطلس، والإثبات كما في بطاقة الأسرة.', W - 70, 1300);
       c.toBlob(bl => {
         const name = 'rihla-' + f.id.replace(/[^a-z0-9_-]/gi, '') + '.png';
-        const link = location.href.split('#')[0] + '#fam-' + famHashKey8(f.id);
+        const link = famPageURL(f.id);
         const file = new File([bl], name, { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           navigator.share({ files: [file], title: 'رحلة ' + f.n, text: 'رحلة ' + f.n + ' من المدينة، حسب الأطلس: ' + link }).catch(() => {});
@@ -3408,7 +3408,7 @@ function landHas(mask, x, y, dpr) {
     $('#fkCopy').addEventListener('click', () => famCopy(f, $('#fkCopy')));
     famImage(f).then(b => { if (FS.f === f && b && typeof File === 'function') FS.img = new File([b], 'atlas-ansar-' + f.id + '.png', { type: 'image/png' }); }, () => {});
   }
-  const famURL = f => location.origin + location.pathname + '#' + famHashKey8(f.id);
+  const famURL = f => famPageURL(f.id);
   function famCopy(f, btn) {
     const url = famURL(f), note = $('#fkNote');
     const ok = () => { if (btn) { const t = btn.textContent; btn.textContent = 'تم نسخ الرابط'; setTimeout(() => { btn.textContent = t; }, 2000); } if (note) note.textContent = 'نُسخ رابط الأسرة، ألصقه حيث تشاء.'; };
@@ -4820,10 +4820,12 @@ function landHas(mask, x, y, dpr) {
 
   /* رابط الأسرة: #fam-معرّفها، وعند فتح الرابط تُفتح بطاقتها مباشرة */
   const famHashKey8 = id => 'fam-' + id.replace(/_/g, '-');
+  /* رابط المشاركة: صفحة الأسرة الخفيفة /fam/معرّفها/ (يقرؤها البحث والواتساب)، وفيها زر يفتحها في الأطلس */
+  function famPageURL(id) { return location.origin + '/fam/' + id.replace(/_/g, '-') + '/'; }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-share]'); if (!b) return;
     const id = b.dataset.share;
-    const url = location.href.split('#')[0] + '#' + famHashKey8(id);
+    const url = famPageURL(id);
     const done = () => { b.dataset.copied = '1'; b.textContent = 'تم نسخ الرابط'; setTimeout(() => { b.dataset.copied = ''; b.textContent = 'انسخ رابط هذه الأسرة'; }, 2000); };
     const fallback = () => { b.textContent = url; };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fallback); else fallback();

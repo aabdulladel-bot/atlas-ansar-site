@@ -1394,3 +1394,7 @@ button.akb:hover, button.akb:focus-visible { background: var(--raise); }
   .ask-hin input { font-size: 14.5px; }
   .ak-lead { font-size: 16px; }
 }
+
+/* ===== رابط فهرس الأسر في التذييل ===== */
+footer .foot-fams { display: inline-block; margin-top: 8px; color: var(--accent); font-weight: 700; text-decoration: none; }
+footer .foot-fams:hover { text-decoration: underline; }
