@@ -5177,4 +5177,6 @@ function landHas(mask, x, y, dpr) {
   }
   if (!$('#h-open') || !$('#h-open').classList.contains('fold')) { saltReady = true; saltInit(); }
 
+  /* الأطلس جاهز: تُنفَّذ النقرة التي سبقت اكتمال التحميل (انظر index.html) */
+  if (window.__atlasGo) window.__atlasGo();
 })();

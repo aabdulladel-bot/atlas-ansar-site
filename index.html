@@ -5,6 +5,49 @@
   #opDots button::after, #qNav button::after { content: ""; position: absolute; inset: -14px; }
 }
 </style><title>أطلس الأنصار</title>
+<script>
+/* قبل اكتمال تحميل الأطلس: النقرة لا تضيع، بل تُحفظ وتُنفَّذ حين يجهز، ويظهر سبب الانتظار */
+(function () {
+  var d = document.documentElement, q = null, W = 'لحظة، الأطلس يكتمل تحميله…';
+  function hold(m) { d.setAttribute('data-wait', m); }
+  function early(e) { return e.isTrusted && !window.__atlasReady && !window.__atlasFail; }
+  document.addEventListener('click', function (e) {
+    if (!early(e)) return;
+    var t = e.target.closest && e.target.closest('button,a[href^="#"],[role=button]');
+    if (!t) return;
+    e.preventDefault(); e.stopImmediatePropagation(); q = t; hold(W);
+  }, true);
+  document.addEventListener('submit', function (e) {
+    if (!early(e)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); q = e.target; hold(W);
+  }, true);
+  setTimeout(function () { if (!window.__atlasReady && !window.__atlasFail && q) hold('الاتصال بطيء، والأطلس ما زال يحمّل…'); }, 12000);
+  function fail() {
+    if (window.__atlasReady || window.__atlasFail) return;
+    window.__atlasFail = 1; d.removeAttribute('data-wait'); d.setAttribute('data-ready', '');
+    var b = document.createElement('div'); b.className = 'boot-fail'; b.setAttribute('role', 'alert');
+    b.innerHTML = 'تعذّر تحميل الأطلس كاملًا، وقد يكون الاتصال انقطع. <button type="button">أعد المحاولة</button>';
+    b.querySelector('button').onclick = function () { location.reload(); };
+    (document.body || d).appendChild(b);
+  }
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t.tagName === 'SCRIPT' && /assets\/app\.js/.test(t.src || '')) fail();
+    else if (e.error && !window.__atlasReady) fail();
+  }, true);
+  window.__atlasGo = function () {
+    window.__atlasReady = 1; d.removeAttribute('data-wait'); d.setAttribute('data-ready', '');
+    var a = document.activeElement;
+    if (a && a.tagName === 'INPUT' && a.value) a.dispatchEvent(new Event('input', { bubbles: true }));
+    if (!q) return;
+    var x = q; q = null;
+    setTimeout(function () {
+      if (x.tagName === 'FORM') { if (x.requestSubmit) x.requestSubmit(); else x.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }
+      else x.click();
+    }, 30);
+  };
+})();
+</script>
 <meta name="description" content="أطلس الأنصار: أسر الأنصار وبطونهم ومواضعهم من المدينة إلى اليوم، بدرجات إثبات واضحة.">
 <meta property="og:title" content="أطلس الأنصار">
 <meta property="og:description" content="أسر الأنصار وبطونهم ومواضعهم، بدرجات إثبات واضحة، والسردية في سبعة فصول.">
@@ -120,7 +163,7 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700&family=Reem+Kufi:wght@500;600;700&family=Amiri:wght@400;700&family=Amiri+Quran&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700&family=Reem+Kufi:wght@500;600;700&family=Amiri:wght@400;700&family=Amiri+Quran&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700&family=Reem+Kufi:wght@500;600;700&family=Amiri:wght@400;700&family=Amiri+Quran&display=swap"></noscript>
 <link rel="stylesheet" href="assets/site.css">
 
 <div class="bar"><div class="bar-in">
