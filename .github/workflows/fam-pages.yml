@@ -29,7 +29,8 @@ jobs:
         run: python3 tools/build_pages.py
       - name: Commit if changed
         run: |
-          git add -A fam sitemap.xml robots.txt assets/land.svg
+          git add -A fam robots.txt assets/land.svg
+          if [ -e sitemap.xml ] || git ls-files --error-unmatch sitemap.xml >/dev/null 2>&1; then git add -A sitemap.xml; fi
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -4,7 +4,7 @@
 يقرأ بيانات الأطلس من index.html ويكتب:
   fam/<key>/index.html   صفحة كل أسرة (key = المعرّف بشرطات بدل الشرطة السفلية، كرابط ‎#fam-key)
   fam/index.html         فهرس الأسر حسب القبيلة والبطن
-  sitemap.xml, robots.txt
+  robots.txt، وsitemap.xml حين يُسمح بالفهرسة
   assets/land.svg        اليابسة مرة واحدة تشترك فيها خرائط الصفحات
 
 يُشغَّل بعد كل تعديل على البيانات:  python3 tools/build_pages.py
@@ -21,6 +21,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = 'https://alansar-atlas.com'
 MARK = '<meta name="generator" content="atlas-fam-pages">'
+
+# الموقع مخفي عن محركات البحث حتى يقرر صاحبه غير ذلك.
+# لإظهاره: اجعلها True، واحذف سطر X-Robots-Tag من _headers، ووسم robots من index.html، ثم شغّل هذا السكربت.
+SEARCH_INDEX = False
 
 # ---------- أدوات ----------
 AR_DIG = str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')
@@ -197,7 +201,7 @@ def page(title, desc, path, body, crumbs, extra_head=''):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-{MARK}
+{MARK}{'' if SEARCH_INDEX else chr(10) + '<meta name="robots" content="noindex">'}
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
 <link rel="canonical" href="{esc(url)}">
@@ -487,10 +491,17 @@ def main():
                 shutil.rmtree(full)
                 changed += 1
 
-    urls = [SITE + '/', SITE + '/fam/'] + [f'{SITE}/fam/{k}/' for k in sorted(keys)]
-    changed += write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                     + ''.join(f'  <url><loc>{u}</loc></url>\n' for u in urls) + '</urlset>\n')
-    changed += write('robots.txt', f'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\n\nSitemap: {SITE}/sitemap.xml\n')
+    robots = 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\n'
+    if SEARCH_INDEX:
+        urls = [SITE + '/', SITE + '/fam/'] + [f'{SITE}/fam/{k}/' for k in sorted(keys)]
+        changed += write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                         + ''.join(f'  <url><loc>{u}</loc></url>\n' for u in urls) + '</urlset>\n')
+        robots += f'\nSitemap: {SITE}/sitemap.xml\n'
+    elif os.path.exists(os.path.join(ROOT, 'sitemap.xml')):
+        os.remove(os.path.join(ROOT, 'sitemap.xml'))
+        changed += 1
+    # لا يُمنع الزحف هنا عمدًا: يجب أن يقرأ المحرك وسم noindex ليعمل، ومعاينات الروابط في المنصات تحتاج القراءة
+    changed += write('robots.txt', robots)
     print(f'{len(fams)} أسرة، تغيّر {changed} ملف')
 
 
