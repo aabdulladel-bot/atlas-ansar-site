@@ -13,6 +13,11 @@ function landHas(mask, x, y, dpr) {
   return mask.a[(py * mask.w + px) * 4 + 3] > 127;
 }
   const D = JSON.parse(document.getElementById('data').textContent);
+  /* بيانات مؤجَّلة (tools/split_data.py): نصوص الأحاديث وحدود الدول في ملف يُحمَّل بعد أن يجهز الأطلس؛
+     وحتى يصل يظهر مكان النص سطر انتظار، وتُرسم الخريطة بلا حدود ثم تُضاف */
+  const TX = { ok: !D.later, fail: false };
+  const htext = h => h.text != null ? h.text : TX.fail ? 'تعذّر تحميل نص الحديث، أعد تحميل الصفحة.' : 'يُحمَّل نص الحديث…';
+  const txNote = () => TX.ok ? '' : TX.fail ? ' · تعذّر تحميل النصوص' : ' · النصوص تُحمَّل، وتكتمل النتائج بعد لحظة';
   const HASH0 = location.hash;
   /* أسماء المراحل بكلام بسيط، في الأزرار والمفتاح والبطاقات */
   { const PL = { L1: 'الأصل في اليمن', L2: 'منازلهم في يثرب', L3: 'زمن النبي ﷺ', L5: 'الخروج إلى البلدان', L4: 'محطات الأسر', L6: 'اليوم' }; D.layers.forEach(l => { if (PL[l.key]) l.short = PL[l.key]; }); }
@@ -478,7 +483,7 @@ function landHas(mask, x, y, dpr) {
   function mapLayer(svg, html) {
     let ov = svg.querySelector(':scope > g.mov');
     if (!ov || !svg.querySelector(':scope > g.mbase')) {
-      svg.innerHTML = `<g class="mbase"><path class="land" d="${D.land}" vector-effect="non-scaling-stroke" style="stroke-width:.8px"/><path class="border" d="${D.border}" vector-effect="non-scaling-stroke" style="stroke-width:.6px"/></g><g class="mov"></g>`;
+      svg.innerHTML = `<g class="mbase"><path class="land" d="${D.land}" vector-effect="non-scaling-stroke" style="stroke-width:.8px"/><path class="border" d="${D.border || ''}" vector-effect="non-scaling-stroke" style="stroke-width:.6px"/></g><g class="mov"></g>`;
       ov = svg.querySelector(':scope > g.mov');
     }
     ov.innerHTML = html;
@@ -704,7 +709,7 @@ function landHas(mask, x, y, dpr) {
     const vb = fit(focus, 30, 200, bw / bh);
     svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' '));
     const k = vb[2] / bw;
-    let html = `<path class="land" d="${D.land}" style="stroke-width:${.8 * k}px"/><path class="border" d="${D.border}" style="stroke-width:${.6 * k}px"/>`;
+    let html = `<path class="land" d="${D.land}" style="stroke-width:${.8 * k}px"/><path class="border" d="${D.border || ''}" style="stroke-width:${.6 * k}px"/>`;
     html += vis.map(([p, i]) => `<circle class="lpt" data-pi="${i}" cx="${p.x}" cy="${p.y2}" r="${3.4 * k}" fill="${esc(LCOL[p.l] || '#888')}" style="stroke-width:${.6 * k}px"><title>${esc(p.n)}</title></circle>`).join('');
     svg.innerHTML = html;
     $('#ylab').textContent = (LS.yfrom > 0 ? 'من ' + cLabel(LS.yfrom) + ' ' : '') + (LS.year >= 15 ? (LS.yfrom > 0 ? 'إلى الآن' : 'كل العصور') : 'حتى ' + cLabel(LS.year));
@@ -2016,16 +2021,16 @@ function landHas(mask, x, y, dpr) {
     }],
   };
   const wnorm = s => String(s || '').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u0610-\u061A\u06D6-\u06ED]/g, '').replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ی/g, 'ي').replace(/ک/g, 'ك').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
-  function hrow8(h) { return hadithCard8({ cn: h.cn, no: h.no, text: h.text, status: h.status, note: '' }, (D.bexpl || {})[h.c + ':' + h.no] || 'شرح لم يُكتب بعد.'); }
+  function hrow8(h) { return hadithCard8({ cn: h.cn, no: h.no, text: htext(h), status: h.status, note: '' }, (D.bexpl || {})[h.c + ':' + h.no] || 'شرح لم يُكتب بعد.'); }
   function bellyShow() {
     const BB = D.bellies, k = $('#wbel').value;
     const bl = BB.bellies.find(x => x.name === k);
     const cur = BB.curated.filter(c => c.belly === k);
     const q = wnorm($('#wbq').value);
-    const hs = bl ? bl.hadith.filter(h => !q || wnorm(h.text).includes(q)) : [];
+    const hs = bl ? bl.hadith.filter(h => !q || wnorm(h.text || '').includes(q)) : [];
     const curHTML = cur.map(c => `<div class="actrow"><b>${c.kind === 'قرآن' ? 'القرآن' : 'الحديث'} · ${esc(c.ref)}</b>${c.kind === 'قرآن' ? `<p>﴿${esc(c.text)}﴾</p>` : `<p>${esc(c.text)}</p>`}<small>${esc(c.note)}. ${esc(c.basis)}.</small></div>`).join('');
     $('#wbres').innerHTML = (curHTML || '') + (hs.length ? hs.slice(0, 40).map(hrow8).join('') : '<p class="muted">لا نص في الكتب الستة بهذا الاسم</p>');
-    $('#wbcount').textContent = `${hs.length} حديثًا` + (hs.length > 40 ? ' (يُعرض أول 40، فضيّق البحث)' : '');
+    $('#wbcount').textContent = `${hs.length} حديثًا` + (hs.length > 40 ? ' (يُعرض أول 40، فضيّق البحث)' : '') + txNote();
   }
   const EX = D.explain;
   function hadithCard8(v, expl) {
@@ -2919,10 +2924,10 @@ function landHas(mask, x, y, dpr) {
     const col = $('#gcol').value, gr = $('#ggr').value, q = wnorm($('#gq').value);
     const L = window.GRADE_ROWS8.filter(h => (col === 'all' || h.c === col)
       && (gr === 'all' || gradeKey8(h.status) === gr)
-      && (!q || wnorm(h.text).includes(q)));
+      && (!q || wnorm(h.text || '').includes(q)));
     const idxKeys = new Set(D.wahy.hadith.map(h => h.c + ':' + h.no));
     const fromIdx = L.filter(h => idxKeys.has(h.c + ':' + h.no)).length;
-    $('#gcount').textContent = `${L.length} حديثًا · ${fromIdx} من الفهرس العام و${L.length - fromIdx} مرتبطة بالبطون`;
+    $('#gcount').textContent = `${L.length} حديثًا · ${fromIdx} من الفهرس العام و${L.length - fromIdx} مرتبطة بالبطون` + txNote();
     const GK = ['صحيح', 'حسن', 'ضعيف', 'منكر', 'none'], GL = { صحيح: 'صحيح', حسن: 'حسن', ضعيف: 'ضعيف', منكر: 'منكر', none: 'بلا حكم في المصدر' };
     const cnt = Object.fromEntries(GK.map(k => [k, 0]));
     L.forEach(h => { cnt[gradeKey8(h.status)]++; });
@@ -2944,7 +2949,7 @@ function landHas(mask, x, y, dpr) {
     if (q) GR8.keys.forEach(c => GR8.open.add(c));
     const rk8 = c => { const i = ['bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah'].indexOf(c); return i < 0 ? 99 : i; };
     GR8.keys.sort((a, b) => rk8(a) - rk8(b));
-    const rowH = h => `<details class="wh"><summary><b>${esc(h.cn)}</b> <small>رقم ${esc(String(h.no))}</small> <span class="gtag gc-${gcls8(gradeKey8(h.status))}">${esc(gtxt8(gradeKey8(h.status)))}</span></summary><p>${esc(String(h.text).slice(0, 400))}</p><small class="src">المصدر: ${esc(h.cn)} · رقم ${esc(String(h.no))}</small><small class="grade">${esc(h.status)}</small></details>`;
+    const rowH = h => `<details class="wh"><summary><b>${esc(h.cn)}</b> <small>رقم ${esc(String(h.no))}</small> <span class="gtag gc-${gcls8(gradeKey8(h.status))}">${esc(gtxt8(gradeKey8(h.status)))}</span></summary><p>${esc(htext(h).slice(0, 400))}</p><small class="src">المصدر: ${esc(h.cn)} · رقم ${esc(String(h.no))}</small><small class="grade">${esc(h.status)}</small></details>`;
     const bookH = ([c, g]) => {
       const on = GR8.open.has(c);
       return `<div class="gg${on ? ' on' : ''}"><button type="button" class="gg-h" data-gg="${esc(c)}" aria-expanded="${on}"><span class="gg-t"><b>${esc(g.name)}</b> <small>${g.rows.length} حديثًا</small></span><span class="gg-a">${on ? 'إخفاء النتائج' : 'عرض النتائج'}</span></button>${on ? `<div class="gg-b">${g.rows.map(rowH).join('')}</div>` : ''}</div>`;
@@ -2986,11 +2991,11 @@ function landHas(mask, x, y, dpr) {
     const Q = [...W.quran.lexical, ...W.quran.tafsir].filter(() => src !== 'hadith');
     const H = W.hadith.filter(() => src !== 'quran');
     const qh = Q.filter(a => !q || wnorm(a.text).includes(q));
-    const hh = H.filter(h => !q || wnorm(h.text).includes(q) || wnorm(h.cn).includes(q));
+    const hh = H.filter(h => !q || wnorm(h.text || '').includes(q) || wnorm(h.cn).includes(q));
     const total = qh.length + hh.length;
-    const shown = [...qh.map(a => `<p>﴿${esc(a.text)}﴾ <small>(${a.s}:${a.a})</small></p>`), ...hh.slice(0, 40).map(h => `<details class="wh"><summary><b>${esc(h.cn)}</b> <small>رقم ${esc(String(h.no))}</small></summary><p>${esc(h.text)}</p><small class="src">المصدر: ${esc(h.cn)} · رقم ${esc(String(h.no))}</small><small class="grade">${esc(h.status)}</small></details>`)].join('');
+    const shown = [...qh.map(a => `<p>﴿${esc(a.text)}﴾ <small>(${a.s}:${a.a})</small></p>`), ...hh.slice(0, 40).map(h => `<details class="wh"><summary><b>${esc(h.cn)}</b> <small>رقم ${esc(String(h.no))}</small></summary><p>${esc(htext(h))}</p><small class="src">المصدر: ${esc(h.cn)} · رقم ${esc(String(h.no))}</small><small class="grade">${esc(h.status)}</small></details>`)].join('');
     $('#wres').innerHTML = shown || '<p class="muted">لا نتائج</p>';
-    $('#wcount').textContent = `${total} نصًّا` + (hh.length > 40 ? ` (يُعرض أول 40 من الحديث، فضيّق البحث)` : '');
+    $('#wcount').textContent = `${total} نصًّا` + (hh.length > 40 ? ` (يُعرض أول 40 من الحديث، فضيّق البحث)` : '') + txNote();
   }
   function bindTexts() {
     $('#wq').addEventListener('input', wahySearch);
@@ -5179,4 +5184,24 @@ function landHas(mask, x, y, dpr) {
 
   /* الأطلس جاهز: تُنفَّذ النقرة التي سبقت اكتمال التحميل (انظر index.html) */
   if (window.__atlasGo) window.__atlasGo();
+
+  /* بعد الجاهزية: تُجلب البيانات المؤجَّلة، ثم تُرسم الحدود ويُعاد رسم ما يعرض النصوص إن كان ظاهرًا */
+  function txRefresh() {
+    if (D.border) document.querySelectorAll('path.border').forEach(el => el.setAttribute('d', D.border));
+    if (window.GRADE_ROWS8 && $('#gcol')) drawGrades8();
+    if ($('#wbel')) bellyShow();
+    if ($('#wq') && $('#wq').value.trim()) wahySearch();
+  }
+  function txLoad(n) {
+    fetch(D.later).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(L => {
+      const M = L.texts || {}, all = D.wahy.hadith.concat(...D.bellies.bellies.map(b => b.hadith));
+      all.forEach(h => { const t = M[h.c + ':' + h.no]; h.text = t == null ? '' : t; });
+      if (L.border) D.border = L.border;
+      TX.ok = true; txRefresh();
+    }).catch(() => {
+      if (n < 3) setTimeout(() => txLoad(n + 1), 1500 * (n + 1));
+      else { TX.fail = true; txRefresh(); }
+    });
+  }
+  if (!TX.ok) setTimeout(() => txLoad(0), 400);
 })();
