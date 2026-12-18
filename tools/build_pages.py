@@ -6,12 +6,10 @@
   fam/index.html         فهرس الأسر حسب القبيلة والبطن
   sitemap.xml, robots.txt
   assets/land.svg        اليابسة مرة واحدة تشترك فيها خرائط الصفحات
-  assets/fonts/*.woff2   خطوط الهوية نفسها مستخرجة من site.css
 
 يُشغَّل بعد كل تعديل على البيانات:  python3 tools/build_pages.py
 والتشغيل مرتين يكتب الناتج نفسه، فلا يظهر فرق إن لم تتغير البيانات.
 """
-import base64
 import html
 import json
 import math
@@ -420,18 +418,11 @@ none.hidden=c>0}});}})();
 
 # ---------- الملفات المساندة ----------
 def fonts():
-    with open(os.path.join(ROOT, 'assets/site.css'), encoding='utf8') as fh:
-        css = fh.read()
-    want = {('ThmSans', '400'): 'thm-sans-400', ('ThmSans', '700'): 'thm-sans-700', ('ThmDisplay', '700'): 'thm-display-700'}
-    got = set()
-    for m in re.finditer(r'@font-face\{font-family:"(\w+)";font-weight:(\d+);[^}]*?data:font/woff2;base64,([A-Za-z0-9+/=]+)', css):
-        name = want.get((m.group(1), m.group(2)))
-        if name:
-            write(f'assets/fonts/{name}.woff2', base64.b64decode(m.group(3)))
-            got.add(name)
-    missing = set(want.values()) - got
+    """خطوط الهوية ملفات ثابتة في assets/fonts (تشترك فيها الصفحة الرئيسية وصفحات الأسر)."""
+    need = ['thm-sans-400', 'thm-sans-700', 'thm-display-700']
+    missing = [n for n in need if not os.path.exists(os.path.join(ROOT, f'assets/fonts/{n}.woff2'))]
     if missing:
-        sys.exit('خطوط ناقصة في site.css: ' + ', '.join(sorted(missing)))
+        sys.exit('خطوط ناقصة في assets/fonts: ' + ', '.join(missing))
 
 
 def main():
