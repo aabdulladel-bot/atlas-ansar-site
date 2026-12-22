@@ -60,6 +60,28 @@ function landHas(mask, x, y, dpr) {
   /* الأسرة المختارة: لا تُعدّ أسرة مختارة إلا إذا اختارها الزائر بنفسه، فلا تُعرض أسرة بعينها افتراضيًا */
   const curFam = () => (st.focus && !mapQuiet()) ? st.list[st.idx] : null;
 
+  /* الأبواب الثلاثة: القصة، والأسر، وللباحثين. يظهر باب واحد، وفي باب الباحثين غرفة واحدة.
+     كل انتقال داخل الأطلس يمرّ على VW.show ليفتح باب الهدف قبل التمرير إليه */
+  const VW = {
+    set(vw, room, quiet) {
+      const b = document.body, r = room || '';
+      if (b.dataset.vw === vw && b.dataset.room === r) return;
+      b.dataset.vw = vw; b.dataset.room = r;
+      if (!quiet && r) { try { history.pushState({ vw, room: r }, '', location.href); } catch (e) { /* بيئة مقيّدة */ } }
+      dispatchEvent(new Event('resize')); dispatchEvent(new CustomEvent('atlas:view'));
+    },
+    show(el) { const s = el && el.closest('.wrap > [data-vw]'); if (s) VW.set(s.dataset.vw, s.dataset.room); return el; },
+    top() {
+      const s = [...document.querySelectorAll('.wrap > [data-vw]')].find(x => x.offsetHeight); if (!s) return;
+      const n = $('.secnav'), off = $('.bar').offsetHeight + (n ? n.offsetHeight : 0) + 14;
+      // offsetTop لا يتأثر بحركة ظهور القسم
+      let y = 0; for (let e = s; e; e = e.offsetParent) y += e.offsetTop;
+      scrollTo({ top: Math.max(0, y - off), behavior: 'auto' });
+    },
+    go(vw, room) { VW.set(vw, room); VW.top(); }
+  };
+  addEventListener('popstate', () => { const st = history.state, b = document.body; if (st && st.vw) { VW.set(st.vw, st.room, true); VW.top(); } else if (b.dataset.room) { VW.set(b.dataset.vw, '', true); VW.top(); } });
+
   /* countries and the ranked city strip */
   const cc = {}; D.places.forEach(p => cc[p.c] = (cc[p.c] || 0) + 1);
   /* الدول بالتسلسل التاريخي لوجود السجلات فيها، وتبدأ بالسعودية. ما لا تاريخ له يأتي بعد ذلك بحسب عدد سجلاته */
@@ -81,12 +103,13 @@ function landHas(mask, x, y, dpr) {
   }
   const CS8 = { open: new Set(), last: null };
   function drawStrip() {
-    $('#strip').innerHTML = countries.map(c => {
+    const some = CS8.all ? countries : countries.filter((c, i) => i < 5 || CS8.open.has(c));
+    $('#strip').innerHTML = some.map(c => {
       const list = D.places.filter(p => p.c === c);
       const on = CS8.open.has(c);
       return `<div class="cg${on ? ' on' : ''}"><button type="button" class="gg-h" data-cg="${esc(c)}" aria-expanded="${on}"><span class="gg-t"><b>${esc(c)}</b> <small>${list.length} موضعًا</small></span><span class="gg-a">${on ? 'إخفاء' : 'عرض'}</span></button>${on ? `<div class="cg-b">${list.map(p => `<button class="city" type="button" data-k="${esc(key(p.p, p.c))}" data-tr="${p.tr}" aria-pressed="${key(p.p, p.c) === st.place}">
       <span class="rank">${esc(p.ta)}</span><span class="cn">${esc(p.p)}</span><span class="cf"><b>${p.f.length}</b>${p.f.length === 1 ? 'أسرة' : 'أسر'}${p.cur ? ' · حاضرة اليوم' : ''}</span></button>`).join('')}</div>` : ''}</div>`;
-    }).join('');
+    }).join('') + `<button type="button" class="strip-all" data-all>${CS8.all ? 'أول خمس دول فقط' : `كل الدول (${countries.length})`}</button>`;
   }
   function selectCountry(c) {
     st.country = c; drawCountries();
@@ -94,6 +117,7 @@ function landHas(mask, x, y, dpr) {
   }
   $('#countries').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) selectCountry(b.dataset.c); });
   $('#strip').addEventListener('click', e => {
+    if (e.target.closest('[data-all]')) { CS8.all = !CS8.all; drawStrip(); return; }
     const cg = e.target.closest('[data-cg]');
     if (cg) { const c = cg.dataset.cg; if (CS8.open.has(c)) { CS8.open.delete(c); drawStrip(); } else selectCountry(c); return; }
     const b = e.target.closest('[data-k]'); if (b) { const pl = placeBy[b.dataset.k]; if (pl) CS8.open.add(pl.c); selectPlace(b.dataset.k); }
@@ -245,7 +269,7 @@ function landHas(mask, x, y, dpr) {
     host.addEventListener('click', () => {
       if (!hot) return;
       selectCountry(hot);
-      $('#strip').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
+      VW.show($('#strip')).scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
     });
     if ('IntersectionObserver' in window) new IntersectionObserver(es => { vis = es[0].isIntersecting; if (vis) kick(); }).observe(host);
     if ('ResizeObserver' in window) new ResizeObserver(refresh).observe(host);
@@ -345,7 +369,7 @@ function landHas(mask, x, y, dpr) {
     $('#glTribe').addEventListener('change', e => { GL.tribe = e.target.value; GL.belly = ''; fillBelly(); drawTribes(); });
     $('#glBelly').addEventListener('change', e => { GL.belly = e.target.value; $('#glText').disabled = !GL.belly; drawTribes(); });
     $('#glText').addEventListener('click', () => { if (!GL.belly) return; openEntry('texts'); $('#wbel').value = GL.belly; bellyShow(); });
-    $('#glTree').addEventListener('click', () => { const t = $('#h-tree'); if (t) t.closest('section').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    $('#glTree').addEventListener('click', () => { const t = $('#h-tree'); if (t) VW.show(t).closest('section').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     host.addEventListener('pointermove', e => {
       if (GL.mode !== 'tribes') return;
       const rr = host.getBoundingClientRect(), x = e.clientX - rr.left, y = e.clientY - rr.top;
@@ -1226,7 +1250,7 @@ function landHas(mask, x, y, dpr) {
     const pp = e.target.closest('[data-pp]'); if (pp) { openPerson(pp.dataset.pp); return; }
     const fi = e.target.closest('[data-fid]'); if (fi) { openFamLayer(fi.dataset.fid); return; }
     const gk = e.target.closest('[data-gk]');
-    if (gk) { setGF(gk.dataset.gk); $('#tree').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
+    if (gk) { setGF(gk.dataset.gk); VW.show($('#tree')).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
   });
   $('#pdBody').addEventListener('click', e => {
     if (e.target.closest('#pdSpread')) { setSpread(PD_CUR); return; }
@@ -1808,8 +1832,8 @@ function landHas(mask, x, y, dpr) {
     const pi = e.target.closest('[data-pi]'); if (pi) { showPoint(+pi.dataset.pi); return; }
     const sp = e.target.closest('[data-spread]'); if (sp) { setSpread(sp.dataset.spread); return; }
     const fm = e.target.closest('[data-fam]'); if (fm) { openFam(fm.dataset.fam); return; }
-    const gb = e.target.closest('[data-gbelly]'); if (gb) { closeMap(); setGF(gb.dataset.gbelly); $('#tree').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
-    const gc = e.target.closest('[data-gcomp]'); if (gc) { closeMap(); TR.mode = 'root'; $('#treeMode').value = 'root'; if (GF.g) setGF(null); drawTree(); $('#tree').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
+    const gb = e.target.closest('[data-gbelly]'); if (gb) { closeMap(); setGF(gb.dataset.gbelly); VW.show($('#tree')).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
+    const gc = e.target.closest('[data-gcomp]'); if (gc) { closeMap(); TR.mode = 'root'; $('#treeMode').value = 'root'; if (GF.g) setGF(null); drawTree(); VW.show($('#tree')).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
     const pp = e.target.closest('[data-pp]'); if (pp) openPerson(pp.dataset.pp);
   });
   /* السجلات كلها: المحددة الموقع وغير المحددة، تُفتح بالبطاقة نفسها من الخريطة والموسوعة والبحث والروابط */
@@ -2439,6 +2463,7 @@ function landHas(mask, x, y, dpr) {
     it.act();
   }
   function cmScrollTo(el) {
+    VW.show(el);
     const nav = document.querySelector('.secnav'), bar = document.querySelector('.bar');
     const off = (nav ? nav.offsetHeight : 0) + (bar ? bar.offsetHeight : 0) + 16;
     scrollTo({ top: el.getBoundingClientRect().top + scrollY - off, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -2595,7 +2620,9 @@ function landHas(mask, x, y, dpr) {
     }
     addEventListener('resize', () => { if (cur) { CTX = size(); draw(1); } });
 
+    let cur8 = null;
     function show(f) {
+      cur8 = f;
       const pts = journeyOf(f);
       const steps = pts.map(p => `<li><b>${esc(KIND[p.k] || p.k)}</b><span>${esc(p.n)}</span></li>`).join('');
       let note;
@@ -2608,7 +2635,7 @@ function landHas(mask, x, y, dpr) {
         <p class="fj-basis"><b>الإثبات:</b> ${esc(basisOf(f))}${f.dis ? '. اختُلف في نسبها بين المصادر' : ''}.</p>
         ${pts.length ? `<ol class="fj-steps">${steps}</ol>` : ''}
         ${note}
-        <div class="fj-acts"><button type="button" data-fj="card">افتح البطاقة</button>${pts.length >= 2 ? '<button type="button" class="primary" data-fj="img">صدّر صورة الرحلة</button>' : ''}</div></article>`;
+        <div class="fj-acts"><button type="button" data-fj="card">افتح البطاقة</button>${pts.length < 2 && bellySpread(f) ? '<button type="button" class="primary" data-fj="belly">انتشار بطنها على الخريطة</button>' : ''}${pts.length >= 2 ? '<button type="button" class="primary" data-fj="img">صدّر صورة الرحلة</button>' : ''}</div></article>`;
       if (pts.length) play(f, pts);
       else { stage.hidden = true; cur = null; }
     }
@@ -2623,6 +2650,7 @@ function landHas(mask, x, y, dpr) {
     go.addEventListener('click', search);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
 
+    out.addEventListener('click', e => { if (e.target.closest('[data-fj="belly"]') && cur8) fshOpen(cur8.id); });
     /* صورة الرحلة: الخريطة واسم الأسرة ودرجة إثباتها، بلا ادعاء يتجاوز ما في بطاقتها */
     function exportImg(f, pts) {
       const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -3107,7 +3135,7 @@ function landHas(mask, x, y, dpr) {
   const markSeen = () => { try { localStorage.setItem('atlas:seen', '1'); } catch (e) { /* تخزين محجوب */ } };
   const focusQuiet = el => { if (el && el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } } };
   function goSec(id) {
-    const h = document.getElementById(id); if (!h) return;
+    const h = VW.show(document.getElementById(id)); if (!h) return;
     const s = h.closest('section') || h, nav = $('.secnav'), bar = $('.bar');
     const top = s.getBoundingClientRect().top + scrollY - ((nav ? nav.offsetHeight : 0) + (bar ? bar.offsetHeight : 0) + 14);
     scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
@@ -3124,8 +3152,8 @@ function landHas(mask, x, y, dpr) {
       $('#heroQ').textContent = 'أهلًا بعودتك. بماذا نبدأ؟';
     }
     $('#heroStart').addEventListener('click', () => storyOpen(0));
-    $('#heroFams').addEventListener('click', () => fshOpen());
-    $('#heroMap').addEventListener('click', researchOpen);
+    $('#heroFams').addEventListener('click', () => VW.go('fams'));
+    $('#heroMap').addEventListener('click', () => VW.go('research'));
   })();
   function researchOpen() {
     markSeen();
@@ -3296,7 +3324,7 @@ function landHas(mask, x, y, dpr) {
       if (!saltReady) { saltReady = true; saltInit(); }
       dispatchEvent(new Event('resize'));
     }
-    if (go) requestAnimationFrame(() => sec.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
+    if (go) requestAnimationFrame(() => VW.show(sec).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
   }
   document.addEventListener('click', e => { const a = e.target.closest('a[href="#h-open"]'); if (a) { e.preventDefault(); unfoldSalt(true); } });
 
@@ -3431,12 +3459,34 @@ function landHas(mask, x, y, dpr) {
       ${mid}<circle cx="${a[0]}" cy="${a[1]}" r="${10 * k}" fill="#e4bb62" opacity=".2"/><circle cx="${a[0]}" cy="${a[1]}" r="${3.6 * k}" fill="#e4bb62"/>
       <circle cx="${b[0]}" cy="${b[1]}" r="${11 * k}" fill="#5fd3b8" opacity=".22"/><circle cx="${b[0]}" cy="${b[1]}" r="${4 * k}" fill="#5fd3b8"/></svg>`;
   }
+  /* أسرة لا طريق معلومًا لها: تعرض الخريطة مواضع أسر بطنها، ويُكتب صراحةً أنها ليست رحلة الأسرة نفسها */
+  const gen8 = b => String(b).replace(/^بنو /, 'بني ');
+  function bellySpread(f) {
+    const P = routePts(f);
+    /* مواضع متلاصقة على الخريطة لا يظهر بينها طريق */
+    if (!f.b || P.some(a => P.some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) >= 6))) return null;
+    const M = new Map(), fams = D.fams.filter(x => x !== f && x.b === f.b && x.s.some(q => q.x != null));
+    fams.forEach(x => { const now = x.s.filter(q => q.k === 'معاصر'); (now.length ? now : x.s).forEach(q => { if (q.x != null) M.set(Math.round(q.x) + ',' + Math.round(q.y), [q.x, q.y]); }); });
+    return M.size >= 3 && MED_PT ? { b: f.b, n: fams.length, pts: [...M.values()] } : null;
+  }
+  function spreadSVG(f, B) {
+    const own = routePts(f).pop(), many = f.s.filter(q => q.x != null).length > 1;
+    const say = !own ? 'لم يُذكر لهذه الأسرة موضع مرسوم بعد.' : Math.hypot(own[0] - MED_PT[0], own[1] - MED_PT[1]) < 1 ? 'المعلوم من مواضع هذه الأسرة على الخريطة المدينة المنورة وحدها.' : many ? 'مواضع هذه الأسرة متقاربة، وتجمعها النقطة البيضاء.' : 'المعلوم عن هذه الأسرة موضع واحد على الخريطة، وهو النقطة البيضاء.';
+    const vb = fit([MED_PT, ...B.pts, ...(own ? [own] : [])], 26, 110, 2.1), k = vb[2] / 360, m = MED_PT;
+    return `<svg class="fk-map" viewBox="${vb.map(v => v.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="مواضع أسر ${esc(gen8(B.b))} على الخريطة">
+      <path d="${D.land}" fill="rgba(159,216,198,.10)" stroke="rgba(159,216,198,.28)" stroke-width="${0.6 * k}"/>
+      ${B.pts.map(p => `<path d="${curve([m, p])}" fill="none" stroke="#5fd3b8" stroke-opacity=".38" stroke-width="${1 * k}"/>`).join('')}
+      ${B.pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${2.8 * k}" fill="#5fd3b8"/>`).join('')}
+      <circle cx="${m[0]}" cy="${m[1]}" r="${10 * k}" fill="#e4bb62" opacity=".2"/><circle cx="${m[0]}" cy="${m[1]}" r="${3.8 * k}" fill="#e4bb62"/>
+      ${own ? `<circle cx="${own[0]}" cy="${own[1]}" r="${7.5 * k}" fill="none" stroke="#fff" stroke-width="${1.6 * k}"/><circle cx="${own[0]}" cy="${own[1]}" r="${3.4 * k}" fill="#fff"/>` : ''}</svg>
+      <p class="fk-bj"><b>انتشار ${esc(gen8(B.b))}</b> ${say} والنقاط الخضراء مواضع أسر أخرى من بطنها (${B.n})، وليست طريق الأسرة نفسها.</p>`;
+  }
   function famFrom(f) { return f.o && f.o.p ? [f.o.p, 'الأصل'] : ['المدينة', 'منطلق الأنصار']; }
   function famTo(f) { const L = nowPlaces(f); return L.length ? [placesTxt(L), 'اليوم'] : ['', '']; }
   function fshCard(fid) {
     const f = byId[fid]; if (!f) return;
     FS.f = f; FS.step = 2; FS.img = null;
-    const ev = EVOf(f.bs), [o1, o2] = famFrom(f), [t1, t2] = famTo(f);
+    const ev = EVOf(f.bs), [o1, o2] = famFrom(f), [t1, t2] = famTo(f), BS = bellySpread(f);
     const kids = D.fams.filter(x => x.par === f.id), parent = f.par && byId[f.par];
     const gs = f.gs && f.gs !== 'مدوّنات ووثائق تاريخية عن الأسرة.' ? f.gs : '';
     const why = [ev.d, f.bn, gs].filter(Boolean).filter((x, i, A) => A.indexOf(x) === i).join(' ');
@@ -3447,7 +3497,7 @@ function landHas(mask, x, y, dpr) {
         <span class="fk-tb">${esc([f.t, f.b, f.sub].filter(Boolean).join(' · ') || 'الأنصار')}</span>
         <h3 id="fkName" tabindex="-1">${esc(f.n)}</h3>
         ${f.c ? `<span class="fk-anc">الجدّ المذكور: ${esc(f.c)}</span>` : ''}
-        ${famMapSVG(f)}
+        ${BS ? spreadSVG(f, BS) : famMapSVG(f)}
         <div class="fk-route"><span><b>${esc(o1)}</b>${esc(o2)}</span><span class="ln" aria-hidden="true"></span><span>${t1 ? `<b>${esc(t1)}</b>${esc(t2)}` : '<b>اليوم</b>بالتواصل مع الأسرة'}</span></div>
         <div class="fk-ev">${evBadge(f)}<br><b>كيف عرفنا؟</b> ${esc(why || 'لم يُذكر تفصيل الدليل بعد.')}${f.dis ? ' <b>تنبيه:</b> اختُلف في نسبها بين المصادر.' : ''}</div>
       </article>
@@ -3495,16 +3545,22 @@ function landHas(mask, x, y, dpr) {
         const x = c.getContext('2d'); if (!x || !c.toBlob) { rej(); return; }
         const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0f2a23'); g.addColorStop(1, '#06100d');
         x.fillStyle = g; x.fillRect(0, 0, W, H);
-        const R = { x: 60, y: 520, w: 960, h: 440 }, pts = famRoute(f);
+        const R = { x: 60, y: 520, w: 960, h: 440 }, BS = bellySpread(f), own = BS && routePts(f).pop(), pts = BS ? [MED_PT, ...BS.pts, ...(own ? [own] : [])] : famRoute(f);
         if (pts.length && typeof Path2D !== 'undefined') {
           const vb = fit(pts, 30, 120, R.w / R.h), sc = R.w / vb[2];
           x.save(); x.beginPath(); x.rect(R.x, R.y, R.w, R.h); x.clip();
           x.setTransform(sc, 0, 0, sc, R.x - vb[0] * sc, R.y - vb[1] * sc);
           x.fillStyle = 'rgba(159,216,198,.12)'; x.strokeStyle = 'rgba(159,216,198,.3)'; x.lineWidth = 1.2 / sc;
           const land = new Path2D(D.land); x.fill(land); x.stroke(land);
-          x.setLineDash([16 / sc, 12 / sc]); x.lineCap = 'round'; x.strokeStyle = '#e4bb62'; x.lineWidth = 6 / sc; x.stroke(new Path2D(curve(pts))); x.setLineDash([]);
           const dot = (p, col, r) => { x.globalAlpha = .25; x.fillStyle = col; x.beginPath(); x.arc(p[0], p[1], r * 2.6 / sc, 0, 6.2832); x.fill(); x.globalAlpha = 1; x.beginPath(); x.arc(p[0], p[1], r / sc, 0, 6.2832); x.fill(); };
-          dot(pts[0], '#e4bb62', 11); dot(pts[pts.length - 1], '#5fd3b8', 12);
+          x.lineCap = 'round';
+          if (BS) {
+            x.strokeStyle = 'rgba(95,211,184,.4)'; x.lineWidth = 3 / sc; BS.pts.forEach(p => x.stroke(new Path2D(curve([MED_PT, p]))));
+            BS.pts.forEach(p => dot(p, '#5fd3b8', 8)); dot(MED_PT, '#e4bb62', 11); if (own) dot(own, '#ffffff', 11);
+          } else {
+            x.setLineDash([16 / sc, 12 / sc]); x.strokeStyle = '#e4bb62'; x.lineWidth = 6 / sc; x.stroke(new Path2D(curve(pts))); x.setLineDash([]);
+            dot(pts[0], '#e4bb62', 11); dot(pts[pts.length - 1], '#5fd3b8', 12);
+          }
           x.restore();
         }
         const FD = 'ThmDisplay, "Reem Kufi", Amiri, serif', FB = 'ThmSans, Almarai, sans-serif';
@@ -3520,12 +3576,44 @@ function landHas(mask, x, y, dpr) {
         x.font = `700 34px ${FB}`; const ew = x.measureText(ev.l).width + 60;
         x.fillStyle = 'rgba(228,187,98,.16)'; x.beginPath(); if (x.roundRect) x.roundRect(W - 70 - ew, 1092, ew, 64, 32); else x.rect(W - 70 - ew, 1092, ew, 64); x.fill();
         x.fillStyle = '#e4bb62'; x.fillText(ev.l, W - 100, 1136);
-        x.fillStyle = '#9fe0cf'; x.font = `500 30px ${FB}`; x.fillText('رحلة الأسرة ودليل نسبها في الأطلس', W - 70, 1260);
+        x.fillStyle = '#9fe0cf'; x.font = `500 30px ${FB}`; x.fillText(BS ? 'الخريطة: انتشار ' + gen8(BS.b) + '، لا طريق الأسرة نفسها' : 'رحلة الأسرة ودليل نسبها في الأطلس', W - 70, 1260);
         x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#5fd3b8'; x.font = `700 30px ${FB}`; x.fillText(location.host || 'alansar-atlas.com', 70, 1260);
         c.toBlob(b => b ? res(b) : rej(), 'image/png');
       } catch (e) { rej(e); }
     });
   }
+
+  /* --- باب الأسر، وفهرس الباحثين، والباب التالي --- */
+  (function viewsInit() {
+    // الأوثق دليلًا، ومن كل بطن أسرة واحدة
+    const seenB = new Set(), bt = D.fams.filter(f => f.b).map((f, i) => [EVOf(f.bs).r, i, f]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]).filter(f => !seenB.has(f.b) && seenB.add(f.b)).slice(0, 3);
+    $('#ffLead').textContent = `${D.fams.length} أسرة في ${D.stats.countries} دولة. اختر أسرة لترى رحلتها على الخريطة ودليل نسبها.`;
+    $('#ffRow').innerHTML = bt.map(f => `<button type="button" data-ff="${esc(f.id)}"><b>${esc(f.n)}</b><small>${esc([f.t, f.b].filter(Boolean).join(' · '))}</small>${evBadge(f)}</button>`).join('');
+    $('#ffAll').textContent = `تصفّح كل الأسر (${D.fams.length})`;
+    $('#ffIn').addEventListener('click', () => fshOpen()); $('#ffAll').addEventListener('click', () => fshOpen());
+    $('#ffRow').addEventListener('click', e => { const b = e.target.closest('[data-ff]'); if (b) fshOpen(b.dataset.ff); });
+    const n = { h: new Set(D.wahy.hadith.concat(...D.bellies.bellies.map(b => b.hadith)).map(h => h.c + ':' + h.no)).size, p: Object.keys(D.people).length };
+    const R = [
+      ['wv', 'أحاديث الأنصار', 'فضائلهم في الحديث، ومع كل حديث معناه.', `${EX.themes.length} موضوعات`, 'النصوص'],
+      ['bt', 'بطون الأنصار في الوحيين', 'ما ورد في كل بطن من القرآن والسنة.', `${D.bellies.bellies.length} بطنًا`, 'النصوص'],
+      ['gr', 'درجات الأحاديث ومصادرها', 'كل حديث بكتابه ورقمه ودرجته.', `${n.h} حديثًا`, 'النصوص'],
+      ['tree', 'شجرة الأنساب', 'من الجذر إلى الأسرة، بأربع طرق عرض.', `${D.fams.length} أسرة`, 'الأنساب'],
+      ['enc', 'الموسوعة', 'الصحابة والأعلام والأعمال والسجلات.', `${n.p} شخصًا`, 'الأنساب'],
+      ['map', 'خريطة الطبقات والزمن', 'من اليمن قبل الإسلام إلى مواطن الأسر اليوم.', `${D.layers.length} طبقات`, 'المراجع'],
+      ['lib', 'المكتبة', 'كتب ودراسات عن الأنصار.', `${D.studies.length} كتابًا ودراسة`, 'المراجع'],
+    ];
+    $('#rxG').innerHTML = ['النصوص', 'الأنساب', 'المراجع'].map(g => `<div class="rx-c"><h3>${g}</h3>${R.filter(r => r[4] === g).map(r => `<button type="button" data-rx="${r[0]}"><b>${r[1]}</b><small>${r[2]}</small><em>${r[3]}</em></button>`).join('')}</div>`).join('');
+    $('#rxG').addEventListener('click', e => { const b = e.target.closest('[data-rx]'); if (!b) return; if (b.dataset.rx === 'map') researchOpen(); else VW.go('research', b.dataset.rx); });
+    $('#rxBack').addEventListener('click', e => { if (e.target.closest('button')) VW.go('research'); });
+    const NX = { story: ['fams', 'بعد القصة', 'أُسر الأنصار', 'من بقي منهم اليوم، وأين، وما دليل نسب كل أسرة.'], fams: ['research', 'للتوسّع', 'للباحثين', 'النصوص ودرجاتها، وشجرة الأنساب، والموسوعة، والمكتبة.'], research: ['story', 'من البداية', 'قصة الأنصار', 'من يثرب إلى العالم في سبع محطات.'] };
+    const sync = () => {
+      const v = document.body.dataset.vw, x = NX[v];
+      $('#nx').innerHTML = `<button type="button" data-go="${x[0]}"><span>${x[1]}</span><b>${x[2]}</b><small>${x[3]}</small></button>`;
+      document.querySelectorAll('#dock [data-dk], .secnav [data-go]').forEach(b => b.setAttribute('aria-current', String((b.dataset.dk || b.dataset.go) === v)));
+    };
+    $('#nx').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) VW.go(b.dataset.go); });
+    addEventListener('atlas:view', sync); VW.sync = sync; sync();
+  })();
 
   /* --- الشريط السفلي على الجوال --- */
   (function dockInit() {
@@ -3533,21 +3621,12 @@ function landHas(mask, x, y, dpr) {
     dock.addEventListener('click', e => {
       const b = e.target.closest('[data-dk]'); if (!b) return;
       const k = b.dataset.dk;
-      if (k === 'fams') fshOpen();
-      else if (k === 'map') openMap('all');
-      else if (k === 'tree') goSec('h-tree');
-      else if (k === 'lib') goSec('h-lib');
+      if (k === 'map') openMap('all'); else VW.go(k);
     });
     const hero = $('header.hero');
     if ('IntersectionObserver' in window && hero) {
       new IntersectionObserver(es => es.forEach(e => document.body.classList.toggle('hero-in', e.isIntersecting && e.intersectionRect.height > innerHeight * 0.35)),
         { threshold: [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1] }).observe(hero);
-      const mark = { 'h-tree': 'tree', 'h-lib': 'lib' }, on = new Set();
-      const spy = new IntersectionObserver(es => {
-        es.forEach(e => { const k = mark[e.target.querySelector('h2').id]; if (e.isIntersecting) on.add(k); else on.delete(k); });
-        dock.querySelectorAll('[data-dk]').forEach(b => b.setAttribute('aria-current', String(on.has(b.dataset.dk))));
-      }, { rootMargin: '-40% 0px -50% 0px' });
-      Object.keys(mark).forEach(id => { const h = document.getElementById(id); if (h && h.closest('section')) spy.observe(h.closest('section')); });
     } else document.body.classList.add('hero-in');
   })();
 
@@ -4146,6 +4225,10 @@ function landHas(mask, x, y, dpr) {
         ctx.globalAlpha = 0.3 + 0.55 * l;
         ctx.beginPath(); ctx.arc(q.xy[0], q.xy[1], 1.9, 0, 6.2832); ctx.fill();
       }
+      // اسم المدينة المنورة محجوز أولًا، وكل اسم بعده يأخذ موضعًا لا يمسّ ما قبله
+      ctx.font = '700 14px ThmDisplay, Reem Kufi, Amiri, sans-serif';
+      const mw = ctx.measureText('المدينة المنورة').width + 8;
+      const labs = [W >= 720 ? [ox0 - 12 - mw, oy0 - 10, mw + 24, 20] : [ox0 - mw / 2, oy0 - 10, mw, 42]];
       ctx.font = '600 12.5px ThmDisplay, Reem Kufi, Amiri, sans-serif';
       for (const a of arcs) {
         const u = Math.max(0, Math.min(1, (t - a.at) / 2.4));
@@ -4158,13 +4241,10 @@ function landHas(mask, x, y, dpr) {
         ctx.globalAlpha = 1; ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(hx, hy, 14, 0, 6.2832); ctx.fill();
         if (u >= 1) {
           const la = Math.max(0, Math.min(1, (t - a.at - 2.4) / 0.6));
-          const w = ctx.measureText(a.k).width;
-          const right = a.to[0] < ox0 && a.to[0] - w - 9 > 6;
           if (!a.big || HS.on) { ctx.globalAlpha = 1; ctx.fillStyle = '#e4bb62'; ctx.beginPath(); ctx.arc(a.to[0], a.to[1], 3.4, 0, 6.2832); ctx.fill(); continue; }
           ctx.globalAlpha = la; ctx.fillStyle = '#e4bb62';
           ctx.beginPath(); ctx.arc(a.to[0], a.to[1], 3.4, 0, 6.2832); ctx.fill();
-          ctx.fillStyle = '#eef6f2'; ctx.textAlign = right ? 'right' : 'left';
-          halo(a.k, a.to[0] + (right ? -8 : 8), a.to[1] + 4);
+          storyLabel(a.k, a.to[0], a.to[1], labs, '#eef6f2');
         }
       }
       const pulse = 0.5 + 0.5 * Math.sin(t * 2.4);
@@ -4520,8 +4600,8 @@ function landHas(mask, x, y, dpr) {
   }
   $('#pdBody').addEventListener('click', e => {
     const tm = e.target.closest('#tmap'); if (tm) { closePerson(); openFam(tm.dataset.tmap); openMap(); setMapMode('city'); return; }
-    const tp = e.target.closest('[data-tp]'); if (tp) { const id = tp.dataset.tp; closePerson(); showTreeMode('graph'); revealNode6(id); $('#treeview').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
-    const gk = e.target.closest('[data-gk2]'); if (gk) { closePerson(); setGF(gk.dataset.gk2); $('#tree').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
+    const tp = e.target.closest('[data-tp]'); if (tp) { const id = tp.dataset.tp; closePerson(); showTreeMode('graph'); revealNode6(id); VW.show($('#treeview')).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
+    const gk = e.target.closest('[data-gk2]'); if (gk) { closePerson(); setGF(gk.dataset.gk2); VW.show($('#tree')).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
     const sr = e.target.closest('[data-src]'); if (sr) { showSource6(sr.dataset.src); return; }
   });
   $('#encbody').addEventListener('click', e => {
@@ -4855,28 +4935,11 @@ function landHas(mask, x, y, dpr) {
     const inner = nav.firstElementChild;
     const setBar = () => document.documentElement.style.setProperty('--barh', bar.offsetHeight + 'px');
     setBar(); addEventListener('resize', setBar);
-    secs.forEach(s => {
-      const h = s.querySelector('h2');
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = h.dataset.nav || h.textContent.trim();
-      b.dataset.sec = h.id;
-      b.addEventListener('click', () => {
-        const top = s.getBoundingClientRect().top + scrollY - (nav.offsetHeight + bar.offsetHeight + 14);
-        scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
-      });
-      inner.appendChild(b);
-    });
+    inner.innerHTML = [['story', 'القصة'], ['fams', 'الأسر'], ['research', 'للباحثين']].map(([k, t]) => `<button type="button" data-go="${k}">${t}</button>`).join('');
+    inner.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) VW.go(b.dataset.go); });
     wrap.insertBefore(nav, secs[0]);
-    const setCur = id => inner.querySelectorAll('button').forEach(b => {
-      const on = b.dataset.sec === id;
-      b.setAttribute('aria-current', on ? 'true' : 'false');
-      if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    });
+    if (VW.sync) VW.sync();
     if ('IntersectionObserver' in window) {
-      const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) setCur(e.target.querySelector('h2').id); }),
-        { rootMargin: '-45% 0px -50% 0px' });
-      secs.forEach(s => spy.observe(s));
       if (!reduce) {
         document.documentElement.classList.add('js');
         const shown = new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); o.unobserve(e.target); } }),
@@ -5258,7 +5321,7 @@ function landHas(mask, x, y, dpr) {
 
   /* الأطلس جاهز: تُنفَّذ النقرة التي سبقت اكتمال التحميل (انظر index.html) */
   /* نص الحقل على الشاشة الضيقة أقصر، فلا ينقطع في وسط كلمة */
-  if (matchMedia('(max-width: 719px)').matches) { $('#q').placeholder = 'أسرة أو مدينة'; const a = $('#askHQ'); if (a) a.placeholder = 'اسأل: وين الخزرج في مصر؟'; }
+  if (matchMedia('(max-width: 719px)').matches) { const a = $('#askHQ'); if (a) a.placeholder = 'اسأل: وين الخزرج في مصر؟'; }
   if (window.__atlasGo) window.__atlasGo();
 
   /* بعد الجاهزية: تُجلب البيانات المؤجَّلة، ثم تُرسم الحدود ويُعاد رسم ما يعرض النصوص إن كان ظاهرًا */

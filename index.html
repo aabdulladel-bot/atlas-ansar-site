@@ -59,7 +59,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="ar_AR">
 <meta name="twitter:card" content="summary_large_image">
-</head><body>
+</head><body data-vw="story" data-room="">
 <style id="page-css">
 .nr-lead { font-family: var(--f-display); font-size: 17px; color: var(--ink); margin: 0 0 4px; }
 .nr-read { color: var(--muted); border-inline-start: 3px solid var(--gold); padding-inline-start: 12px; font-size: 14.5px; }
@@ -173,7 +173,7 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
     <div class="results" id="results" hidden></div>
   </div>
-  <button class="mapbtn cmdkbtn" id="cmdkBtn" type="button" aria-label="بحث شامل" title="بحث شامل (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>بحث شامل</span></button>
+  <button class="mapbtn cmdkbtn" id="cmdkBtn" type="button" aria-label="بحث شامل" title="بحث شامل (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>ابحث عن أسرة أو بطن أو صحابي أو مدينة</span><em>بحث</em></button>
   <button class="mapbtn" id="theme" type="button" aria-label="الوضع الليلي" style="min-width:44px;justify-content:center"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/></svg></button>
   <button class="mapbtn" id="openMap" type="button" aria-label="افتح الخريطة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span>الخريطة</span></button>
 </div></div>
@@ -205,7 +205,7 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <div class="stats" id="stats"></div>
   </header>
 
-  <section class="s7" id="s7" aria-labelledby="h-story">
+  <section class="s7" id="s7" data-vw="story" aria-labelledby="h-story">
     <p class="s7-k">قصة الأنصار · 3 دقائق</p>
     <h2 id="h-story" data-nav="قصة الأنصار">من يثرب إلى العالم</h2>
     <p class="s7-lead">من هم الأنصار؟ ولماذا تفرّقت أسرهم في البلدان؟ القصة كلها في سبع محطات.</p>
@@ -213,7 +213,7 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <div class="s7-acts"><button type="button" class="s7-btn" id="s7play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>شاهدها على الخريطة</button><button type="button" class="s7-btn sec" id="s7full" aria-expanded="false" aria-controls="h-open">اقرأ الرحلة كاملة</button><button type="button" class="s7-btn sec" id="s7fams">أُسر الأنصار</button></div>
   </section>
 
-  <section aria-labelledby="h-entry">
+  <section data-vw="story" aria-labelledby="h-entry">
     <div class="head"><h2 id="h-entry">تعمّق في القصة</h2><span class="crumb">نبذة، وسردية، ونصوص من القرآن والسنة في الأنصار</span></div>
     <div class="entries">
       <details class="entry e-det" id="entAbout"><summary><span class="num">01</span><b>نبذة عن الأطلس</b><small>ما هو؟ ومن أين جاءت بياناته؟ وكيف تُقرأ الإحالات؟</small></summary><div class="e-body" id="entAboutB"></div></details>
@@ -225,7 +225,7 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <nav class="tnav" aria-label="تنقل بين مراحل السردية"><button type="button" id="dprev">السابق</button><div class="tdots" id="ddots"></div><button type="button" id="dnext">التالي</button></nav>
   </section>
 
-  <section class="op salt fold" id="h-open" aria-labelledby="h-open-t">
+  <section class="op salt fold" id="h-open" data-vw="story" aria-labelledby="h-open-t">
     <div class="op-stick">
       <canvas class="salt-cv" id="saltCv" aria-hidden="true"></canvas>
       <div class="salt-top"><span class="salt-brand"><i></i>رحلة الملح</span><button type="button" class="salt-skip" id="saltSkip">تجاوز إلى الأطلس</button></div>
@@ -243,8 +243,30 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
       <div class="salt-prog"><i id="saltProg"></i></div>
     </div>
   </section>
-  <section class="fj" id="fjRoot" aria-labelledby="h-fj">
-    <div class="head"><h2 id="h-fj">رحلة أسرتك</h2><span class="crumb" id="fjCount">اكتب اسم أسرتك، وتابع أول ما جاءت من أصلها إلى موضعها اليوم</span></div>
+  <section class="ff" data-vw="fams" aria-labelledby="h-fams">
+    <p class="ff-k">الأوثق دليلًا أولًا</p>
+    <h2 id="h-fams">أُسر الأنصار</h2>
+    <p class="ff-lead" id="ffLead"></p>
+    <button type="button" class="ff-in" id="ffIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>اكتب اسم أسرة أو جزءًا منه</span></button>
+    <div class="ff-row" id="ffRow"></div>
+    <div class="ff-acts"><button type="button" class="s7-btn" id="ffAll"></button></div>
+  </section>
+  <section data-vw="fams" aria-labelledby="h-az">
+    <div class="head"><h2 id="h-az">القبائل والبطون</h2><span class="crumb">القبيلة ثم البطن ثم فروعه، في تسلسل واحد.<br>اضغط القبيلة لتتسع، ثم البطن لتقرأ.</span></div>
+    <div class="az-bar"><button type="button" id="azBack" hidden>رجوع إلى القبيلتين</button><span class="crumb" id="azCrumb"></span></div>
+    <div class="az" id="azCanvas"></div>
+    <div class="az-rest" id="azRest"></div>
+  </section>
+  <section data-vw="fams" aria-labelledby="h-places">
+    <div class="head"><h2 id="h-places">الجغرافيا</h2><span class="crumb">كل دولة كوكبة، ومدنها مطوية تحتها.<br>والمدن مرتبة بأقدم ذكر لها في السجل.</span></div>
+    <div class="geo-bar"><button type="button" class="geo-go" id="geoMap">الخريطة الكاملة بطبقاتها وزمنها ←</button></div>
+    <div class="cstage" id="cstage"><canvas class="cs-cv" id="csCv" aria-hidden="true"></canvas><div class="rl-tip" id="csTip" hidden></div></div>
+    <div class="tabs" id="countries" role="toolbar" aria-label="الدول" hidden></div>
+    <div class="strip" id="strip"></div>
+  </section>
+  <section class="fj" id="fjRoot" data-vw="fams" aria-labelledby="h-fj">
+    <div class="head"><h2 id="h-fj">ارسم رحلة أسرة</h2><span class="crumb" id="fjCount">اكتب اسم أسرتك، وتابع أول ما جاءت من أصلها إلى موضعها اليوم</span></div>
+    <details class="fj-d"><summary>افتح لوحة الرسم</summary>
     <div class="fj-form">
       <input id="fjIn" type="search" list="fjList" placeholder="اسم الأسرة، أو اسم جدّها، أو بطنها" aria-label="اسم الأسرة" autocomplete="off">
       <button type="button" id="fjGo">ارسم رحلتها</button>
@@ -252,25 +274,25 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     </div>
     <div class="fj-stage" id="fjStage" hidden><canvas id="fjCv" aria-hidden="true"></canvas></div>
     <div class="fj-out" id="fjOut" aria-live="polite"><p class="fj-note">اكتب اسم أسرتك، أو اسم جدّها، أو اسم بطنها.<br>لا يُحفظ شيء مما تكتبه.</p></div>
+    </details>
   </section>
-  <section aria-labelledby="h-az">
-    <div class="head"><h2 id="h-az">القبائل والبطون</h2><span class="crumb">القبيلة ثم البطن ثم فروعه، في تسلسل واحد.<br>اضغط القبيلة لتتسع، ثم البطن لتقرأ.</span></div>
-    <div class="az-bar"><button type="button" id="azBack" hidden>رجوع إلى القبيلتين</button><span class="crumb" id="azCrumb"></span></div>
-    <div class="az" id="azCanvas"></div>
-    <div class="az-rest" id="azRest"></div>
+  <section class="rx" data-vw="research" data-room="" aria-labelledby="h-rx">
+    <div class="head"><h2 id="h-rx">للباحثين</h2><span class="crumb">اختر بابًا، ويُفتح وحده.</span></div>
+    <div class="rx-g" id="rxG"></div>
   </section>
-  <section aria-labelledby="h-wv">
+  <div class="rx-back" data-vw="research" id="rxBack"><button type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>كل أبواب الباحثين</button></div>
+  <section data-vw="research" data-room="wv" aria-labelledby="h-wv">
     <div class="head"><h2 id="h-wv">أحاديث الأنصار</h2><span class="crumb">فضائل الأنصار كما جاءت في الحديث.<br>ومع كل حديث معناه بعبارة سهلة.</span></div>
     <div class="qstage" id="qstage" tabindex="0" aria-label="عبارات أحاديث الأنصار، استخدم الأسهم أو اسحب"><canvas class="q-cv" id="qCv" aria-hidden="true"></canvas><div class="q-in"><p class="q-k">من الحديث</p><blockquote class="q-text" id="qText"></blockquote><p class="q-src" id="qSrc"></p><p class="q-count" id="qCount"></p><div class="q-acts"><button type="button" id="qPrev" aria-label="السابقة">‹</button><div class="q-nav" id="qNav"></div><button type="button" id="qNext" aria-label="التالية">›</button></div><button type="button" class="q-more" id="qMore" aria-expanded="false">اقرأ الروايات</button><div class="q-list" id="qList" hidden></div></div></div>
     <div id="themes" class="themes"></div>
   </section>
 
-  <section aria-labelledby="h-bt">
+  <section data-vw="research" data-room="bt" aria-labelledby="h-bt">
     <div class="head"><h2 id="h-bt">بطون الأنصار في الوحيين</h2><span class="crumb">كل بطن بنصوصه وشرحها.<br>والشجرة من القبيلة إلى البطن.</span></div>
     <div id="btree" class="btree"></div>
   </section>
 
-  <section aria-labelledby="h-gr">
+  <section data-vw="research" data-room="gr" aria-labelledby="h-gr">
     <div class="head"><h2 id="h-gr">درجات الأحاديث ومصادرها</h2><span class="crumb">كل حديث في الصفحة بكتابه ورقمه ودرجته.<br>والأرقام بترقيم النسخة المرجعية.</span></div>
     <div class="gbar gbar-ctl">
       <select id="gcol" aria-label="الكتاب"><option value="all">كل الكتب</option><option value="bukhari">صحيح البخاري</option><option value="muslim">صحيح مسلم</option><option value="abudawud">سنن أبي داود</option><option value="tirmidhi">جامع الترمذي</option><option value="nasai">سنن النسائي</option><option value="ibnmajah">سنن ابن ماجه</option></select>
@@ -283,16 +305,9 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <div class="more-row"><button type="button" id="gmore" hidden></button></div>
   </section>
 
-  <section aria-labelledby="h-places">
-    <div class="head"><h2 id="h-places">الجغرافيا</h2><span class="crumb">كل دولة كوكبة، ومدنها مطوية تحتها.<br>والمدن مرتبة بأقدم ذكر لها في السجل.</span></div>
-    <div class="geo-bar"><button type="button" class="geo-go" id="geoMap">الخريطة الكاملة بطبقاتها وزمنها ←</button></div>
-    <div class="cstage" id="cstage"><canvas class="cs-cv" id="csCv" aria-hidden="true"></canvas><div class="rl-tip" id="csTip" hidden></div></div>
-    <div class="tabs" id="countries" role="toolbar" aria-label="الدول" hidden></div>
-    <div class="strip" id="strip"></div>
-  </section>
 
 
-  <section aria-labelledby="h-tree">
+  <section data-vw="research" data-room="tree" aria-labelledby="h-tree">
     <div class="head"><h2 id="h-tree">شجرة الأنساب</h2><span class="crumb">الجذور أولًا، ثم الفروع تحتها.<br>واضغط «بطاقة» لتفتح الأسرة.</span></div>
     <div class="rootlit" id="rootLit"><canvas class="rl-cv" id="rlCv" aria-hidden="true"></canvas><div class="rl-tip" id="rlTip" hidden></div></div>
     <div class="tbar">
@@ -316,7 +331,7 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     </div>
     <p class="book-note" id="treeNote"></p>
   </section>
-  <section aria-labelledby="h-enc">
+  <section data-vw="research" data-room="enc" aria-labelledby="h-enc">
     <div class="head"><h2 id="h-enc">الموسوعة</h2><span class="crumb">الصحابة والأعلام، والبطون، والأسر، والمصادر.<br>كلها في سماء واحدة، وفهارس تحتها.</span></div>
     <div class="sky" id="sky"><canvas class="sky-cv" id="skyCv" aria-hidden="true"></canvas><div class="rl-tip" id="skyTip" hidden></div></div>
     <div class="sky-bar"><div><p class="sky-line">كل نجمة صحابي، ولونها لون قبيلته.<br>اضغط النجمة لتفتح بطاقته.</p><details class="sky-how"><summary>كيف تُقرأ السماء</summary><p>كل عنقود بطن، والخيوط نسب الأب بالابن.<br>الهالة لأهل بدر، والنواة لشهود العقبة الثانية، والخفيفة لشهود العقبة الأولى.<br>المجوّفة: مختلف في ذكره. والحلفاء باهتون في عنقودهم.</p></details></div><button type="button" class="sky-tg" id="skyAlly" aria-pressed="true">إخفاء الحلفاء</button></div>
@@ -330,7 +345,7 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <p class="muted" id="enccount" style="margin:8px 0 0"></p>
     <div class="encgrid" id="encbody"></div>
   </section>
-  <section aria-labelledby="h-lib">
+  <section data-vw="research" data-room="lib" aria-labelledby="h-lib">
     <div class="head"><h2 id="h-lib">المكتبة</h2><span class="crumb">كتب ودراسات عن الأنصار، بعد التحقق من بياناتها.<br>اختر تصنيفًا، أو ابحث بالعنوان أو المؤلف.</span></div>
     <div class="tbar"><input id="libQ" type="search" placeholder="ابحث بعنوان الكتاب أو مؤلفه" autocomplete="off" aria-label="بحث في المكتبة"></div>
     <div class="libcats" id="libCats" role="group" aria-label="تصفية حسب التصنيف"></div>
@@ -341,6 +356,7 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <p class="book-note" id="bookNote"></p>
   </section>
 
+  <div class="nx" id="nx"></div>
   <footer>البيانات من الأطلس نفسه: الأسر المقبولة ومحطاتها وأصولها كما في الكتاب، مع أرقام السطور.<br>للطبقات والزمن وشجرة الأنساب الكاملة: الأطلس التفصيلي.<br><a class="foot-fams" href="/fam/">فهرس أسر الأنصار: صفحة لكل أسرة</a></footer>
 </div>
 
@@ -381,10 +397,10 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
   </section>
 </div>
 <nav class="dock" id="dock" aria-label="تنقّل سريع">
-  <button type="button" data-dk="fams"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>ابحث</span></button>
-  <button type="button" data-dk="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span>الخريطة</span></button>
-  <button type="button" data-dk="tree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="19" r="2.2"/><circle cx="18.5" cy="19" r="2.2"/><path d="M12 7.2v4.3M12 11.5H5.5v5.3M12 11.5h6.5v5.3"/></svg><span>الشجرة</span></button>
-  <button type="button" data-dk="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg><span>المكتبة</span></button>
+  <button type="button" data-dk="story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 4.7v13.6C7 18 10 18.6 12 20c2-1.4 5-2 8.500-1.700V4.700C17 4.500 14 5 12 6.500z"/><path d="M12 6.500V20"/></svg><span>القصة</span></button>
+  <button type="button" data-dk="fams"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.200"/><path d="M3 19.500c0-3.300 2.700-5.500 6-5.500s6 2.200 6 5.500"/><path d="M15.500 5.200a3.200 3.200 0 0 1 0 5.900M17.500 14.400c2.100.7 3.500 2.600 3.500 5.100"/></svg><span>الأسر</span></button>
+  <button type="button" data-dk="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span>الخريطة</span></button>
+  <button type="button" data-dk="research"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>للباحثين</span></button>
 </nav>
 
 <div class="sheet" id="sheet" hidden>
