@@ -74,12 +74,28 @@ def EVOf(bs):
     if 'رواية الأسرة' in bs:
         return ('ev-oral', 'بحسب رواية الأسرة', 'تذكر الأسرة جدًّا مسمّى من الأنصار، ونسبها قائم على روايتها.')
     if 'فرع من' in bs:
-        return ('ev-oral', 'فرع من أسرة ثابتة', 'هي فرع من أسرة أنصارية مذكورة في الأطلس.')
+        return ('ev-oral', 'فرع من أسرة في الأطلس', 'هي فرع من أسرة أنصارية مذكورة في الأطلس.')
     if 'رواية' in bs:
         return ('ev-oral', 'رواية منقولة', 'نسبها قائم على رواية منقولة.')
     if 'عامة' in bs:
         return ('ev-oral', 'نسبة عامة تحتاج تفصيلًا', 'تُنسب إلى الأنصار نسبة عامة، بلا جدّ أو بطن محدد بعد.')
     return ('ev-oral', bs or 'لم يُذكر الدليل', '')
+
+
+def EVF(f, fams):
+    """الفرع يتبع دليل أسرته الأم، فيُقال على ماذا تقوم (كما في app.js)."""
+    v = EVOf(f['bs'])
+    if 'فرع من' not in (f['bs'] or ''):
+        return v
+    m, seen = f, set()
+    while 'فرع من' in (m['bs'] or '') and m.get('par') in fams and m['id'] not in seen:
+        seen.add(m['id'])
+        m = fams[m['par']]
+    c = EVOf(m['bs'])[0]
+    if c == 'ev-oral':
+        return (v[0], 'فرع من أسرة على روايتها', f'هي فرع من «{m["n"]}»، ونسب الأسرة الأم قائم على روايتها.')
+    by = 'ثابت بوثيقة أسرية مؤرخة' if c == 'ev-doc' else 'مذكور في مصدر مدوّن'
+    return (v[0], 'فرع من أسرة موثّقة', f'هي فرع من «{m["n"]}»، ونسب الأسرة الأم {by}.')
 
 
 def uniq(L):
@@ -242,7 +258,7 @@ def fam_page(f, ctx):
     D, by_id, med = ctx['D'], ctx['by_id'], ctx['med']
     key = key_of(f['id'])
     path = f'/fam/{key}/'
-    ev_c, ev_l, ev_d = EVOf(f['bs'])
+    ev_c, ev_l, ev_d = EVF(f, by_id)
     t, b, sub = f.get('t'), f.get('b'), f.get('sub')
     tb = ' · '.join(x for x in (t, b, sub) if x) or 'الأنصار'
     kids = sorted((x for x in D['fams'] if x.get('par') == f['id']), key=lambda x: x['n'])
@@ -390,7 +406,7 @@ def index_page(ctx):
             lis = ''.join(
                 f'<li><a href="/fam/{key_of(x["id"])}/"><b>{esc(x["n"])}</b>'
                 f'<span>{esc(join_ar(now_places(x)[:2]) or "—")}</span></a>'
-                f'<i class="evb {EVOf(x["bs"])[0]}" title="{esc(EVOf(x["bs"])[1])}"></i></li>'
+                f'<i class="evb {EVF(x, ctx["by_id"])[0]}" title="{esc(EVF(x, ctx["by_id"])[1])}"></i></li>'
                 for x in fams)
             head = f'<h3 id="{ctx["bel_id"][k]}">{esc(bname)} <small>{AR(len(fams))}</small></h3>' if bname else ''
             inner.append(f'<div class="bel">{head}<ul class="flist">{lis}</ul></div>')

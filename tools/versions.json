@@ -1,8 +1,10 @@
 {
  "app": [
+  "assets/v/app.893891869b9b.js",
   "assets/v/app.d8d0c60ec868.js"
  ],
  "site": [
+  "assets/v/site.340612b982ba.css",
   "assets/v/site.282f2597cbe1.css"
  ],
  "later": [

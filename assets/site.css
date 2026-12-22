@@ -1487,3 +1487,28 @@ body[data-room="tree"] .wrap > [data-room]:not([data-room="tree"]), body[data-ro
 /* انتشار البطن في بطاقة أسرة لا طريق معلومًا لها */
 .fk-bj { margin: 8px 0 10px; color: #c9d9d3; font-size: 14.5px; line-height: 1.7; }
 .fk-bj b { display: block; color: #5fd3b8; font-size: 15.5px; }
+/* ميزان الدليل: نقطة لكل أسرة */
+.evs-s { position: relative; }
+.evs { border: 1px solid var(--line); border-radius: 24px; background: var(--surface); padding: 4px clamp(16px, 3vw, 30px); }
+.evs-g { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 10px 34px; padding: 20px 0; }
+.evs-g + .evs-g { border-top: 1px solid var(--line); }
+.evs-t { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; align-content: start; }
+.evs-t h3 { font-size: 18px; line-height: 1.45; }
+.evs-t > b { font: 700 22px/1.2 var(--f-display); }
+.evs-t p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.65; }
+.evs-n { justify-self: start; min-height: 36px; margin-top: 4px; padding: 4px 0; border: 0; background: none; color: var(--accent); font-size: 14.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.evs-l { display: flex; flex-wrap: wrap; align-content: start; margin-inline: -6px; }
+.evs-l button { width: 30px; height: 30px; padding: 0; border: 0; background: none; display: grid; place-items: center; border-radius: 50%; }
+.evs-l i { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); transition: transform .15s; }
+.evs-l button:hover i, .evs-l button:focus-visible i { transform: scale(1.35); }
+.evs-l span { display: none; }
+.evs-l.names { gap: 8px; margin-inline: 0; }
+.evs-l.names button { width: auto; height: auto; min-height: 40px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--raise); font-size: 14.5px; line-height: 1.5; text-align: start; }
+.evs-l.names button:hover { border-color: var(--accent); }
+.evs-l.names i { display: none; }
+.evs-l.names span { display: inline; }
+.evs-tip { position: absolute; z-index: 5; max-width: 260px; padding: 8px 14px; border-radius: 14px; background: var(--ink); color: var(--bg); pointer-events: none; font-size: 14.5px; line-height: 1.5; box-shadow: var(--shadow); }
+.evs-tip b, .evs-tip small { display: block; }
+.evs-f { margin: 12px 4px 0; color: var(--ink); font-weight: 500; }
+@media (max-width: 719px) { .evs-g { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .evs-l i { transition: none; } }
