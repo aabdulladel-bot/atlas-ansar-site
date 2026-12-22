@@ -60,6 +60,28 @@ function landHas(mask, x, y, dpr) {
   /* الأسرة المختارة: لا تُعدّ أسرة مختارة إلا إذا اختارها الزائر بنفسه، فلا تُعرض أسرة بعينها افتراضيًا */
   const curFam = () => (st.focus && !mapQuiet()) ? st.list[st.idx] : null;
 
+  /* الأبواب الثلاثة: القصة، والأسر، وللباحثين. يظهر باب واحد، وفي باب الباحثين غرفة واحدة.
+     كل انتقال داخل الأطلس يمرّ على VW.show ليفتح باب الهدف قبل التمرير إليه */
+  const VW = {
+    set(vw, room, quiet) {
+      const b = document.body, r = room || '';
+      if (b.dataset.vw === vw && b.dataset.room === r) return;
+      b.dataset.vw = vw; b.dataset.room = r;
+      if (!quiet && r) { try { history.pushState({ vw, room: r }, '', location.href); } catch (e) { /* بيئة مقيّدة */ } }
+      dispatchEvent(new Event('resize')); dispatchEvent(new CustomEvent('atlas:view'));
+    },
+    show(el) { const s = el && el.closest('.wrap > [data-vw]'); if (s) VW.set(s.dataset.vw, s.dataset.room); return el; },
+    top() {
+      const s = [...document.querySelectorAll('.wrap > [data-vw]')].find(x => x.offsetHeight); if (!s) return;
+      const n = $('.secnav'), off = $('.bar').offsetHeight + (n ? n.offsetHeight : 0) + 14;
+      // offsetTop لا يتأثر بحركة ظهور القسم
+      let y = 0; for (let e = s; e; e = e.offsetParent) y += e.offsetTop;
+      scrollTo({ top: Math.max(0, y - off), behavior: 'auto' });
+    },
+    go(vw, room) { VW.set(vw, room); VW.top(); }
+  };
+  addEventListener('popstate', () => { const st = history.state, b = document.body; if (st && st.vw) { VW.set(st.vw, st.room, true); VW.top(); } else if (b.dataset.room) { VW.set(b.dataset.vw, '', true); VW.top(); } });
+
   /* countries and the ranked city strip */
   const cc = {}; D.places.forEach(p => cc[p.c] = (cc[p.c] || 0) + 1);
   /* الدول بالتسلسل التاريخي لوجود السجلات فيها، وتبدأ بالسعودية. ما لا تاريخ له يأتي بعد ذلك بحسب عدد سجلاته */
@@ -81,12 +103,13 @@ function landHas(mask, x, y, dpr) {
   }
   const CS8 = { open: new Set(), last: null };
   function drawStrip() {
-    $('#strip').innerHTML = countries.map(c => {
+    const some = CS8.all ? countries : countries.filter((c, i) => i < 5 || CS8.open.has(c));
+    $('#strip').innerHTML = some.map(c => {
       const list = D.places.filter(p => p.c === c);
       const on = CS8.open.has(c);
       return `<div class="cg${on ? ' on' : ''}"><button type="button" class="gg-h" data-cg="${esc(c)}" aria-expanded="${on}"><span class="gg-t"><b>${esc(c)}</b> <small>${list.length} موضعًا</small></span><span class="gg-a">${on ? 'إخفاء' : 'عرض'}</span></button>${on ? `<div class="cg-b">${list.map(p => `<button class="city" type="button" data-k="${esc(key(p.p, p.c))}" data-tr="${p.tr}" aria-pressed="${key(p.p, p.c) === st.place}">
       <span class="rank">${esc(p.ta)}</span><span class="cn">${esc(p.p)}</span><span class="cf"><b>${p.f.length}</b>${p.f.length === 1 ? 'أسرة' : 'أسر'}${p.cur ? ' · حاضرة اليوم' : ''}</span></button>`).join('')}</div>` : ''}</div>`;
-    }).join('');
+    }).join('') + `<button type="button" class="strip-all" data-all>${CS8.all ? 'أول خمس دول فقط' : `كل الدول (${countries.length})`}</button>`;
   }
   function selectCountry(c) {
     st.country = c; drawCountries();
@@ -94,6 +117,7 @@ function landHas(mask, x, y, dpr) {
   }
   $('#countries').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) selectCountry(b.dataset.c); });
   $('#strip').addEventListener('click', e => {
+    if (e.target.closest('[data-all]')) { CS8.all = !CS8.all; drawStrip(); return; }
     const cg = e.target.closest('[data-cg]');
     if (cg) { const c = cg.dataset.cg; if (CS8.open.has(c)) { CS8.open.delete(c); drawStrip(); } else selectCountry(c); return; }
     const b = e.target.closest('[data-k]'); if (b) { const pl = placeBy[b.dataset.k]; if (pl) CS8.open.add(pl.c); selectPlace(b.dataset.k); }
@@ -245,7 +269,7 @@ function landHas(mask, x, y, dpr) {
     host.addEventListener('click', () => {
       if (!hot) return;
       selectCountry(hot);
-      $('#strip').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
+      VW.show($('#strip')).scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
     });
     if ('IntersectionObserver' in window) new IntersectionObserver(es => { vis = es[0].isIntersecting; if (vis) kick(); }).observe(host);
     if ('ResizeObserver' in window) new ResizeObserver(refresh).observe(host);
@@ -345,7 +369,7 @@ function landHas(mask, x, y, dpr) {
     $('#glTribe').addEventListener('change', e => { GL.tribe = e.target.value; GL.belly = ''; fillBelly(); drawTribes(); });
     $('#glBelly').addEventListener('change', e => { GL.belly = e.target.value; $('#glText').disabled = !GL.belly; drawTribes(); });
     $('#glText').addEventListener('click', () => { if (!GL.belly) return; openEntry('texts'); $('#wbel').value = GL.belly; bellyShow(); });
-    $('#glTree').addEventListener('click', () => { const t = $('#h-tree'); if (t) t.closest('section').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    $('#glTree').addEventListener('click', () => { const t = $('#h-tree'); if (t) VW.show(t).closest('section').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     host.addEventListener('pointermove', e => {
       if (GL.mode !== 'tribes') return;
       const rr = host.getBoundingClientRect(), x = e.clientX - rr.left, y = e.clientY - rr.top;
@@ -1226,7 +1250,7 @@ function landHas(mask, x, y, dpr) {
     const pp = e.target.closest('[data-pp]'); if (pp) { openPerson(pp.dataset.pp); return; }
     const fi = e.target.closest('[data-fid]'); if (fi) { openFamLayer(fi.dataset.fid); return; }
     const gk = e.target.closest('[data-gk]');
-    if (gk) { setGF(gk.dataset.gk); $('#tree').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
+    if (gk) { setGF(gk.dataset.gk); VW.show($('#tree')).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
   });
   $('#pdBody').addEventListener('click', e => {
     if (e.target.closest('#pdSpread')) { setSpread(PD_CUR); return; }
@@ -1808,8 +1832,8 @@ function landHas(mask, x, y, dpr) {
     const pi = e.target.closest('[data-pi]'); if (pi) { showPoint(+pi.dataset.pi); return; }
     const sp = e.target.closest('[data-spread]'); if (sp) { setSpread(sp.dataset.spread); return; }
     const fm = e.target.closest('[data-fam]'); if (fm) { openFam(fm.dataset.fam); return; }
-    const gb = e.target.closest('[data-gbelly]'); if (gb) { closeMap(); setGF(gb.dataset.gbelly); $('#tree').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
-    const gc = e.target.closest('[data-gcomp]'); if (gc) { closeMap(); TR.mode = 'root'; $('#treeMode').value = 'root'; if (GF.g) setGF(null); drawTree(); $('#tree').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
+    const gb = e.target.closest('[data-gbelly]'); if (gb) { closeMap(); setGF(gb.dataset.gbelly); VW.show($('#tree')).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
+    const gc = e.target.closest('[data-gcomp]'); if (gc) { closeMap(); TR.mode = 'root'; $('#treeMode').value = 'root'; if (GF.g) setGF(null); drawTree(); VW.show($('#tree')).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
     const pp = e.target.closest('[data-pp]'); if (pp) openPerson(pp.dataset.pp);
   });
   /* السجلات كلها: المحددة الموقع وغير المحددة، تُفتح بالبطاقة نفسها من الخريطة والموسوعة والبحث والروابط */
@@ -2439,6 +2463,7 @@ function landHas(mask, x, y, dpr) {
     it.act();
   }
   function cmScrollTo(el) {
+    VW.show(el);
     const nav = document.querySelector('.secnav'), bar = document.querySelector('.bar');
     const off = (nav ? nav.offsetHeight : 0) + (bar ? bar.offsetHeight : 0) + 16;
     scrollTo({ top: el.getBoundingClientRect().top + scrollY - off, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -3107,7 +3132,7 @@ function landHas(mask, x, y, dpr) {
   const markSeen = () => { try { localStorage.setItem('atlas:seen', '1'); } catch (e) { /* تخزين محجوب */ } };
   const focusQuiet = el => { if (el && el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } } };
   function goSec(id) {
-    const h = document.getElementById(id); if (!h) return;
+    const h = VW.show(document.getElementById(id)); if (!h) return;
     const s = h.closest('section') || h, nav = $('.secnav'), bar = $('.bar');
     const top = s.getBoundingClientRect().top + scrollY - ((nav ? nav.offsetHeight : 0) + (bar ? bar.offsetHeight : 0) + 14);
     scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
@@ -3124,8 +3149,8 @@ function landHas(mask, x, y, dpr) {
       $('#heroQ').textContent = 'أهلًا بعودتك. بماذا نبدأ؟';
     }
     $('#heroStart').addEventListener('click', () => storyOpen(0));
-    $('#heroFams').addEventListener('click', () => fshOpen());
-    $('#heroMap').addEventListener('click', researchOpen);
+    $('#heroFams').addEventListener('click', () => VW.go('fams'));
+    $('#heroMap').addEventListener('click', () => VW.go('research'));
   })();
   function researchOpen() {
     markSeen();
@@ -3296,7 +3321,7 @@ function landHas(mask, x, y, dpr) {
       if (!saltReady) { saltReady = true; saltInit(); }
       dispatchEvent(new Event('resize'));
     }
-    if (go) requestAnimationFrame(() => sec.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
+    if (go) requestAnimationFrame(() => VW.show(sec).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
   }
   document.addEventListener('click', e => { const a = e.target.closest('a[href="#h-open"]'); if (a) { e.preventDefault(); unfoldSalt(true); } });
 
@@ -3527,27 +3552,50 @@ function landHas(mask, x, y, dpr) {
     });
   }
 
+  /* --- باب الأسر، وفهرس الباحثين، والباب التالي --- */
+  (function viewsInit() {
+    // الأوثق دليلًا، ومن كل بطن أسرة واحدة
+    const seenB = new Set(), bt = D.fams.filter(f => f.b).map((f, i) => [EVOf(f.bs).r, i, f]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]).filter(f => !seenB.has(f.b) && seenB.add(f.b)).slice(0, 3);
+    $('#ffLead').textContent = `${D.fams.length} أسرة في ${D.stats.countries} دولة. اختر أسرة لترى رحلتها على الخريطة ودليل نسبها.`;
+    $('#ffRow').innerHTML = bt.map(f => `<button type="button" data-ff="${esc(f.id)}"><b>${esc(f.n)}</b><small>${esc([f.t, f.b].filter(Boolean).join(' · '))}</small>${evBadge(f)}</button>`).join('');
+    $('#ffAll').textContent = `تصفّح كل الأسر (${D.fams.length})`;
+    $('#ffIn').addEventListener('click', () => fshOpen()); $('#ffAll').addEventListener('click', () => fshOpen());
+    $('#ffRow').addEventListener('click', e => { const b = e.target.closest('[data-ff]'); if (b) fshOpen(b.dataset.ff); });
+    const n = { h: new Set(D.wahy.hadith.concat(...D.bellies.bellies.map(b => b.hadith)).map(h => h.c + ':' + h.no)).size, p: Object.keys(D.people).length };
+    const R = [
+      ['wv', 'أحاديث الأنصار', 'فضائلهم في الحديث، ومع كل حديث معناه.', `${EX.themes.length} موضوعات`, 'النصوص'],
+      ['bt', 'بطون الأنصار في الوحيين', 'ما ورد في كل بطن من القرآن والسنة.', `${D.bellies.bellies.length} بطنًا`, 'النصوص'],
+      ['gr', 'درجات الأحاديث ومصادرها', 'كل حديث بكتابه ورقمه ودرجته.', `${n.h} حديثًا`, 'النصوص'],
+      ['tree', 'شجرة الأنساب', 'من الجذر إلى الأسرة، بأربع طرق عرض.', `${D.fams.length} أسرة`, 'الأنساب'],
+      ['enc', 'الموسوعة', 'الصحابة والأعلام والأعمال والسجلات.', `${n.p} شخصًا`, 'الأنساب'],
+      ['map', 'خريطة الطبقات والزمن', 'من اليمن قبل الإسلام إلى مواطن الأسر اليوم.', `${D.layers.length} طبقات`, 'المراجع'],
+      ['lib', 'المكتبة', 'كتب ودراسات عن الأنصار.', `${D.studies.length} كتابًا ودراسة`, 'المراجع'],
+    ];
+    $('#rxG').innerHTML = ['النصوص', 'الأنساب', 'المراجع'].map(g => `<div class="rx-c"><h3>${g}</h3>${R.filter(r => r[4] === g).map(r => `<button type="button" data-rx="${r[0]}"><b>${r[1]}</b><small>${r[2]}</small><em>${r[3]}</em></button>`).join('')}</div>`).join('');
+    $('#rxG').addEventListener('click', e => { const b = e.target.closest('[data-rx]'); if (!b) return; if (b.dataset.rx === 'map') researchOpen(); else VW.go('research', b.dataset.rx); });
+    $('#rxBack').addEventListener('click', e => { if (e.target.closest('button')) VW.go('research'); });
+    const NX = { story: ['fams', 'بعد القصة', 'أُسر الأنصار', 'من بقي منهم اليوم، وأين، وما دليل نسب كل أسرة.'], fams: ['research', 'للتوسّع', 'للباحثين', 'النصوص ودرجاتها، وشجرة الأنساب، والموسوعة، والمكتبة.'], research: ['story', 'من البداية', 'قصة الأنصار', 'من يثرب إلى العالم في سبع محطات.'] };
+    const sync = () => {
+      const v = document.body.dataset.vw, x = NX[v];
+      $('#nx').innerHTML = `<button type="button" data-go="${x[0]}"><span>${x[1]}</span><b>${x[2]}</b><small>${x[3]}</small></button>`;
+      document.querySelectorAll('#dock [data-dk], .secnav [data-go]').forEach(b => b.setAttribute('aria-current', String((b.dataset.dk || b.dataset.go) === v)));
+    };
+    $('#nx').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) VW.go(b.dataset.go); });
+    addEventListener('atlas:view', sync); VW.sync = sync; sync();
+  })();
+
   /* --- الشريط السفلي على الجوال --- */
   (function dockInit() {
     const dock = $('#dock'); if (!dock) return;
     dock.addEventListener('click', e => {
       const b = e.target.closest('[data-dk]'); if (!b) return;
       const k = b.dataset.dk;
-      if (k === 'fams') fshOpen();
-      else if (k === 'map') openMap('all');
-      else if (k === 'tree') goSec('h-tree');
-      else if (k === 'lib') goSec('h-lib');
+      if (k === 'map') openMap('all'); else VW.go(k);
     });
     const hero = $('header.hero');
     if ('IntersectionObserver' in window && hero) {
       new IntersectionObserver(es => es.forEach(e => document.body.classList.toggle('hero-in', e.isIntersecting && e.intersectionRect.height > innerHeight * 0.35)),
         { threshold: [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1] }).observe(hero);
-      const mark = { 'h-tree': 'tree', 'h-lib': 'lib' }, on = new Set();
-      const spy = new IntersectionObserver(es => {
-        es.forEach(e => { const k = mark[e.target.querySelector('h2').id]; if (e.isIntersecting) on.add(k); else on.delete(k); });
-        dock.querySelectorAll('[data-dk]').forEach(b => b.setAttribute('aria-current', String(on.has(b.dataset.dk))));
-      }, { rootMargin: '-40% 0px -50% 0px' });
-      Object.keys(mark).forEach(id => { const h = document.getElementById(id); if (h && h.closest('section')) spy.observe(h.closest('section')); });
     } else document.body.classList.add('hero-in');
   })();
 
@@ -4520,8 +4568,8 @@ function landHas(mask, x, y, dpr) {
   }
   $('#pdBody').addEventListener('click', e => {
     const tm = e.target.closest('#tmap'); if (tm) { closePerson(); openFam(tm.dataset.tmap); openMap(); setMapMode('city'); return; }
-    const tp = e.target.closest('[data-tp]'); if (tp) { const id = tp.dataset.tp; closePerson(); showTreeMode('graph'); revealNode6(id); $('#treeview').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
-    const gk = e.target.closest('[data-gk2]'); if (gk) { closePerson(); setGF(gk.dataset.gk2); $('#tree').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
+    const tp = e.target.closest('[data-tp]'); if (tp) { const id = tp.dataset.tp; closePerson(); showTreeMode('graph'); revealNode6(id); VW.show($('#treeview')).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
+    const gk = e.target.closest('[data-gk2]'); if (gk) { closePerson(); setGF(gk.dataset.gk2); VW.show($('#tree')).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
     const sr = e.target.closest('[data-src]'); if (sr) { showSource6(sr.dataset.src); return; }
   });
   $('#encbody').addEventListener('click', e => {
@@ -4855,28 +4903,11 @@ function landHas(mask, x, y, dpr) {
     const inner = nav.firstElementChild;
     const setBar = () => document.documentElement.style.setProperty('--barh', bar.offsetHeight + 'px');
     setBar(); addEventListener('resize', setBar);
-    secs.forEach(s => {
-      const h = s.querySelector('h2');
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = h.dataset.nav || h.textContent.trim();
-      b.dataset.sec = h.id;
-      b.addEventListener('click', () => {
-        const top = s.getBoundingClientRect().top + scrollY - (nav.offsetHeight + bar.offsetHeight + 14);
-        scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
-      });
-      inner.appendChild(b);
-    });
+    inner.innerHTML = [['story', 'القصة'], ['fams', 'الأسر'], ['research', 'للباحثين']].map(([k, t]) => `<button type="button" data-go="${k}">${t}</button>`).join('');
+    inner.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) VW.go(b.dataset.go); });
     wrap.insertBefore(nav, secs[0]);
-    const setCur = id => inner.querySelectorAll('button').forEach(b => {
-      const on = b.dataset.sec === id;
-      b.setAttribute('aria-current', on ? 'true' : 'false');
-      if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    });
+    if (VW.sync) VW.sync();
     if ('IntersectionObserver' in window) {
-      const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) setCur(e.target.querySelector('h2').id); }),
-        { rootMargin: '-45% 0px -50% 0px' });
-      secs.forEach(s => spy.observe(s));
       if (!reduce) {
         document.documentElement.classList.add('js');
         const shown = new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); o.unobserve(e.target); } }),
@@ -5258,7 +5289,7 @@ function landHas(mask, x, y, dpr) {
 
   /* الأطلس جاهز: تُنفَّذ النقرة التي سبقت اكتمال التحميل (انظر index.html) */
   /* نص الحقل على الشاشة الضيقة أقصر، فلا ينقطع في وسط كلمة */
-  if (matchMedia('(max-width: 719px)').matches) { $('#q').placeholder = 'أسرة أو مدينة'; const a = $('#askHQ'); if (a) a.placeholder = 'اسأل: وين الخزرج في مصر؟'; }
+  if (matchMedia('(max-width: 719px)').matches) { const a = $('#askHQ'); if (a) a.placeholder = 'اسأل: وين الخزرج في مصر؟'; }
   if (window.__atlasGo) window.__atlasGo();
 
   /* بعد الجاهزية: تُجلب البيانات المؤجَّلة، ثم تُرسم الحدود ويُعاد رسم ما يعرض النصوص إن كان ظاهرًا */
