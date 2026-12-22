@@ -174,7 +174,7 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <div class="results" id="results" hidden></div>
   </div>
   <button class="mapbtn cmdkbtn" id="cmdkBtn" type="button" aria-label="بحث شامل" title="بحث شامل (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>بحث شامل</span></button>
-  <button class="mapbtn" id="theme" type="button" aria-label="الوضع الليلي" style="min-width:44px;justify-content:center">◐</button>
+  <button class="mapbtn" id="theme" type="button" aria-label="الوضع الليلي" style="min-width:44px;justify-content:center"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/></svg></button>
   <button class="mapbtn" id="openMap" type="button" aria-label="افتح الخريطة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span>الخريطة</span></button>
 </div></div>
 
@@ -187,8 +187,8 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <p class="lede"><span>أطلس يتتبّع أسر الأنصار من المدينة إلى اليوم، ويبيّن دليل نسب كل أسرة.</span></p>
     <p class="hero-q" id="heroQ">بماذا نبدأ؟</p>
     <div class="doors" id="doors" role="group" aria-labelledby="heroQ">
-      <button type="button" class="door main" id="heroStart" data-door="story"><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></i><b>ابدأ بقصة الأنصار</b><small class="door-dur">٣ دقائق</small></button>
-      <button type="button" class="door" id="heroFams" data-door="fams"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></i><b>أُسر الأنصار</b><small class="door-n" id="doorN">١٦٨ أسرة</small></button>
+      <button type="button" class="door main" id="heroStart" data-door="story"><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></i><b>ابدأ بقصة الأنصار</b><small class="door-dur">3 دقائق</small></button>
+      <button type="button" class="door" id="heroFams" data-door="fams"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></i><b>أُسر الأنصار</b><small class="door-n" id="doorN">168 أسرة</small></button>
       <button type="button" class="door" id="heroMap" data-door="research"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></i><b>للباحثين</b></button>
     </div>
     <form class="ask-h" id="askH" role="search" aria-label="اسأل الأطلس"><label class="ask-hin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.3"/><path d="M12 16.6v.1"/></svg><input id="askHQ" type="search" enterkeyhint="search" placeholder="أو اسأل الأطلس: وين الخزرج في مصر؟" autocomplete="off" aria-label="اسأل الأطلس سؤالًا"><button type="submit" aria-label="اسأل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></label></form>
@@ -206,7 +206,7 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
   </header>
 
   <section class="s7" id="s7" aria-labelledby="h-story">
-    <p class="s7-k">قصة الأنصار · ٣ دقائق</p>
+    <p class="s7-k">قصة الأنصار · 3 دقائق</p>
     <h2 id="h-story" data-nav="قصة الأنصار">من يثرب إلى العالم</h2>
     <p class="s7-lead">من هم الأنصار؟ ولماذا تفرّقت أسرهم في البلدان؟ القصة كلها في سبع محطات.</p>
     <ol class="s7-tl" id="s7tl"></ol>
@@ -257,6 +257,7 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
     <div class="head"><h2 id="h-az">القبائل والبطون</h2><span class="crumb">القبيلة ثم البطن ثم فروعه، في تسلسل واحد.<br>اضغط القبيلة لتتسع، ثم البطن لتقرأ.</span></div>
     <div class="az-bar"><button type="button" id="azBack" hidden>رجوع إلى القبيلتين</button><span class="crumb" id="azCrumb"></span></div>
     <div class="az" id="azCanvas"></div>
+    <div class="az-rest" id="azRest"></div>
   </section>
   <section aria-labelledby="h-wv">
     <div class="head"><h2 id="h-wv">أحاديث الأنصار</h2><span class="crumb">فضائل الأنصار كما جاءت في الحديث.<br>ومع كل حديث معناه بعبارة سهلة.</span></div>
@@ -352,7 +353,7 @@ div.head{flex-direction:column;align-items:stretch;justify-content:flex-start;ga
   <div class="fsh-scrim" data-fx></div>
   <section class="fsh-panel" id="fshPanel" role="dialog" aria-modal="true" aria-labelledby="fshT">
     <div class="fsh-grab" aria-hidden="true"></div>
-    <div class="fsh-top"><nav class="fsh-steps" id="fshSteps" aria-label="الخطوات"><button type="button" data-step="1"><em>١</em>ابحث</button><button type="button" data-step="2"><em>٢</em>رحلتها على الخريطة</button><button type="button" data-step="3"><em>٣</em>دليل نسبها</button></nav><button type="button" class="fsh-x" data-fx aria-label="إغلاق">✕</button></div>
+    <div class="fsh-top"><nav class="fsh-steps" id="fshSteps" aria-label="الخطوات"><button type="button" data-step="1"><em>1</em>ابحث</button><button type="button" data-step="2"><em>2</em>رحلتها على الخريطة</button><button type="button" data-step="3"><em>3</em>دليل نسبها</button></nav><button type="button" class="fsh-x" data-fx aria-label="إغلاق">✕</button></div>
     <div class="fsh-body" id="fshBody">
       <div id="fshFind">
         <h3 class="fsh-h" id="fshT">ابحث في أُسر الأنصار</h3>
