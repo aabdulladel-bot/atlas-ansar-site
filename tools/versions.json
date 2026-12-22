@@ -1,9 +1,11 @@
 {
  "app": [
+  "assets/v/app.304b73cdb95d.js",
   "assets/v/app.893891869b9b.js",
   "assets/v/app.d8d0c60ec868.js"
  ],
  "site": [
+  "assets/v/site.9bfad6e534a5.css",
   "assets/v/site.340612b982ba.css",
   "assets/v/site.282f2597cbe1.css"
  ],
