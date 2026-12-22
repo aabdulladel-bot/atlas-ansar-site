@@ -3539,9 +3539,8 @@ function landHas(mask, x, y, dpr) {
     const d = t.querySelector('details[data-th]');
     if (d) d.addEventListener('toggle', () => { const k = THR_H[f.b][0]; d.querySelector('p').textContent = htext(D.bellies.bellies.find(x => x.name === f.b).hadith.find(x => x.c + ':' + x.no === k)); });
   }
-  /* --- شاركنا ما لديك: لمن لا بطن لها أو لا جدّ مسمّى. لا يظهر حتى تُكتب وجهة الردود هنا (رقم واتساب دوليًّا بلا +، أو بريد) --- */
-  const ASK_TO = { wa: '', mail: '' };
-  const askDemo = () => !!window.__askDemo;
+  /* --- شاركنا ما لديك: لمن لا بطن لها أو لا جدّ مسمّى. وجهة الردود هنا: رقم واتساب دوليًّا بلا +، أو بريد، ويختفي القسم إن خلت الاثنتان --- */
+  const ASK_TO = { wa: '', mail: 'info@alansar-atlas.com' };
   const askNeeds = f => {
     if (f.b) return [];
     if (!f.c) return ['اسم الجدّ من الأنصار الذي تنتسب إليه الأسرة.', f.t ? `البطن الذي تنتسب إليه من ${f.t}.` : 'القبيلة: الأوس أم الخزرج؟ والبطن الذي تنتسب إليه منها.'];
@@ -3549,7 +3548,7 @@ function landHas(mask, x, y, dpr) {
   };
   const ASK_HAVE = ['وثيقة مؤرخة', 'مشجّرة نسب', 'كتاب يذكر الأسرة', 'رواية كبار الأسرة'];
   function famAsk(f) {
-    const N = askNeeds(f); if (!N.length || !(ASK_TO.wa || ASK_TO.mail || askDemo())) return '';
+    const N = askNeeds(f); if (!N.length || !(ASK_TO.wa || ASK_TO.mail)) return '';
     const par = f.par && byId[f.par];
     return `<section class="fas8" aria-labelledby="fasT"><h4 id="fasT">ما الذي ينقص توثيق هذه الأسرة؟</h4>
       <ul>${N.map(n => `<li>${esc(n)}</li>`).join('')}</ul>${par ? `<p class="fas-p">هي فرع من ${esc(par.n)}، وما يصلنا يفيد الأصل وفروعه.</p>` : ''}
@@ -3557,8 +3556,9 @@ function landHas(mask, x, y, dpr) {
         <p class="fas-q" id="fasQ">اختاروا ما لديكم:</p>
         <div class="fas-h" role="group" aria-labelledby="fasQ">${ASK_HAVE.map(h => `<button type="button" aria-pressed="false" data-have="${esc(h)}">${esc(h)}</button>`).join('')}</div>
         <p class="fas-q">رسالتكم جاهزة، وتكملونها بعد فتحها:</p><p class="fas-m" id="fasM"></p>
-        <div class="fas-b">${ASK_TO.wa || askDemo() ? '<button type="button" data-fas="wa">أرسلها بواتساب</button>' : ''}${ASK_TO.mail || askDemo() ? '<button type="button" data-fas="mail">أرسلها بالبريد</button>' : ''}<button type="button" data-fas="copy">انسخ الرسالة</button></div>
+        <div class="fas-b">${ASK_TO.wa ? '<a data-fas="wa" target="_blank" rel="noopener">أرسلها بواتساب</a>' : ''}${ASK_TO.mail ? '<a data-fas="mail">أرسلها بالبريد</a>' : ''}<button type="button" data-fas="copy">انسخ الرسالة</button></div>
         <p class="fas-n" id="fasN" role="status"></p>
+        ${ASK_TO.mail ? `<p>أرفقوا صور الوثائق بالرسالة. وإن لم يُفتح البريد، فانسخوا الرسالة وأرسلوها إلى:<br><bdi class="fas-to" dir="ltr">${esc(ASK_TO.mail)}</bdi></p>` : ''}
         <p class="fas-w">غطّوا أرقام الهويات وبيانات الأحياء قبل الإرسال. ونراجع كل ما يصل قبل إضافته إلى الأطلس.</p>
       </details></section>`;
   }
@@ -3566,18 +3566,18 @@ function landHas(mask, x, y, dpr) {
   function askBind(f) {
     const a = $('#fshCard .fas8'); if (!a) return;
     const have = () => [...a.querySelectorAll('[aria-pressed="true"]')].map(b => b.dataset.have);
-    const paint = () => { $('#fasM').textContent = askMsg(f, have()); }; paint();
+    const paint = () => {
+      const m = askMsg(f, have()), w = a.querySelector('[data-fas="wa"]'), l = a.querySelector('[data-fas="mail"]'); $('#fasM').textContent = m;
+      if (w) w.href = 'https://wa.me/' + ASK_TO.wa + '?text=' + encodeURIComponent(m);
+      if (l) l.href = 'mailto:' + ASK_TO.mail + '?subject=' + encodeURIComponent('معلومة عن أسرة ' + f.n) + '&body=' + encodeURIComponent(m.replace(/\n/g, '\r\n'));
+    };
+    paint();
     a.addEventListener('click', e => {
-      const h = e.target.closest('[data-have]'), b = e.target.closest('[data-fas]'), n = $('#fasN');
+      const h = e.target.closest('[data-have]'), n = $('#fasN');
       if (h) { h.setAttribute('aria-pressed', h.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); paint(); return; }
-      if (!b) return;
-      const m = askMsg(f, have()), k = b.dataset.fas;
-      if (k === 'copy') {
-        const no = () => { n.textContent = 'تعذّر النسخ. حدّد الرسالة أعلاه وانسخها.'; };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(m).then(() => { n.textContent = 'نُسخت الرسالة.'; }, no); else no();
-      } else if (!ASK_TO[k]) n.textContent = `هذا نموذج: هنا تُفتح الرسالة في ${k === 'wa' ? 'واتساب' : 'البريد'} بعد تحديد وجهة الردود.`;
-      else if (k === 'wa') window.open('https://wa.me/' + ASK_TO.wa + '?text=' + encodeURIComponent(m), '_blank', 'noopener');
-      else location.href = 'mailto:' + ASK_TO.mail + '?subject=' + encodeURIComponent('معلومة عن أسرة ' + f.n) + '&body=' + encodeURIComponent(m);
+      if (!e.target.closest('[data-fas="copy"]')) return;
+      const no = () => { n.textContent = 'تعذّر النسخ. حدّد الرسالة أعلاه وانسخها.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(askMsg(f, have())).then(() => { n.textContent = 'نُسخت الرسالة.'; }, no); else no();
     });
   }
   function fshCard(fid) {

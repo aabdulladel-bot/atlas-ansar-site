@@ -1549,6 +1549,8 @@ body[data-room="tree"] .wrap > [data-room]:not([data-room="tree"]), body[data-ro
 .fas-h button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 700; }
 .fas8 .fas-m { padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
 .fas-b { margin-top: 12px; }
-.fas-b button { flex: 1 1 140px; min-height: 46px; padding: 6px 14px; border: 1px solid var(--accent); border-radius: 99px; background: none; color: var(--accent); font: 700 15px var(--f-body); cursor: pointer; }
-.fas-b button:first-child { background: var(--accent); color: var(--surface); }
+.fas-b button, .fas-b a { flex: 1 1 140px; min-height: 46px; padding: 6px 14px; border: 1px solid var(--accent); border-radius: 99px; background: none; color: var(--accent); font: 700 15px var(--f-body); cursor: pointer; }
+.fas-b > :first-child { background: var(--accent); color: var(--surface); }
 .fas8 .fas-n:not(:empty) { color: var(--accent); font-weight: 700; }
+.fas-b a { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.fas-to { font-weight: 700; color: var(--accent); user-select: all; overflow-wrap: anywhere; }
