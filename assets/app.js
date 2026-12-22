@@ -835,7 +835,7 @@ function landHas(mask, x, y, dpr) {
     'مصدر مدوّن': 'الانتساب مذكور في مصدر مدوّن، دون جد مسمّى في رواية الأسرة.',
     'وثيقة أسرية مؤرخة': 'بيد الأسرة وثيقة مؤرخة تثبت الانتساب.',
     'جد مسمّى في رواية الأسرة': 'رواية الأسرة تسمّي جدًا أنصاريًا، ولا يرد فيها نفي صريح.',
-    'فرع من أسرة مقبولة': 'فرع متصل بأسرة ثابتة النسبة، فيتبعها.',
+    'فرع من أسرة مقبولة': 'فرع متصل بأسرة في الأطلس، ودليله دليل أسرته الأم.',
     'رواية متوارثة عن تدوين قديم': 'رواية متوارثة، ويعود تدوينها إلى زمن قديم.',
     'رواية منقولة': 'ينقلها كتاب عن كتاب، ولا يرد فيها جد مسمّى.',
     'نسبة أنصارية عامة': 'تُنسب إلى الأنصار دون جد أو مصدر قديم يبيّنها، فتبقى مجردة.',
@@ -2519,7 +2519,7 @@ function landHas(mask, x, y, dpr) {
       'مصدر مدوّن': 'حسب مصدر مدوّن',
       'وثيقة أسرية مؤرخة': 'بوثيقة أسرية مؤرخة',
       'جد مسمّى في رواية الأسرة': 'حسب رواية الأسرة، وفيها جدّ مسمّى',
-      'فرع من أسرة مقبولة': 'فرع متصل بأسرة ثابتة النسبة',
+      'فرع من أسرة مقبولة': 'فرع متصل بأسرة في الأطلس، ودليله دليل أسرته الأم',
       'رواية متوارثة عن تدوين قديم': 'حسب رواية متوارثة عن تدوين قديم',
       'رواية منقولة': 'حسب رواية منقولة',
       'نسبة أنصارية عامة': 'نسبة عامة بلا جد أو مصدر يبيّنها',
@@ -3334,12 +3334,20 @@ function landHas(mask, x, y, dpr) {
     if (/وثيقة/.test(bs)) return { c: 'ev-doc', l: 'ثابتة بوثيقة', r: 0, d: 'نسبها ثابت بوثيقة أسرية مؤرخة.' };
     if (/مصدر مدوّن|مصادر قديمة/.test(bs)) return { c: 'ev-book', l: 'مذكورة في كتاب', r: 1, d: 'نسبها مذكور في مصدر مدوّن.' };
     if (/رواية الأسرة/.test(bs)) return { c: 'ev-oral', l: 'بحسب رواية الأسرة', r: 2, d: 'تذكر الأسرة جدًّا مسمّى من الأنصار، ونسبها قائم على روايتها.' };
-    if (/فرع من/.test(bs)) return { c: 'ev-oral', l: 'فرع من أسرة ثابتة', r: 3, d: 'هي فرع من أسرة أنصارية مذكورة في الأطلس.' };
+    if (/فرع من/.test(bs)) return { c: 'ev-oral', l: 'فرع من أسرة في الأطلس', r: 3, d: 'هي فرع من أسرة أنصارية مذكورة في الأطلس.' };
     if (/رواية/.test(bs)) return { c: 'ev-oral', l: 'رواية منقولة', r: 4, d: 'نسبها قائم على رواية منقولة.' };
     if (/عامة/.test(bs)) return { c: 'ev-oral', l: 'نسبة عامة تحتاج تفصيلًا', r: 5, d: 'تُنسب إلى الأنصار نسبة عامة، بلا جدّ أو بطن محدد بعد.' };
     return { c: 'ev-oral', l: bs || 'لم يُذكر الدليل', r: 6, d: '' };
   }
-  const evBadge = f => { const v = EVOf(f.bs); return `<span class="evb ${v.c}"><i></i>${esc(v.l)}</span>`; };
+  /* الفرع يتبع دليل أسرته الأم، فيُقال على ماذا تقوم: وثيقة أو مصدر، أو روايتها */
+  function rootFam8(f) { const seen = new Set(); while (f && f.par && byId[f.par] && EVOf(f.bs).r === 3 && !seen.has(f.id)) { seen.add(f.id); f = byId[f.par]; } return f; }
+  function EVF(f) {
+    const v = EVOf(f.bs); if (v.r !== 3) return v;
+    const m = rootFam8(f), r = EVOf(m.bs).r;
+    return r <= 1 ? { ...v, k: 'doc', l: 'فرع من أسرة موثّقة', d: `هي فرع من «${m.n}»، ونسب الأسرة الأم ${r ? 'مذكور في مصدر مدوّن' : 'ثابت بوثيقة أسرية مؤرخة'}.` }
+      : { ...v, k: 'oral', l: 'فرع من أسرة على روايتها', d: `هي فرع من «${m.n}»، ونسب الأسرة الأم قائم على روايتها.` };
+  }
+  const evBadge = f => { const v = EVF(f); return `<span class="evb ${v.c}"><i></i>${esc(v.l)}</span>`; };
   const nowPlaces = f => { const seen = new Set(); return f.s.filter(s => s.k === 'معاصر').map(s => s.b || s.p).filter(x => x && !seen.has(x) && seen.add(x)); };
   const placesTxt = L => L.length <= 3 ? L.join('، ') : L.slice(0, 2).join('، ') + ` و${AR(L.length - 2)} غيرها`;
 
@@ -3486,7 +3494,7 @@ function landHas(mask, x, y, dpr) {
   function fshCard(fid) {
     const f = byId[fid]; if (!f) return;
     FS.f = f; FS.step = 2; FS.img = null;
-    const ev = EVOf(f.bs), [o1, o2] = famFrom(f), [t1, t2] = famTo(f), BS = bellySpread(f);
+    const ev = EVF(f), [o1, o2] = famFrom(f), [t1, t2] = famTo(f), BS = bellySpread(f);
     const kids = D.fams.filter(x => x.par === f.id), parent = f.par && byId[f.par];
     const gs = f.gs && f.gs !== 'مدوّنات ووثائق تاريخية عن الأسرة.' ? f.gs : '';
     const why = [ev.d, f.bn, gs].filter(Boolean).filter((x, i, A) => A.indexOf(x) === i).join(' ');
@@ -3572,7 +3580,7 @@ function landHas(mask, x, y, dpr) {
         if (f.c) { x.fillStyle = '#b9cdc6'; fitFont('الجدّ المذكور: ' + f.c, 940, 34, FB, 400); x.fillText('الجدّ المذكور: ' + f.c, W - 70, 420); }
         const [o1] = famFrom(f), [t1] = famTo(f), route = t1 ? `${o1} ← ${t1}` : o1;
         x.fillStyle = '#eef6f2'; fitFont(route, 940, 40, FB, 700); x.fillText(route, W - 70, 1040);
-        const ev = EVOf(f.bs);
+        const ev = EVF(f);
         x.font = `700 34px ${FB}`; const ew = x.measureText(ev.l).width + 60;
         x.fillStyle = 'rgba(228,187,98,.16)'; x.beginPath(); if (x.roundRect) x.roundRect(W - 70 - ew, 1092, ew, 64, 32); else x.rect(W - 70 - ew, 1092, ew, 64); x.fill();
         x.fillStyle = '#e4bb62'; x.fillText(ev.l, W - 100, 1136);
@@ -3582,6 +3590,47 @@ function landHas(mask, x, y, dpr) {
       } catch (e) { rej(e); }
     });
   }
+
+  /* --- ميزان الدليل: نقطة لكل أسرة، مجموعة بنوع دليلها. لون واحد للجميع، فلا يُقرأ حكمًا --- */
+  (function scaleInit() {
+    const box = $('#evs'); if (!box) return;
+    const G = [
+      ['وثيقة أسرية مؤرخة', 'تملك الأسرة وثيقة مؤرخة لم تُنشر بعد.'],
+      ['موثّقة في مصدر مدوّن', 'يذكر نسبها كتاب أو مدوّنة.'],
+      ['فرع من أسرة موثّقة في الأطلس', 'لأسرتها الأم وثيقة أو مصدر مدوّن.'],
+      ['فرع من أسرة قائمة على روايتها', 'أسرتها الأم في الأطلس بحسب روايتها.'],
+      ['رواية الأسرة، وفيها جدّ مسمّى', 'تنقل الأسرة نسبها إلى جدّ أنصاري بعينه.'],
+      ['رواية منقولة أو نسبة عامة', 'تُنسب إلى الأنصار، ولم يصل تفصيل أكثر.'],
+    ].map(g => ({ t: g[0], d: g[1], L: [] }));
+    D.fams.forEach(f => { const v = EVF(f); G[v.r <= 1 ? v.r : v.r === 3 ? (v.k === 'doc' ? 2 : 3) : v.r === 2 ? 4 : 5].L.push(f); });
+    const q = G[1].L.filter(f => /^الشاهد/.test(f.bn || '')).length;
+    if (q) G[1].d += ` وفي ${AR(q)} منها ملاحظة على الشاهد، تجدها في بطاقة الأسرة.`;
+    box.innerHTML = G.map((g, i) => `<div class="evs-g" data-eg="${i}"><div class="evs-t"><h3 id="evsT${i}">${g.t}</h3><b>${AR(g.L.length)}</b><p>${g.d}</p><button type="button" class="evs-n" aria-expanded="false" aria-controls="evsL${i}">اعرض الأسماء</button></div>
+      <div class="evs-l" id="evsL${i}" role="group" aria-labelledby="evsT${i}">${g.L.map((f, j) => `<button type="button" data-ef="${esc(f.id)}" tabindex="${j ? -1 : 0}" aria-label="${esc(f.n)}"><i aria-hidden="true"></i><span>${esc(f.n)}</span></button>`).join('')}</div></div>`).join('');
+    const tip = $('#evsTip');
+    const tipOn = b => {
+      if (b.closest('.evs-l').classList.contains('names')) { tip.hidden = true; return; }
+      const f = byId[b.dataset.ef], r = b.getBoundingClientRect(), R = box.getBoundingClientRect();
+      tip.innerHTML = `<b>${esc(f.n)}</b>${f.b || f.t ? `<small>${esc([f.t, f.b].filter(Boolean).join(' · '))}</small>` : ''}`; tip.hidden = false;
+      const w = tip.offsetWidth, x = Math.max(0, Math.min(R.width - w, r.left - R.left + r.width / 2 - w / 2));
+      tip.style.left = x + 'px'; tip.style.top = (r.top - R.top - tip.offsetHeight - 4 + box.offsetTop) + 'px';
+    };
+    box.addEventListener('pointerover', e => { const b = e.pointerType !== 'touch' && e.target.closest('[data-ef]'); if (b) tipOn(b); });
+    box.addEventListener('pointerleave', () => { tip.hidden = true; });
+    box.addEventListener('focusin', e => { const b = e.target.closest('[data-ef]'); if (b && b.matches(':focus-visible')) tipOn(b); else tip.hidden = true; });
+    box.addEventListener('focusout', () => { tip.hidden = true; });
+    box.addEventListener('keydown', e => {
+      const b = e.target.closest('[data-ef]'), s = { ArrowLeft: 1, ArrowDown: 1, ArrowRight: -1, ArrowUp: -1 }[e.key]; if (!b || !s) return;
+      const L = [...b.parentNode.children], n = L[L.indexOf(b) + s]; e.preventDefault(); if (!n) return;
+      b.tabIndex = -1; n.tabIndex = 0; n.focus();
+    });
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-ef]'); if (b) { tip.hidden = true; fshOpen(b.dataset.ef); return; }
+      const n = e.target.closest('.evs-n'); if (!n) return;
+      const on = n.getAttribute('aria-expanded') !== 'true'; n.setAttribute('aria-expanded', String(on)); n.textContent = on ? 'اعرض النقاط' : 'اعرض الأسماء';
+      n.closest('.evs-g').querySelector('.evs-l').classList.toggle('names', on);
+    });
+  })();
 
   /* --- باب الأسر، وفهرس الباحثين، والباب التالي --- */
   (function viewsInit() {
@@ -3877,7 +3926,7 @@ function landHas(mask, x, y, dpr) {
     F.forEach(f => { const r = EVOf(f.bs).r; if (r <= 1) n.s++; else if (r === 3) n.br++; else n.o++; });
     const parts = [];
     if (n.s) parts.push(`بوثيقة أو كتاب: ${AR(n.s)}`);
-    if (n.br) parts.push(`فرع من أسرة ثابتة: ${AR(n.br)}`);
+    if (n.br) parts.push(`فرع من أسرة في الأطلس: ${AR(n.br)}`);
     if (n.o) parts.push(`بحسب رواية الأسرة: ${AR(n.o)}`);
     return parts.length ? 'دليل النسب · ' + parts.join(' · ') : '';
   }
@@ -3908,7 +3957,7 @@ function landHas(mask, x, y, dpr) {
       return { title: 'وقعة الحرّة (63هـ)', lead: 'في ذي الحجة سنة 63هـ دخل جيش يزيد المدينة. قاد عبد الله بن حنظلة الأنصار، فقدّم أبناءه واحدًا بعد واحد حتى قُتلوا، ثم قُتل. وعدّ خليفة بن خياط من قتلى الأنصار مئة وثلاثة وسبعين رجلًا.', note: n ? `ويصنّف الأطلس خروج ${AKN(n)} من المدينة ضمن «حركة الحرّة».` : '', acts: [['story:4', 'شاهد محطة «الحرّة»']] };
     }
     if (plain && !P.t.length && has(/(كيف|وش|ايش|ما) .*(عرفتم|تعرفون|تثبتون|تتحققون|دليل|الادله|اثبات)|(ما|وش) (هو )?(ال)?دليل/)) {
-      const m = new Map(); D.fams.forEach(f => { const l = EVOf(f.bs).l; m.set(l, (m.get(l) || 0) + 1); });
+      const m = new Map(); D.fams.forEach(f => { const l = EVF(f).l; m.set(l, (m.get(l) || 0) + 1); });
       return { title: 'كيف نعرف نسب الأسرة؟', lead: 'لكل أسرة في الأطلس دليل نسب، ونقول بوضوح نوعه: وثيقة أسرية مؤرخة، أو مصدر مدوّن، أو رواية الأسرة نفسها.', bars: [...m].sort((a, b) => b[1] - a[1]).map(([l, n]) => ({ l, n })), acts: [['fams', 'ابحث عن أسرة وشف دليلها']] };
     }
     if (plain && !P.t.length && has(/(اضيف|اضافه|ضيف|اسجل|تسجيل|انضم).*(اسر|عايل|عائل)|(اسرتي|عايلتي|عائلتي|اسرتنا) (مو|ليست|غير|مب|ما هي) موجود/))
@@ -3989,7 +4038,7 @@ function landHas(mask, x, y, dpr) {
     } else if (r.kind === 'fam') {
       const f = r.F[0];
       if (r.F.length === 1) {
-        const now = nowPlaces(f), v = EVOf(f.bs);
+        const now = nowPlaces(f), v = EVF(f);
         const lin = [f.t ? 'من ' + f.t : '', f.b ? akBeni(f.b) : '', f.c ? 'تنتسب إلى ' + akGen(f.c) : ''].filter(Boolean).join('، ');
         const sent = [lin ? lin + '.' : 'أسرة أنصارية لم يُسمَّ بطنها بعد.', now.length ? `تسكن اليوم ${placesTxt(now)}.` : ''].filter(Boolean).join(' ');
         h = `<h4 class="ak-t">${esc(f.n)}</h4><p class="ak-lead">${esc(sent)}</p><p class="ak-note">${evBadge(f)} ${esc(v.d)}</p><div class="ak-acts">${akBtn(['fam:' + f.id, 'رحلتها ودليل نسبها'], true)}${akBtn(['share', 'انسخ رابط الجواب'])}</div>`;
