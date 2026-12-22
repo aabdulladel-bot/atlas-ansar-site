@@ -2620,7 +2620,9 @@ function landHas(mask, x, y, dpr) {
     }
     addEventListener('resize', () => { if (cur) { CTX = size(); draw(1); } });
 
+    let cur8 = null;
     function show(f) {
+      cur8 = f;
       const pts = journeyOf(f);
       const steps = pts.map(p => `<li><b>${esc(KIND[p.k] || p.k)}</b><span>${esc(p.n)}</span></li>`).join('');
       let note;
@@ -2633,7 +2635,7 @@ function landHas(mask, x, y, dpr) {
         <p class="fj-basis"><b>الإثبات:</b> ${esc(basisOf(f))}${f.dis ? '. اختُلف في نسبها بين المصادر' : ''}.</p>
         ${pts.length ? `<ol class="fj-steps">${steps}</ol>` : ''}
         ${note}
-        <div class="fj-acts"><button type="button" data-fj="card">افتح البطاقة</button>${pts.length >= 2 ? '<button type="button" class="primary" data-fj="img">صدّر صورة الرحلة</button>' : ''}</div></article>`;
+        <div class="fj-acts"><button type="button" data-fj="card">افتح البطاقة</button>${pts.length < 2 && bellySpread(f) ? '<button type="button" class="primary" data-fj="belly">انتشار بطنها على الخريطة</button>' : ''}${pts.length >= 2 ? '<button type="button" class="primary" data-fj="img">صدّر صورة الرحلة</button>' : ''}</div></article>`;
       if (pts.length) play(f, pts);
       else { stage.hidden = true; cur = null; }
     }
@@ -2648,6 +2650,7 @@ function landHas(mask, x, y, dpr) {
     go.addEventListener('click', search);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
 
+    out.addEventListener('click', e => { if (e.target.closest('[data-fj="belly"]') && cur8) fshOpen(cur8.id); });
     /* صورة الرحلة: الخريطة واسم الأسرة ودرجة إثباتها، بلا ادعاء يتجاوز ما في بطاقتها */
     function exportImg(f, pts) {
       const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -3456,12 +3459,34 @@ function landHas(mask, x, y, dpr) {
       ${mid}<circle cx="${a[0]}" cy="${a[1]}" r="${10 * k}" fill="#e4bb62" opacity=".2"/><circle cx="${a[0]}" cy="${a[1]}" r="${3.6 * k}" fill="#e4bb62"/>
       <circle cx="${b[0]}" cy="${b[1]}" r="${11 * k}" fill="#5fd3b8" opacity=".22"/><circle cx="${b[0]}" cy="${b[1]}" r="${4 * k}" fill="#5fd3b8"/></svg>`;
   }
+  /* أسرة لا طريق معلومًا لها: تعرض الخريطة مواضع أسر بطنها، ويُكتب صراحةً أنها ليست رحلة الأسرة نفسها */
+  const gen8 = b => String(b).replace(/^بنو /, 'بني ');
+  function bellySpread(f) {
+    const P = routePts(f);
+    /* مواضع متلاصقة على الخريطة لا يظهر بينها طريق */
+    if (!f.b || P.some(a => P.some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) >= 6))) return null;
+    const M = new Map(), fams = D.fams.filter(x => x !== f && x.b === f.b && x.s.some(q => q.x != null));
+    fams.forEach(x => { const now = x.s.filter(q => q.k === 'معاصر'); (now.length ? now : x.s).forEach(q => { if (q.x != null) M.set(Math.round(q.x) + ',' + Math.round(q.y), [q.x, q.y]); }); });
+    return M.size >= 3 && MED_PT ? { b: f.b, n: fams.length, pts: [...M.values()] } : null;
+  }
+  function spreadSVG(f, B) {
+    const own = routePts(f).pop(), many = f.s.filter(q => q.x != null).length > 1;
+    const say = !own ? 'لم يُذكر لهذه الأسرة موضع مرسوم بعد.' : Math.hypot(own[0] - MED_PT[0], own[1] - MED_PT[1]) < 1 ? 'المعلوم من مواضع هذه الأسرة على الخريطة المدينة المنورة وحدها.' : many ? 'مواضع هذه الأسرة متقاربة، وتجمعها النقطة البيضاء.' : 'المعلوم عن هذه الأسرة موضع واحد على الخريطة، وهو النقطة البيضاء.';
+    const vb = fit([MED_PT, ...B.pts, ...(own ? [own] : [])], 26, 110, 2.1), k = vb[2] / 360, m = MED_PT;
+    return `<svg class="fk-map" viewBox="${vb.map(v => v.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="مواضع أسر ${esc(gen8(B.b))} على الخريطة">
+      <path d="${D.land}" fill="rgba(159,216,198,.10)" stroke="rgba(159,216,198,.28)" stroke-width="${0.6 * k}"/>
+      ${B.pts.map(p => `<path d="${curve([m, p])}" fill="none" stroke="#5fd3b8" stroke-opacity=".38" stroke-width="${1 * k}"/>`).join('')}
+      ${B.pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${2.8 * k}" fill="#5fd3b8"/>`).join('')}
+      <circle cx="${m[0]}" cy="${m[1]}" r="${10 * k}" fill="#e4bb62" opacity=".2"/><circle cx="${m[0]}" cy="${m[1]}" r="${3.8 * k}" fill="#e4bb62"/>
+      ${own ? `<circle cx="${own[0]}" cy="${own[1]}" r="${7.5 * k}" fill="none" stroke="#fff" stroke-width="${1.6 * k}"/><circle cx="${own[0]}" cy="${own[1]}" r="${3.4 * k}" fill="#fff"/>` : ''}</svg>
+      <p class="fk-bj"><b>انتشار ${esc(gen8(B.b))}</b> ${say} والنقاط الخضراء مواضع أسر أخرى من بطنها (${B.n})، وليست طريق الأسرة نفسها.</p>`;
+  }
   function famFrom(f) { return f.o && f.o.p ? [f.o.p, 'الأصل'] : ['المدينة', 'منطلق الأنصار']; }
   function famTo(f) { const L = nowPlaces(f); return L.length ? [placesTxt(L), 'اليوم'] : ['', '']; }
   function fshCard(fid) {
     const f = byId[fid]; if (!f) return;
     FS.f = f; FS.step = 2; FS.img = null;
-    const ev = EVOf(f.bs), [o1, o2] = famFrom(f), [t1, t2] = famTo(f);
+    const ev = EVOf(f.bs), [o1, o2] = famFrom(f), [t1, t2] = famTo(f), BS = bellySpread(f);
     const kids = D.fams.filter(x => x.par === f.id), parent = f.par && byId[f.par];
     const gs = f.gs && f.gs !== 'مدوّنات ووثائق تاريخية عن الأسرة.' ? f.gs : '';
     const why = [ev.d, f.bn, gs].filter(Boolean).filter((x, i, A) => A.indexOf(x) === i).join(' ');
@@ -3472,7 +3497,7 @@ function landHas(mask, x, y, dpr) {
         <span class="fk-tb">${esc([f.t, f.b, f.sub].filter(Boolean).join(' · ') || 'الأنصار')}</span>
         <h3 id="fkName" tabindex="-1">${esc(f.n)}</h3>
         ${f.c ? `<span class="fk-anc">الجدّ المذكور: ${esc(f.c)}</span>` : ''}
-        ${famMapSVG(f)}
+        ${BS ? spreadSVG(f, BS) : famMapSVG(f)}
         <div class="fk-route"><span><b>${esc(o1)}</b>${esc(o2)}</span><span class="ln" aria-hidden="true"></span><span>${t1 ? `<b>${esc(t1)}</b>${esc(t2)}` : '<b>اليوم</b>بالتواصل مع الأسرة'}</span></div>
         <div class="fk-ev">${evBadge(f)}<br><b>كيف عرفنا؟</b> ${esc(why || 'لم يُذكر تفصيل الدليل بعد.')}${f.dis ? ' <b>تنبيه:</b> اختُلف في نسبها بين المصادر.' : ''}</div>
       </article>
@@ -3520,16 +3545,22 @@ function landHas(mask, x, y, dpr) {
         const x = c.getContext('2d'); if (!x || !c.toBlob) { rej(); return; }
         const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0f2a23'); g.addColorStop(1, '#06100d');
         x.fillStyle = g; x.fillRect(0, 0, W, H);
-        const R = { x: 60, y: 520, w: 960, h: 440 }, pts = famRoute(f);
+        const R = { x: 60, y: 520, w: 960, h: 440 }, BS = bellySpread(f), own = BS && routePts(f).pop(), pts = BS ? [MED_PT, ...BS.pts, ...(own ? [own] : [])] : famRoute(f);
         if (pts.length && typeof Path2D !== 'undefined') {
           const vb = fit(pts, 30, 120, R.w / R.h), sc = R.w / vb[2];
           x.save(); x.beginPath(); x.rect(R.x, R.y, R.w, R.h); x.clip();
           x.setTransform(sc, 0, 0, sc, R.x - vb[0] * sc, R.y - vb[1] * sc);
           x.fillStyle = 'rgba(159,216,198,.12)'; x.strokeStyle = 'rgba(159,216,198,.3)'; x.lineWidth = 1.2 / sc;
           const land = new Path2D(D.land); x.fill(land); x.stroke(land);
-          x.setLineDash([16 / sc, 12 / sc]); x.lineCap = 'round'; x.strokeStyle = '#e4bb62'; x.lineWidth = 6 / sc; x.stroke(new Path2D(curve(pts))); x.setLineDash([]);
           const dot = (p, col, r) => { x.globalAlpha = .25; x.fillStyle = col; x.beginPath(); x.arc(p[0], p[1], r * 2.6 / sc, 0, 6.2832); x.fill(); x.globalAlpha = 1; x.beginPath(); x.arc(p[0], p[1], r / sc, 0, 6.2832); x.fill(); };
-          dot(pts[0], '#e4bb62', 11); dot(pts[pts.length - 1], '#5fd3b8', 12);
+          x.lineCap = 'round';
+          if (BS) {
+            x.strokeStyle = 'rgba(95,211,184,.4)'; x.lineWidth = 3 / sc; BS.pts.forEach(p => x.stroke(new Path2D(curve([MED_PT, p]))));
+            BS.pts.forEach(p => dot(p, '#5fd3b8', 8)); dot(MED_PT, '#e4bb62', 11); if (own) dot(own, '#ffffff', 11);
+          } else {
+            x.setLineDash([16 / sc, 12 / sc]); x.strokeStyle = '#e4bb62'; x.lineWidth = 6 / sc; x.stroke(new Path2D(curve(pts))); x.setLineDash([]);
+            dot(pts[0], '#e4bb62', 11); dot(pts[pts.length - 1], '#5fd3b8', 12);
+          }
           x.restore();
         }
         const FD = 'ThmDisplay, "Reem Kufi", Amiri, serif', FB = 'ThmSans, Almarai, sans-serif';
@@ -3545,7 +3576,7 @@ function landHas(mask, x, y, dpr) {
         x.font = `700 34px ${FB}`; const ew = x.measureText(ev.l).width + 60;
         x.fillStyle = 'rgba(228,187,98,.16)'; x.beginPath(); if (x.roundRect) x.roundRect(W - 70 - ew, 1092, ew, 64, 32); else x.rect(W - 70 - ew, 1092, ew, 64); x.fill();
         x.fillStyle = '#e4bb62'; x.fillText(ev.l, W - 100, 1136);
-        x.fillStyle = '#9fe0cf'; x.font = `500 30px ${FB}`; x.fillText('رحلة الأسرة ودليل نسبها في الأطلس', W - 70, 1260);
+        x.fillStyle = '#9fe0cf'; x.font = `500 30px ${FB}`; x.fillText(BS ? 'الخريطة: انتشار ' + gen8(BS.b) + '، لا طريق الأسرة نفسها' : 'رحلة الأسرة ودليل نسبها في الأطلس', W - 70, 1260);
         x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#5fd3b8'; x.font = `700 30px ${FB}`; x.fillText(location.host || 'alansar-atlas.com', 70, 1260);
         c.toBlob(b => b ? res(b) : rej(), 'image/png');
       } catch (e) { rej(e); }
@@ -4194,6 +4225,10 @@ function landHas(mask, x, y, dpr) {
         ctx.globalAlpha = 0.3 + 0.55 * l;
         ctx.beginPath(); ctx.arc(q.xy[0], q.xy[1], 1.9, 0, 6.2832); ctx.fill();
       }
+      // اسم المدينة المنورة محجوز أولًا، وكل اسم بعده يأخذ موضعًا لا يمسّ ما قبله
+      ctx.font = '700 14px ThmDisplay, Reem Kufi, Amiri, sans-serif';
+      const mw = ctx.measureText('المدينة المنورة').width + 8;
+      const labs = [W >= 720 ? [ox0 - 12 - mw, oy0 - 10, mw + 24, 20] : [ox0 - mw / 2, oy0 - 10, mw, 42]];
       ctx.font = '600 12.5px ThmDisplay, Reem Kufi, Amiri, sans-serif';
       for (const a of arcs) {
         const u = Math.max(0, Math.min(1, (t - a.at) / 2.4));
@@ -4206,13 +4241,10 @@ function landHas(mask, x, y, dpr) {
         ctx.globalAlpha = 1; ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(hx, hy, 14, 0, 6.2832); ctx.fill();
         if (u >= 1) {
           const la = Math.max(0, Math.min(1, (t - a.at - 2.4) / 0.6));
-          const w = ctx.measureText(a.k).width;
-          const right = a.to[0] < ox0 && a.to[0] - w - 9 > 6;
           if (!a.big || HS.on) { ctx.globalAlpha = 1; ctx.fillStyle = '#e4bb62'; ctx.beginPath(); ctx.arc(a.to[0], a.to[1], 3.4, 0, 6.2832); ctx.fill(); continue; }
           ctx.globalAlpha = la; ctx.fillStyle = '#e4bb62';
           ctx.beginPath(); ctx.arc(a.to[0], a.to[1], 3.4, 0, 6.2832); ctx.fill();
-          ctx.fillStyle = '#eef6f2'; ctx.textAlign = right ? 'right' : 'left';
-          halo(a.k, a.to[0] + (right ? -8 : 8), a.to[1] + 4);
+          storyLabel(a.k, a.to[0], a.to[1], labs, '#eef6f2');
         }
       }
       const pulse = 0.5 + 0.5 * Math.sin(t * 2.4);
