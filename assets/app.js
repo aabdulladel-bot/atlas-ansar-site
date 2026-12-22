@@ -5332,13 +5332,14 @@ function landHas(mask, x, y, dpr) {
     if ($('#wq') && $('#wq').value.trim()) wahySearch();
   }
   function txLoad(n) {
-    fetch(D.later).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(L => {
+    /* الإعادة تتجاوز ما حفظه المتصفح، فقد يكون المحفوظ ردّ خادم لم تصله النسخة بعد */
+    fetch(D.later, n ? { cache: 'reload' } : {}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(L => {
       const M = L.texts || {}, all = D.wahy.hadith.concat(...D.bellies.bellies.map(b => b.hadith));
       all.forEach(h => { const t = M[h.c + ':' + h.no]; h.text = t == null ? '' : t; });
       if (L.border) D.border = L.border;
       TX.ok = true; txRefresh();
     }).catch(() => {
-      if (n < 3) setTimeout(() => txLoad(n + 1), 1500 * (n + 1));
+      if (n < 7) setTimeout(() => txLoad(n + 1), Math.min(6000, 500 * 1.7 ** n));
       else { TX.fail = true; txRefresh(); }
     });
   }

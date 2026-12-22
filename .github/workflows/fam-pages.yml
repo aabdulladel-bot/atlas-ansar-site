@@ -1,4 +1,4 @@
-# كلما تغيّرت بيانات index.html: تُنقل البيانات المؤجَّلة إلى ملف مستقل، وتُبنى صفحات الأسر، ويُرفع الناتج مع main
+# كلما تغيّرت بيانات index.html أو ملفات الموقع: تُنقل البيانات المؤجَّلة إلى ملف مستقل، وتُنسخ الملفات ببصمتها، وتُبنى صفحات الأسر، ويُرفع الناتج مع main
 name: fam-pages
 
 on:
@@ -7,8 +7,10 @@ on:
     paths:
       - index.html
       - assets/site.css
+      - assets/app.js
       - tools/build_pages.py
       - tools/split_data.py
+      - tools/stamp_assets.py
   workflow_dispatch:
 
 permissions:
@@ -28,11 +30,13 @@ jobs:
           python-version: '3.12'
       - name: Move deferred data out of the page
         run: python3 tools/split_data.py
+      - name: Stamp the page's own copies of app.js and site.css
+        run: python3 tools/stamp_assets.py
       - name: Build family pages
         run: python3 tools/build_pages.py
       - name: Commit if changed
         run: |
-          git add -A index.html fam sitemap.xml robots.txt assets/land.svg assets/later
+          git add -A index.html fam sitemap.xml robots.txt assets/land.svg assets/later assets/v tools/versions.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

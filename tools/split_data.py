@@ -8,10 +8,11 @@
 ويضع مسار الملف في D.later، فيحمّله app.js بعد الجاهزية ويُكمل به البيانات.
 أحاديث D.wahy.featured تبقى في الصفحة لأن واجهة «أبرز ما ورد» ترسمها عند الفتح.
 
+الملفات السابقة يحتفظ stamp_assets.py بآخرها ويحذف ما قبله.
+
 يُشغَّل بعد كل تعديل على البيانات (ويشغّله سير fam-pages تلقائيًا):  python3 tools/split_data.py
 إن عادت هذه الحقول داخل index.html (من أداة تكتب البيانات كاملة) نُقلت من جديد، والتشغيل مرتين لا يغيّر شيئًا.
 """
-import glob
 import hashlib
 import json
 import os
@@ -69,10 +70,6 @@ def main():
         with open(full, 'w', encoding='utf8') as fh:
             fh.write(body)
         changed += 1
-    for f in glob.glob(os.path.join(ROOT, 'assets/later/*.json')):
-        if os.path.abspath(f) != os.path.abspath(full):
-            os.remove(f)
-            changed += 1
 
     D['later'] = rel
     new = dumps(D)
