@@ -1534,3 +1534,21 @@ body[data-room="tree"] .wrap > [data-room]:not([data-room="tree"]), body[data-ro
 .thr .thr-s { color: var(--muted); font-size: 14px; }
 .thr li > button, .thr li summary { display: inline-flex; align-items: center; min-height: 40px; padding: 4px 0; border: 0; background: none; color: var(--accent); font-size: 14.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; list-style: none; }
 @media (prefers-reduced-motion: reduce) { .thr > summary i { transition: none; } }
+/* شاركنا ما لديك */
+.fas8 { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 22px; background: var(--raise); color: var(--ink); }
+.fas8 h4 { margin: 0; font: 700 19px/1.45 var(--f-display); }
+.fas8 ul { margin: 8px 0 0; padding: 0 20px 0 0; font-size: 15.5px; line-height: 1.8; }
+.fas8 li::marker { color: var(--gold); }
+.fas8 p { margin: 6px 0 0; font-size: 15px; line-height: 1.75; }
+.fas8 .fas-p, .fas8 .fas-w { color: var(--muted); font-size: 14.5px; }
+.fas8 summary { display: flex; align-items: center; justify-content: center; min-height: 46px; margin-top: 14px; border: 1px solid var(--accent); border-radius: 99px; color: var(--accent); font: 700 15.5px var(--f-body); cursor: pointer; list-style: none; }
+.fas8 summary::-webkit-details-marker { display: none; }
+.fas8 .fas-q { margin-top: 16px; font-weight: 700; }
+.fas-h, .fas-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.fas-h button { min-height: 44px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink); font: 500 15px var(--f-body); cursor: pointer; }
+.fas-h button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 700; }
+.fas8 .fas-m { padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
+.fas-b { margin-top: 12px; }
+.fas-b button { flex: 1 1 140px; min-height: 46px; padding: 6px 14px; border: 1px solid var(--accent); border-radius: 99px; background: none; color: var(--accent); font: 700 15px var(--f-body); cursor: pointer; }
+.fas-b button:first-child { background: var(--accent); color: var(--surface); }
+.fas8 .fas-n:not(:empty) { color: var(--accent); font-weight: 700; }

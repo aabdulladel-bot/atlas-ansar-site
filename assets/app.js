@@ -3539,6 +3539,47 @@ function landHas(mask, x, y, dpr) {
     const d = t.querySelector('details[data-th]');
     if (d) d.addEventListener('toggle', () => { const k = THR_H[f.b][0]; d.querySelector('p').textContent = htext(D.bellies.bellies.find(x => x.name === f.b).hadith.find(x => x.c + ':' + x.no === k)); });
   }
+  /* --- شاركنا ما لديك: لمن لا بطن لها أو لا جدّ مسمّى. لا يظهر حتى تُكتب وجهة الردود هنا (رقم واتساب دوليًّا بلا +، أو بريد) --- */
+  const ASK_TO = { wa: '', mail: '' };
+  const askDemo = () => !!window.__askDemo;
+  const askNeeds = f => {
+    if (f.b) return [];
+    if (!f.c) return ['اسم الجدّ من الأنصار الذي تنتسب إليه الأسرة.', f.t ? `البطن الذي تنتسب إليه من ${f.t}.` : 'القبيلة: الأوس أم الخزرج؟ والبطن الذي تنتسب إليه منها.'];
+    return THR_C[f.c] ? [`سلسلة النسب التي تصل الأسرة بجدّها المذكور ${f.c}.`] : [`من هو جدّها المذكور «${f.c.split(' (')[0]}»؟ اسمه كاملًا، وبطنه${f.t ? ` من ${f.t}` : ''}.`];
+  };
+  const ASK_HAVE = ['وثيقة مؤرخة', 'مشجّرة نسب', 'كتاب يذكر الأسرة', 'رواية كبار الأسرة'];
+  function famAsk(f) {
+    const N = askNeeds(f); if (!N.length || !(ASK_TO.wa || ASK_TO.mail || askDemo())) return '';
+    const par = f.par && byId[f.par];
+    return `<section class="fas8" aria-labelledby="fasT"><h4 id="fasT">ما الذي ينقص توثيق هذه الأسرة؟</h4>
+      <ul>${N.map(n => `<li>${esc(n)}</li>`).join('')}</ul>${par ? `<p class="fas-p">هي فرع من ${esc(par.n)}، وما يصلنا يفيد الأصل وفروعه.</p>` : ''}
+      <details><summary>شاركونا ما لديكم</summary>
+        <p class="fas-q" id="fasQ">اختاروا ما لديكم:</p>
+        <div class="fas-h" role="group" aria-labelledby="fasQ">${ASK_HAVE.map(h => `<button type="button" aria-pressed="false" data-have="${esc(h)}">${esc(h)}</button>`).join('')}</div>
+        <p class="fas-q">رسالتكم جاهزة، وتكملونها بعد فتحها:</p><p class="fas-m" id="fasM"></p>
+        <div class="fas-b">${ASK_TO.wa || askDemo() ? '<button type="button" data-fas="wa">أرسلها بواتساب</button>' : ''}${ASK_TO.mail || askDemo() ? '<button type="button" data-fas="mail">أرسلها بالبريد</button>' : ''}<button type="button" data-fas="copy">انسخ الرسالة</button></div>
+        <p class="fas-n" id="fasN" role="status"></p>
+        <p class="fas-w">غطّوا أرقام الهويات وبيانات الأحياء قبل الإرسال. ونراجع كل ما يصل قبل إضافته إلى الأطلس.</p>
+      </details></section>`;
+  }
+  const askMsg = (f, have) => ['السلام عليكم،', `لديّ معلومة عن أسرة «${f.n}» في أطلس الأنصار.`, 'ما ينقص توثيقها: ' + askNeeds(f).join(' '), have.length ? 'لدينا: ' + have.join('، ') + '.' : '', famURL(f), 'التفاصيل: '].filter(Boolean).join('\n');
+  function askBind(f) {
+    const a = $('#fshCard .fas8'); if (!a) return;
+    const have = () => [...a.querySelectorAll('[aria-pressed="true"]')].map(b => b.dataset.have);
+    const paint = () => { $('#fasM').textContent = askMsg(f, have()); }; paint();
+    a.addEventListener('click', e => {
+      const h = e.target.closest('[data-have]'), b = e.target.closest('[data-fas]'), n = $('#fasN');
+      if (h) { h.setAttribute('aria-pressed', h.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); paint(); return; }
+      if (!b) return;
+      const m = askMsg(f, have()), k = b.dataset.fas;
+      if (k === 'copy') {
+        const no = () => { n.textContent = 'تعذّر النسخ. حدّد الرسالة أعلاه وانسخها.'; };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(m).then(() => { n.textContent = 'نُسخت الرسالة.'; }, no); else no();
+      } else if (!ASK_TO[k]) n.textContent = `هذا نموذج: هنا تُفتح الرسالة في ${k === 'wa' ? 'واتساب' : 'البريد'} بعد تحديد وجهة الردود.`;
+      else if (k === 'wa') window.open('https://wa.me/' + ASK_TO.wa + '?text=' + encodeURIComponent(m), '_blank', 'noopener');
+      else location.href = 'mailto:' + ASK_TO.mail + '?subject=' + encodeURIComponent('معلومة عن أسرة ' + f.n) + '&body=' + encodeURIComponent(m);
+    });
+  }
   function fshCard(fid) {
     const f = byId[fid]; if (!f) return;
     FS.f = f; FS.step = 2; FS.img = null;
@@ -3560,13 +3601,14 @@ function landHas(mask, x, y, dpr) {
       <div class="fk-share"><button type="button" id="fkShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>شاركها مع العائلة</button><button type="button" class="sec" id="fkCopy">انسخ الرابط</button></div>
       <p class="fk-note" id="fkNote" aria-live="polite"></p>
       ${famThread(f)}
+      ${famAsk(f)}
       <div class="fk-next">
         <button type="button" id="fkMap">رحلتها على الخريطة <span>افتح ‹</span></button>
         <button type="button" id="fkFull">الملف الكامل: النسب والمواضع والأعلام <span>افتح ‹</span></button>
         ${parent ? `<div class="fk-br"><h4>فرع من</h4><div class="li"><button type="button" data-fk="${esc(parent.id)}">${esc(parent.n)}</button></div></div>` : ''}
         ${kids.length || subsTxt.length ? `<div class="fk-br"><h4>فروعها (${AR(kids.length + subsTxt.length)})</h4><div class="li">${kids.map(k => `<button type="button" data-fk="${esc(k.id)}">${esc(k.n)}</button>`).join('')}${subsTxt.map(n => `<span>${esc(n)}</span>`).join('')}</div></div>` : ''}
       </div>`;
-    threadBind(f);
+    threadBind(f); askBind(f);
     $('#fshFind').hidden = true; $('#fshCard').hidden = false;
     stepsSync('card');
     $('#fshBody').scrollTop = 0;
