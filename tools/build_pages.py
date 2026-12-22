@@ -23,11 +23,12 @@ SITE = 'https://alansar-atlas.com'
 MARK = '<meta name="generator" content="atlas-fam-pages">'
 
 # ---------- أدوات ----------
-AR_DIG = str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')
+# الأرقام بشكل واحد في الموقع كله
+DIG = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')
 
 
 def AR(n):
-    return f'{n:,}'.replace(',', '٬').translate(AR_DIG)
+    return f'{n:,}'
 
 
 def esc(s):
@@ -40,6 +41,8 @@ def key_of(fid):
 
 def write(path, text):
     """يكتب الملف إن تغيّر محتواه فقط، ويرجع True عند الكتابة."""
+    if path.endswith('.html'):
+        text = text.translate(DIG)
     full = os.path.join(ROOT, path)
     os.makedirs(os.path.dirname(full), exist_ok=True)
     data = text.encode('utf8') if isinstance(text, str) else text

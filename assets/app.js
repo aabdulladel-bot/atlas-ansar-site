@@ -12,7 +12,8 @@ function landHas(mask, x, y, dpr) {
   if (px < 0 || py < 0 || px >= mask.w || py >= mask.h) return false;
   return mask.a[(py * mask.w + px) * 4 + 3] > 127;
 }
-  const D = JSON.parse(document.getElementById('data').textContent);
+  /* الأرقام بشكل واحد في الموقع كله، ولو كُتبت في المصدر بالشكل الآخر */
+  const D = JSON.parse(document.getElementById('data').textContent.replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660));
   /* بيانات مؤجَّلة (tools/split_data.py): نصوص الأحاديث وحدود الدول في ملف يُحمَّل بعد أن يجهز الأطلس؛
      وحتى يصل يظهر مكان النص سطر انتظار، وتُرسم الخريطة بلا حدود ثم تُضاف */
   const TX = { ok: !D.later, fail: false };
@@ -97,6 +98,20 @@ function landHas(mask, x, y, dpr) {
     if (cg) { const c = cg.dataset.cg; if (CS8.open.has(c)) { CS8.open.delete(c); drawStrip(); } else selectCountry(c); return; }
     const b = e.target.closest('[data-k]'); if (b) { const pl = placeBy[b.dataset.k]; if (pl) CS8.open.add(pl.c); selectPlace(b.dataset.k); }
   });
+  /* توزيع الأسماء على اللوحات: الأهم أولًا، وكل اسم في أول موضع لا يمسّ اسمًا قبله، وإلا طُوي وبقي في التلميح */
+  function placeLabels8(ctx, items, W, H) {
+    const put = [];
+    items.forEach(it => {
+      const w = ctx.measureText(it.t).width + 8; it.at = null;
+      for (const [x, y] of it.opts) {
+        const x0 = Math.max(2, Math.min(W - w - 2, x - w / 2)), y0 = y - 13;
+        if (y0 < 2 || y0 + 18 > H - 2) continue;
+        if (put.some(q => x0 < q[0] + q[2] && q[0] < x0 + w && y0 < q[1] + 18 && q[1] < y0 + 18)) continue;
+        put.push([x0, y0, w]); it.at = [x0 + w / 2, y]; break;
+      }
+    });
+  }
+  const onFonts8 = f => { if (document.fonts && document.fonts.ready) document.fonts.ready.then(f); };
   /* الدول والمدن: كل دولة كوكبة من مدنها، تُضيء بترتيب السجل التاريخي، ونجمة كل مدينة بقدر أسرها */
   function countryLitInit() {
     const cv = $('#csCv'); if (!cv || !cv.getContext || typeof Path2D === 'undefined') return;
@@ -115,6 +130,8 @@ function landHas(mask, x, y, dpr) {
     const tNow = now => (now - T0) / 1000;
     const ease = u => 1 - Math.pow(1 - u, 3);
     const wide = () => W >= 720;
+    const CS_FONT = '600 13px ThmDisplay, Reem Kufi, Amiri, sans-serif';
+    onFonts8(() => labels());
 
     function layout() {
       const r = host.getBoundingClientRect();
@@ -143,6 +160,18 @@ function landHas(mask, x, y, dpr) {
         gr.cy = gr.pts.reduce((s, p) => s + p.xy[1], 0) / gr.pts.length;
       });
       END = Math.max(8, ...groups.map(g => g.at + 1.6));
+      labels();
+    }
+    function labels() {
+      ctx.font = CS_FONT;
+      groups.forEach(g => { g.lab = null; });
+      const L = groups.filter(g => wide() || g.n >= 20).sort((a, b) => b.n - a.n).map(g => {
+        const s = ctx.measureText(g.c).width / 2 + 16, xs = g.pts.map(p => p.xy[0]), ys = g.pts.map(p => p.xy[1]);
+        const r = Math.max(...xs), l = Math.min(...xs), top = Math.min(...ys), bot = Math.max(...ys);
+        return { g, t: g.c, opts: [[g.cx, g.cy - 16], [g.cx, top - 14], [g.cx, bot + 24], [r + s, g.cy + 4], [l - s, g.cy + 4], [r + s, top], [l - s, top], [r + s, bot + 10], [l - s, bot + 10]] };
+      });
+      placeLabels8(ctx, L, W, H);
+      L.forEach(it => { it.g.lab = it.at; });
     }
 
     function draw(now) {
@@ -152,7 +181,7 @@ function landHas(mask, x, y, dpr) {
       ctx.fillStyle = '#9fd8c6';
       const dawn = Math.min(1, t / 1.6);
       for (const d of dots) { ctx.globalAlpha = (0.1 + 0.12 * d.a) * dawn; ctx.fillRect(d.x, d.y, 1.5, 1.5); }
-      ctx.font = '600 13px ThmDisplay, Reem Kufi, Amiri, sans-serif';
+      ctx.font = CS_FONT;
       for (const gr of groups) {
         const l = Math.max(0, Math.min(1, (t - gr.at) / 0.9));
         if (l <= 0) continue;
@@ -168,11 +197,14 @@ function landHas(mask, x, y, dpr) {
           ctx.globalAlpha = l; ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(p.xy[0], p.xy[1], p.r * 3.4, 0, 6.2832); ctx.fill();
           ctx.fillStyle = '#fff1cf'; ctx.beginPath(); ctx.arc(p.xy[0], p.xy[1], p.r, 0, 6.2832); ctx.fill();
         }
-        if (wide() ? true : (gr.n >= 20 || isHot)) {
-          ctx.globalAlpha = l; ctx.textAlign = 'center';
-          ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(6,16,13,.9)'; ctx.lineJoin = 'round';
-          ctx.strokeText(gr.c, gr.cx, gr.cy - 16); ctx.fillStyle = '#eef6f2'; ctx.fillText(gr.c, gr.cx, gr.cy - 16);
-        }
+      }
+      // الأسماء بعد كل النجوم، فلا يغطيها ضوء دولة مجاورة
+      for (const gr of groups) {
+        const l = Math.max(0, Math.min(1, (t - gr.at) / 0.9)), at = gr.lab;
+        if (l <= 0 || !at) continue;
+        ctx.globalAlpha = l; ctx.textAlign = 'center';
+        ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(6,16,13,.9)'; ctx.lineJoin = 'round';
+        ctx.strokeText(gr.c, at[0], at[1]); ctx.fillStyle = '#eef6f2'; ctx.fillText(gr.c, at[0], at[1]);
       }
       ctx.globalAlpha = 1;
     }
@@ -568,7 +600,7 @@ function landHas(mask, x, y, dpr) {
   });
 
   /* search */
-  const norm = s => String(s || '').replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+  const norm = s => String(s || '').replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
   const groups = D.groups.filter(g => g.t !== 'غير مذكور');
   $('#q').addEventListener('input', () => {
     const q = norm($('#q').value.trim()), box = $('#results');
@@ -631,7 +663,7 @@ function landHas(mask, x, y, dpr) {
   }
   $('#libCats').addEventListener('click', e => { const b = e.target.closest('[data-lc]'); if (!b) return; libCat = b.dataset.lc; applyLib(); });
   drawLibCats();
-  /* الحلقة تعرض نافذة من ١٣ بطاقة حول الكتاب الحالي، لا كل الكتب: كل بطاقة ثلاثية الأبعاد طبقة مستقلة في ذاكرة الرسوم،
+  /* الحلقة تعرض نافذة من 13 بطاقة حول الكتاب الحالي، لا كل الكتب: كل بطاقة ثلاثية الأبعاد طبقة مستقلة في ذاكرة الرسوم،
      ومع مئات الكتب كان سفاري على الجوال يُغلق الصفحة لنفاد الذاكرة */
   const RING_SLOTS = 13, RING_STEP = 360 / RING_SLOTS, RING_R = Math.round(100 / Math.tan(Math.PI / RING_SLOTS)) + 24;
   const ringBase = `translateZ(${-RING_R}px)`;
@@ -1084,7 +1116,19 @@ function landHas(mask, x, y, dpr) {
       });
       links = [];
       PEO.forEach(([id, p]) => { if (p.father && byId[p.father] && byId[id]) links.push([byId[p.father], byId[id]]); });
+      labels();
     }
+    const SK_FONT = '600 12.5px ThmDisplay, Reem Kufi, Amiri, sans-serif';
+    function labels() {
+      ctx.font = SK_FONT;
+      const L = groups.filter(g => g.ally || g.n >= 12).sort((a, b) => a.ally - b.ally || b.n - a.n).map(g => {
+        const s = ctx.measureText(g.name).width / 2 + g.rc + 8;
+        return { g, t: g.name, opts: [[g.cx, g.cy - g.rc - 12], [g.cx, g.cy + g.rc + 20], [g.cx + s, g.cy + 4], [g.cx - s, g.cy + 4], [g.cx, g.cy - g.rc - 30], [g.cx, g.cy + g.rc + 38]] };
+      });
+      placeLabels8(ctx, L, W, H);
+      L.forEach(it => { it.g.lab = it.at; });
+    }
+    onFonts8(() => labels());
 
     function draw(now) {
       const t = RM ? 8 : tNow(now);
@@ -1128,14 +1172,13 @@ function landHas(mask, x, y, dpr) {
         }
         if (hot) { ctx.globalAlpha = 1; ctx.strokeStyle = '#fff6df'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, 6.2832); ctx.stroke(); }
       }
-      ctx.font = '600 12.5px ThmDisplay, Reem Kufi, Amiri, sans-serif'; ctx.textAlign = 'center';
+      ctx.font = SK_FONT; ctx.textAlign = 'center';
       for (const g of groups) {
-        if (g.ally ? !showAlly : g.n < 12) continue;
+        if (!g.lab || (g.ally && !showAlly)) continue;
         const l = clamp((t - gAt(g.gi) - 0.4) / 0.6);
         if (l <= 0) continue;
         ctx.globalAlpha = l; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(6,16,13,.9)'; ctx.lineJoin = 'round';
-        const yy = g.cy - g.rc - 12;
-        ctx.strokeText(g.name, g.cx, yy); ctx.fillStyle = '#eef6f2'; ctx.fillText(g.name, g.cx, yy);
+        ctx.strokeText(g.name, g.lab[0], g.lab[1]); ctx.fillStyle = '#eef6f2'; ctx.fillText(g.name, g.lab[0], g.lab[1]);
       }
       ctx.globalAlpha = 1;
     }
@@ -1982,7 +2025,7 @@ function landHas(mask, x, y, dpr) {
       `<div class="pd-sec"><div class="li"><button type="button" data-gk2="${esc(key)}">إظهار البطن في الشجرة</button></div></div>`);
   }
   /* السردية: سبعة فصول، والنص المنقول بلفظه في إطار مع رابطه */
-  const NARR8_HTML = "<nav class=\"nr-tl\" aria-label=\"فصول السردية\"><button type=\"button\" data-nrch=\"0\"><i></i><b>١</b><small>قبل الإسلام</small><span>يثرب</span></button><button type=\"button\" data-nrch=\"1\"><i></i><b>٢</b><small>1هـ</small><span>العقبتان</span></button><button type=\"button\" data-nrch=\"2\"><i></i><b>٣</b><small>15–52هـ</small><span>الأنصار</span></button><button type=\"button\" data-nrch=\"3\"><i></i><b>٤</b><small>63هـ</small><span>الأمصار</span></button><button type=\"button\" data-nrch=\"4\"><i></i><b>٥</b><small>ق2–9هـ</small><span>الحرّة</span></button><button type=\"button\" data-nrch=\"5\"><i></i><b>٦</b><small>ق5–13هـ</small><span>الأوطان</span></button><button type=\"button\" data-nrch=\"6\"><i></i><b>٧</b><small>اليوم</small><span>الملح</span></button></nav><div class=\"pd-sec nr-hero\"><p class=\"nr-kicker\">السردية</p><h4 class=\"nr-title\"><span class=\"nr-ta\">الأنصار:</span> من واحة النصرة إلى آفاق الأرض</h4><p class=\"nr-sub\">فتحوا مدينتهم للرسالة السماوية، ثم اتسعت بهم الأوطان.</p><p>من واحةٍ تتنازعها العصبيات، إلى مدينةٍ تحتضن الرسالة الربانية والرسول الأكرم ﷺ، إلى بيوتٍ ومجالس علم في أقاليم بعيدة؛ تتصل حكاية الأنصار بخيطٍ من الاختيار والمسؤولية والرحيل.</p></div><section class=\"pd-sec nr-ch\" id=\"nr-ch0\" data-nrch=\"0\"><p class=\"nr-n\">الفصل ١ · قبل الإسلام</p><h4>يثرب: من الاستقرار إلى الانقسام</h4><p class=\"nr-lead\">قبل أن يكونوا حاضنة الإسلام، كانت لهم حكاية وصول.</p><p>تصل روايات الأخبار قدوم الأوس والخزرج إلى يثرب بتفرّق الأزد من اليمن وسيل العرم. وكانوا حين نزلوا لا يملكون نعمًا ولا شاءً، وكانت الأموال في أيدي اليهود. ثم تدرّجوا في الاستقرار والقوة، حتى صاروا طرفًا يصنع موازين الواحة.</p><p>ثم جاء أبو جبيلة: أخبر أبناءُ قيلة الملكَ بأن اليهود علموا بقصده، فدعاهم إلى مأدبة فقتلهم، فعزّت الأوس والخزرج، وتفرّقوا في عالية يثرب وسافلتها. ثم انقسمت القوة على نفسها، فجاء بُعاث آخر حروبهم. وقالت عائشة رضي الله عنها فيه: «كان يوم بعاث يومًا قدّمه الله لرسوله».</p><p>هنا يتبدل اتجاه الحكاية: المدينة التي عجزت عن جمع قوتها ستجد في الرسالة النبوية رابطةً تعيد توجيهها؛ من التنازع على الواحة إلى الاجتماع على النصرة.</p><p class=\"nr-src\"><small>المصادر: ابن حزم، جمهرة أنساب العرب، ص٣٣٢ (الشاملة 9793/329) · ابن خلدون، ج٢ ص٣٤٣–٣٤٧ (الشاملة 12320/1146–1150).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"az\">القبيلتان وبطونهما</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch1\" data-nrch=\"1\"><p class=\"nr-n\">الفصل ٢ · 1هـ</p><h4>العقبتان: حين اختارت يثرب مستقبلها</h4><p class=\"nr-lead\">بين بيعتين، تحولت الدعوة من إيمان أفراد إلى مسؤولية جماعة.</p><p>في العقبة الأولى، بايع اثنا عشر رجلًا من أهل يثرب رسول الله ﷺ، ثم عادوا ومعهم مصعب بن عمير يعلّم القرآن ويدعو إلى الإسلام. أخذت الدعوة تدخل البيوت عبر التعليم والحوار وصلات الجوار والقرابة؛ فتهيأت المدينة من داخلها لاستقبال صاحب الرسالة.</p><p>وفي الموسم التالي اتسع اللقاء: ثلاثة وسبعون رجلًا وامرأتان، نسيبة بنت كعب وأسماء بنت عمرو. يروي كعب بن مالك أنهم تسللوا بعد ثلث الليل إلى العقبة، وهناك تعاهدوا على الإيواء والحماية، وعلى فتح بيوتهم ومدينتهم لدعوةٍ تعرف قريش قوتها.</p><p class=\"nr-read\"><b>قراءة:</b> قبل أن يهاجر النبي ﷺ، كانت يثرب قد اختارت موقعها في مستقبله.</p><p class=\"nr-src\"><small>المصادر: ابن هشام، السيرة النبوية، ج١ ص٤٣١ و٤٤١ و٤٥٤ (الشاملة 23833/454 و464 و477).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">سماء الصحابة: شهود العقبتين وبدر</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch2\" data-nrch=\"2\"><p class=\"nr-n\">الفصل ٣ · 15–52هـ</p><h4>الأنصار: حين صار الوعد دارًا</h4><p class=\"nr-lead\">انتظروا وصول نبيهم ﷺ على الطريق، وفتحوا للمهاجرين مكانًا في الحياة.</p><p>كان المسلمون يغدون كل صباح إلى الحرّة ينتظرون رسول الله ﷺ، حتى يردّهم حرّ الظهيرة. فلما انقلبوا يومًا بعد أن أطالوا الانتظار، رأى رجل من يهود النبيَّ وأصحابه مبيّضين يزول بهم السراب، فصاح: «يا معاشر العرب، هذا جدكم الذي تنتظرون»، فثار المسلمون إلى السلاح، فتلقوه.</p><p>ثم بدأت بعد فرحة اللقاء مسؤولية احتضان المهاجرين. فآخى النبي ﷺ بين عبد الرحمن بن عوف وسعد بن الربيع، فعرض سعد على أخيه نصف ماله، وأن ينظر أيّ زوجتيه أعجبته فيطلقها له. فأبى عبد الرحمن بعفّته، وسأل عن السوق ليعمل بيده.</p><p>وعرض الأنصار قسمة نخيلهم مع إخوانهم، فقال النبي ﷺ: «لا». فقالوا: «يكفونا المئونة، وتشركونا في التمر». فاستقر التعاون على المشاركة في الثمرة لقاء المؤونة، فكان الإيثار عملًا يُعاش في الحقل والسوق.</p><p>وحين سُئل أنس عن اسم الأنصار أكانوا يُسمّون به أم سمّاهم الله، قال: «بل سمّانا الله». بقي الأوس والخزرج في أنسابهم، لكن جمعتهم النصرة في اسمٍ يُقرأ به انتماؤهم الجديد: انتماءٌ تُصدّقه المسؤولية.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3906 (الشاملة 1681/5900) · 3780 (1681/5733) · 3782 (1681/5735) · 3776 (1681/5727).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"texts\">الأنصار في القرآن والحديث</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch3\" data-nrch=\"3\"><p class=\"nr-n\">الفصل ٤ · 63هـ</p><h4>إلى الأمصار: اتساع المهمة</h4><p class=\"nr-lead\">احتاجت الأمصار المفتوحة إلى من يعلّم القرآن ويفقّه، فخرج الأنصار من المدينة يحملون ما تعلّموه.</p><p>كتب يزيد بن أبي سفيان إلى عمر أن أهل الشام يحتاجون من يعلّمهم القرآن ويفقّههم، فأرسل معاذ بن جبل وعبادة بن الصامت وأبا الدرداء. وعبادة نفسه أول من وُلّي قضاء فلسطين، كما قال الأوزاعي.</p><p>ومع التعليم والقضاء، تحوّلت بعض الرحلات إلى إقامة، ومن الإقامة تبدأ البيوت والأجيال. فسعد بن عبادة، سيد الخزرج، خرج إلى حوران ومات بها، ولم يعلم أهل المدينة بموته حتى سمعوا قائلًا من البئر. وأبو أيوب مات في غزو القسطنطينية، ودُفن بأصل حصنها.</p><p class=\"nr-src\"><small>المصادر: الإصابة، ج٣ ص٥٠٧ · أسد الغابة، ج٣ ص١٥٩ (الشاملة 1110/1416) · ابن سعد، الطبقات الكبرى، ج٣ ص٣٧٠ و٤٦٣ (الشاملة 1686/1048 و1141).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:حمص\">حمص</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:دمشق\">دمشق</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:فلسطين\">فلسطين</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch4\" data-nrch=\"4\"><p class=\"nr-n\">الفصل ٥ · ق2–9هـ</p><h4>الحرّة: الانكسار وأسئلة الرحيل</h4><p class=\"nr-lead\">في سنة ٦٣هـ، فقدت المدينة أبناءها في معركة لم تكن معركتها.</p><p>خلع أهل المدينة بيعة يزيد، فجعلوا على الأنصار عبد الله بن حنظلة. وكان قد وفد على يزيد ومعه ثمانية من بنيه. فلما انكسر الناس قدّمهم للقتال واحدًا بعد واحد حتى أتى على آخرهم، ثم كسر جفن سيفه وقاتل حتى قُتل. وعدّ خليفة بن خياط قتلى الأنصار مائةً وثلاثةً وسبعين. ثم أباحها مسلم بن عقبة ثلاثًا، كما يذكر السمهودي.</p><p class=\"nr-read\"><b>قراءة:</b> المدينة بعد هذه الأيام لم تعد كما عرفها أهلها، والبقاء فيها صار أثقل على كثيرين. أما دوافع الراحلين ووجهاتهم فتتعدد، والنصوص لا تجمعها في سبب واحد.</p><p class=\"nr-read\"><b>قراءة:</b> هذه قراءة تجمع أطراف المشهد، لا نصّ منقول.</p><p class=\"nr-src\"><small>المصادر: خليفة بن خياط، ص٢٣٧–٢٥٠ · وفاء الوفاء، ج١ ص١٠٤–١٠٥ (الشاملة 23695/100–101) · ابن خلدون، ج٢ ص٣٥٣ (الشاملة 12320/1156).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">بطون الأنصار في سماء الصحابة</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch5\" data-nrch=\"5\"><p class=\"nr-n\">الفصل ٦ · ق5–13هـ</p><h4>أوطان تتسع: من الأندلس إلى مجالس العلم</h4><p class=\"nr-lead\">قد يقلّ ظهور الجماعة في موطنها الأول، بينما تتجذر فروعها في مواطن أخرى.</p><p>قال ابن سعيد المغربي متعجبًا: «والعجب أنّك تعدم هذا النسب بالمدينة وتجده بالأندلس في أكثر بلدانها ما يشذّ عن العدد كثرة». وذكر أن من سأل عن النسب بالمدينة لم يجد إلا شيخًا من الخزرج وعجوزًا من الأوس. وقال ابن غالب: «وكان جزء الأنصار بناحية طليطلة، وهم أكثر القبائل بالأندلس في مشرقها ومغربها». وإلى قيس بن سعد بن عبادة ينتسب بنو الأحمر، سلاطين غرناطة، وعليهم انقرض ملك الأندلس من المسلمين.</p><p>وفي المواطن البعيدة بقيت أسر أنصارية حملت العلم والقضاء: خطيب ينبع من ذرية نجم الدين الخطيب، والقاضي عبد الجواد الكبير وذريته في جرجا، والقاضي حمد بن حمد القطري في فرشوط، والشيخ أمين بن عبد القادر وذريته في السلط. وبين حضورٍ يدخل تاريخ الحكم، ومجلسٍ تتوارثه الأجيال، تتضح المسافة بين الوصول والاستقرار.</p><p class=\"nr-src\"><small>المصادر: نفح الطيب للمقّري، ج١ ص٢٩٤ (الشاملة 1002/313) · بطاقات الأسر في الأطلس: أنصار ينبع، بيت القاضي، القطري، آل أمين.</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:قرطبة\">قرطبة</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:إشبيلية\">إشبيلية</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch6\" data-nrch=\"6\"><p class=\"nr-n\">الفصل ٧ · اليوم</p><h4>الملح الذي بقي</h4><p class=\"nr-lead\">في آخر أيام النبي ﷺ، صعد المنبر وقال: «أوصيكم بالأنصار، فإنهم كرشي وعيبتي».</p><p>ثم قال: «فاقبلوا من محسنهم وتجاوزوا عن مسيئهم». وقد أخبر ابن عباس أن النبي ﷺ قال: «إن الناس يكثرون، وتقل الأنصار حتى يكونوا كالملح في الطعام؛ فمن ولي منكم أمرًا يضر فيه أحدًا أو ينفعه، فليقبل من محسنهم، ويتجاوز عن مسيئهم».</p><p>وعند هذه الوصية تجتمع أطراف الحكاية: وصولٌ إلى يثرب، وحربٌ مزقت أهلها، وعهدٌ جمعهم، ودارٌ اتسعت للمهاجرين؛ ثم طرقٌ حملت أبناءها إلى الأمصار، ومحنٌ بدّلت مواطنهم، وبيوتٌ ومجالس حفظت امتدادهم. تبقى المدينة أول الحكاية، وتبقى النصرة المعنى الذي أعطاها اسمها.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3799 (الشاملة 1681/5760) · 3800 (1681/5761).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"fam:barakat\">بيت الأنصاري (الزرندي سابقًا)</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:المدينة المنورة\">الأسر في المدينة اليوم</button></div></section>";
+  const NARR8_HTML = "<nav class=\"nr-tl\" aria-label=\"فصول السردية\"><button type=\"button\" data-nrch=\"0\"><i></i><b>1</b><small>قبل الإسلام</small><span>يثرب</span></button><button type=\"button\" data-nrch=\"1\"><i></i><b>2</b><small>1هـ</small><span>العقبتان</span></button><button type=\"button\" data-nrch=\"2\"><i></i><b>3</b><small>15–52هـ</small><span>الأنصار</span></button><button type=\"button\" data-nrch=\"3\"><i></i><b>4</b><small>63هـ</small><span>الأمصار</span></button><button type=\"button\" data-nrch=\"4\"><i></i><b>5</b><small>ق2–9هـ</small><span>الحرّة</span></button><button type=\"button\" data-nrch=\"5\"><i></i><b>6</b><small>ق5–13هـ</small><span>الأوطان</span></button><button type=\"button\" data-nrch=\"6\"><i></i><b>7</b><small>اليوم</small><span>الملح</span></button></nav><div class=\"pd-sec nr-hero\"><p class=\"nr-kicker\">السردية</p><h4 class=\"nr-title\"><span class=\"nr-ta\">الأنصار:</span> من واحة النصرة إلى آفاق الأرض</h4><p class=\"nr-sub\">فتحوا مدينتهم للرسالة السماوية، ثم اتسعت بهم الأوطان.</p><p>من واحةٍ تتنازعها العصبيات، إلى مدينةٍ تحتضن الرسالة الربانية والرسول الأكرم ﷺ، إلى بيوتٍ ومجالس علم في أقاليم بعيدة؛ تتصل حكاية الأنصار بخيطٍ من الاختيار والمسؤولية والرحيل.</p></div><section class=\"pd-sec nr-ch\" id=\"nr-ch0\" data-nrch=\"0\"><p class=\"nr-n\">الفصل 1 · قبل الإسلام</p><h4>يثرب: من الاستقرار إلى الانقسام</h4><p class=\"nr-lead\">قبل أن يكونوا حاضنة الإسلام، كانت لهم حكاية وصول.</p><p>تصل روايات الأخبار قدوم الأوس والخزرج إلى يثرب بتفرّق الأزد من اليمن وسيل العرم. وكانوا حين نزلوا لا يملكون نعمًا ولا شاءً، وكانت الأموال في أيدي اليهود. ثم تدرّجوا في الاستقرار والقوة، حتى صاروا طرفًا يصنع موازين الواحة.</p><p>ثم جاء أبو جبيلة: أخبر أبناءُ قيلة الملكَ بأن اليهود علموا بقصده، فدعاهم إلى مأدبة فقتلهم، فعزّت الأوس والخزرج، وتفرّقوا في عالية يثرب وسافلتها. ثم انقسمت القوة على نفسها، فجاء بُعاث آخر حروبهم. وقالت عائشة رضي الله عنها فيه: «كان يوم بعاث يومًا قدّمه الله لرسوله».</p><p>هنا يتبدل اتجاه الحكاية: المدينة التي عجزت عن جمع قوتها ستجد في الرسالة النبوية رابطةً تعيد توجيهها؛ من التنازع على الواحة إلى الاجتماع على النصرة.</p><p class=\"nr-src\"><small>المصادر: ابن حزم، جمهرة أنساب العرب، ص332 (الشاملة 9793/329) · ابن خلدون، ج2 ص343–347 (الشاملة 12320/1146–1150).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"az\">القبيلتان وبطونهما</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch1\" data-nrch=\"1\"><p class=\"nr-n\">الفصل 2 · 1هـ</p><h4>العقبتان: حين اختارت يثرب مستقبلها</h4><p class=\"nr-lead\">بين بيعتين، تحولت الدعوة من إيمان أفراد إلى مسؤولية جماعة.</p><p>في العقبة الأولى، بايع اثنا عشر رجلًا من أهل يثرب رسول الله ﷺ، ثم عادوا ومعهم مصعب بن عمير يعلّم القرآن ويدعو إلى الإسلام. أخذت الدعوة تدخل البيوت عبر التعليم والحوار وصلات الجوار والقرابة؛ فتهيأت المدينة من داخلها لاستقبال صاحب الرسالة.</p><p>وفي الموسم التالي اتسع اللقاء: ثلاثة وسبعون رجلًا وامرأتان، نسيبة بنت كعب وأسماء بنت عمرو. يروي كعب بن مالك أنهم تسللوا بعد ثلث الليل إلى العقبة، وهناك تعاهدوا على الإيواء والحماية، وعلى فتح بيوتهم ومدينتهم لدعوةٍ تعرف قريش قوتها.</p><p class=\"nr-read\"><b>قراءة:</b> قبل أن يهاجر النبي ﷺ، كانت يثرب قد اختارت موقعها في مستقبله.</p><p class=\"nr-src\"><small>المصادر: ابن هشام، السيرة النبوية، ج1 ص431 و441 و454 (الشاملة 23833/454 و464 و477).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">سماء الصحابة: شهود العقبتين وبدر</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch2\" data-nrch=\"2\"><p class=\"nr-n\">الفصل 3 · 15–52هـ</p><h4>الأنصار: حين صار الوعد دارًا</h4><p class=\"nr-lead\">انتظروا وصول نبيهم ﷺ على الطريق، وفتحوا للمهاجرين مكانًا في الحياة.</p><p>كان المسلمون يغدون كل صباح إلى الحرّة ينتظرون رسول الله ﷺ، حتى يردّهم حرّ الظهيرة. فلما انقلبوا يومًا بعد أن أطالوا الانتظار، رأى رجل من يهود النبيَّ وأصحابه مبيّضين يزول بهم السراب، فصاح: «يا معاشر العرب، هذا جدكم الذي تنتظرون»، فثار المسلمون إلى السلاح، فتلقوه.</p><p>ثم بدأت بعد فرحة اللقاء مسؤولية احتضان المهاجرين. فآخى النبي ﷺ بين عبد الرحمن بن عوف وسعد بن الربيع، فعرض سعد على أخيه نصف ماله، وأن ينظر أيّ زوجتيه أعجبته فيطلقها له. فأبى عبد الرحمن بعفّته، وسأل عن السوق ليعمل بيده.</p><p>وعرض الأنصار قسمة نخيلهم مع إخوانهم، فقال النبي ﷺ: «لا». فقالوا: «يكفونا المئونة، وتشركونا في التمر». فاستقر التعاون على المشاركة في الثمرة لقاء المؤونة، فكان الإيثار عملًا يُعاش في الحقل والسوق.</p><p>وحين سُئل أنس عن اسم الأنصار أكانوا يُسمّون به أم سمّاهم الله، قال: «بل سمّانا الله». بقي الأوس والخزرج في أنسابهم، لكن جمعتهم النصرة في اسمٍ يُقرأ به انتماؤهم الجديد: انتماءٌ تُصدّقه المسؤولية.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3906 (الشاملة 1681/5900) · 3780 (1681/5733) · 3782 (1681/5735) · 3776 (1681/5727).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"texts\">الأنصار في القرآن والحديث</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch3\" data-nrch=\"3\"><p class=\"nr-n\">الفصل 4 · 63هـ</p><h4>إلى الأمصار: اتساع المهمة</h4><p class=\"nr-lead\">احتاجت الأمصار المفتوحة إلى من يعلّم القرآن ويفقّه، فخرج الأنصار من المدينة يحملون ما تعلّموه.</p><p>كتب يزيد بن أبي سفيان إلى عمر أن أهل الشام يحتاجون من يعلّمهم القرآن ويفقّههم، فأرسل معاذ بن جبل وعبادة بن الصامت وأبا الدرداء. وعبادة نفسه أول من وُلّي قضاء فلسطين، كما قال الأوزاعي.</p><p>ومع التعليم والقضاء، تحوّلت بعض الرحلات إلى إقامة، ومن الإقامة تبدأ البيوت والأجيال. فسعد بن عبادة، سيد الخزرج، خرج إلى حوران ومات بها، ولم يعلم أهل المدينة بموته حتى سمعوا قائلًا من البئر. وأبو أيوب مات في غزو القسطنطينية، ودُفن بأصل حصنها.</p><p class=\"nr-src\"><small>المصادر: الإصابة، ج3 ص507 · أسد الغابة، ج3 ص159 (الشاملة 1110/1416) · ابن سعد، الطبقات الكبرى، ج3 ص370 و463 (الشاملة 1686/1048 و1141).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:حمص\">حمص</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:دمشق\">دمشق</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:فلسطين\">فلسطين</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch4\" data-nrch=\"4\"><p class=\"nr-n\">الفصل 5 · ق2–9هـ</p><h4>الحرّة: الانكسار وأسئلة الرحيل</h4><p class=\"nr-lead\">في سنة 63هـ، فقدت المدينة أبناءها في معركة لم تكن معركتها.</p><p>خلع أهل المدينة بيعة يزيد، فجعلوا على الأنصار عبد الله بن حنظلة. وكان قد وفد على يزيد ومعه ثمانية من بنيه. فلما انكسر الناس قدّمهم للقتال واحدًا بعد واحد حتى أتى على آخرهم، ثم كسر جفن سيفه وقاتل حتى قُتل. وعدّ خليفة بن خياط قتلى الأنصار مائةً وثلاثةً وسبعين. ثم أباحها مسلم بن عقبة ثلاثًا، كما يذكر السمهودي.</p><p class=\"nr-read\"><b>قراءة:</b> المدينة بعد هذه الأيام لم تعد كما عرفها أهلها، والبقاء فيها صار أثقل على كثيرين. أما دوافع الراحلين ووجهاتهم فتتعدد، والنصوص لا تجمعها في سبب واحد.</p><p class=\"nr-read\"><b>قراءة:</b> هذه قراءة تجمع أطراف المشهد، لا نصّ منقول.</p><p class=\"nr-src\"><small>المصادر: خليفة بن خياط، ص237–250 · وفاء الوفاء، ج1 ص104–105 (الشاملة 23695/100–101) · ابن خلدون، ج2 ص353 (الشاملة 12320/1156).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">بطون الأنصار في سماء الصحابة</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch5\" data-nrch=\"5\"><p class=\"nr-n\">الفصل 6 · ق5–13هـ</p><h4>أوطان تتسع: من الأندلس إلى مجالس العلم</h4><p class=\"nr-lead\">قد يقلّ ظهور الجماعة في موطنها الأول، بينما تتجذر فروعها في مواطن أخرى.</p><p>قال ابن سعيد المغربي متعجبًا: «والعجب أنّك تعدم هذا النسب بالمدينة وتجده بالأندلس في أكثر بلدانها ما يشذّ عن العدد كثرة». وذكر أن من سأل عن النسب بالمدينة لم يجد إلا شيخًا من الخزرج وعجوزًا من الأوس. وقال ابن غالب: «وكان جزء الأنصار بناحية طليطلة، وهم أكثر القبائل بالأندلس في مشرقها ومغربها». وإلى قيس بن سعد بن عبادة ينتسب بنو الأحمر، سلاطين غرناطة، وعليهم انقرض ملك الأندلس من المسلمين.</p><p>وفي المواطن البعيدة بقيت أسر أنصارية حملت العلم والقضاء: خطيب ينبع من ذرية نجم الدين الخطيب، والقاضي عبد الجواد الكبير وذريته في جرجا، والقاضي حمد بن حمد القطري في فرشوط، والشيخ أمين بن عبد القادر وذريته في السلط. وبين حضورٍ يدخل تاريخ الحكم، ومجلسٍ تتوارثه الأجيال، تتضح المسافة بين الوصول والاستقرار.</p><p class=\"nr-src\"><small>المصادر: نفح الطيب للمقّري، ج1 ص294 (الشاملة 1002/313) · بطاقات الأسر في الأطلس: أنصار ينبع، بيت القاضي، القطري، آل أمين.</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:قرطبة\">قرطبة</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:إشبيلية\">إشبيلية</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch6\" data-nrch=\"6\"><p class=\"nr-n\">الفصل 7 · اليوم</p><h4>الملح الذي بقي</h4><p class=\"nr-lead\">في آخر أيام النبي ﷺ، صعد المنبر وقال: «أوصيكم بالأنصار، فإنهم كرشي وعيبتي».</p><p>ثم قال: «فاقبلوا من محسنهم وتجاوزوا عن مسيئهم». وقد أخبر ابن عباس أن النبي ﷺ قال: «إن الناس يكثرون، وتقل الأنصار حتى يكونوا كالملح في الطعام؛ فمن ولي منكم أمرًا يضر فيه أحدًا أو ينفعه، فليقبل من محسنهم، ويتجاوز عن مسيئهم».</p><p>وعند هذه الوصية تجتمع أطراف الحكاية: وصولٌ إلى يثرب، وحربٌ مزقت أهلها، وعهدٌ جمعهم، ودارٌ اتسعت للمهاجرين؛ ثم طرقٌ حملت أبناءها إلى الأمصار، ومحنٌ بدّلت مواطنهم، وبيوتٌ ومجالس حفظت امتدادهم. تبقى المدينة أول الحكاية، وتبقى النصرة المعنى الذي أعطاها اسمها.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3799 (الشاملة 1681/5760) · 3800 (1681/5761).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"fam:barakat\">بيت الأنصاري (الزرندي سابقًا)</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:المدينة المنورة\">الأسر في المدينة اليوم</button></div></section>";
   const ENTRY = {
     about: ['نبذة عن الأطلس', () => `
       <div class="pd-sec"><p>الأنصار أهل المدينة من الأوس والخزرج، الذين آووا رسول الله ﷺ وأصحابه المهاجرين ونصروهم، فسُمّوا بهذا الاسم. قال تعالى: «وَالَّذِينَ تَبَوَّءُوا الدَّارَ وَالْإِيمَانَ مِن قَبْلِهِمْ»، وقال: «وَالسَّابِقُونَ الْأَوَّلُونَ مِنَ الْمُهَاجِرِينَ وَالْأَنصَارِ».</p>
@@ -2020,7 +2063,7 @@ function landHas(mask, x, y, dpr) {
       <div class="pd-sec"><small>تُراجع أرقام الآيات والأحاديث في نسخة معتمدة قبل الاستشهاد بها خارج الأطلس. الترقيم وفق النسخة الإلكترونية المرجعية المستخدمة في إعداد الأطلس. درجة أحاديث أبي داود من الألباني، ودرجة النسائي وابن ماجه والترمذي عند غياب حكمه من دار السلام، من مجموعة مفتوحة الرخصة (MIT)، ولم تُراجع على المصادر الأصلية بعد.</small></div>`;
     }],
   };
-  const wnorm = s => String(s || '').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u0610-\u061A\u06D6-\u06ED]/g, '').replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ی/g, 'ي').replace(/ک/g, 'ك').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+  const wnorm = s => String(s || '').normalize('NFKC').replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u064B-\u065F\u0670\u0640\u0610-\u061A\u06D6-\u06ED]/g, '').replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ی/g, 'ي').replace(/ک/g, 'ك').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
   function hrow8(h) { return hadithCard8({ cn: h.cn, no: h.no, text: htext(h), status: h.status, note: '' }, (D.bexpl || {})[h.c + ':' + h.no] || 'شرح لم يُكتب بعد.'); }
   function bellyShow() {
     const BB = D.bellies, k = $('#wbel').value;
@@ -2079,7 +2122,7 @@ function landHas(mask, x, y, dpr) {
     ["العقبتان: حين اختارت يثرب مستقبلها", "بين بيعتين، تحولت الدعوة من إيمان أفراد إلى مسؤولية جماعة."],
     ["الأنصار: حين صار الوعد دارًا", "انتظروا نبيهم ﷺ على الطريق أيامًا،\nثم فتحوا للمهاجرين بيوتهم وأموالهم."],
     ["إلى الأمصار: اتساع المهمة", "احتاجت الأمصار المفتوحة إلى من يعلّم القرآن ويفقّه،\nفخرج الأنصار من المدينة يحملون ما تعلّموه."],
-    ["الحرّة: الانكسار وأسئلة الرحيل", "في سنة ٦٣هـ، فقدت المدينة أبناءها في معركة لم تكن معركتها."],
+    ["الحرّة: الانكسار وأسئلة الرحيل", "في سنة 63هـ، فقدت المدينة أبناءها في معركة لم تكن معركتها."],
     ["أوطان تتسع: من الأندلس إلى مجالس العلم", "قد يقلّ ظهور الجماعة في موطنها الأول،\nبينما تتجذر فروعها في مواطن أخرى."],
     ["الملح الذي بقي", "في آخر أيام النبي ﷺ، صعد المنبر وقال:\n«أوصيكم بالأنصار، فإنهم كرشي وعيبتي»."],
   ];
@@ -2093,7 +2136,7 @@ function landHas(mask, x, y, dpr) {
         const key = placeKey8(pl.n);
         return key ? `<button type="button" class="dchip" data-place="${esc(key)}">${esc(pl.n)}</button>` : '';
       }).join('');
-      return `<article class="dcard" data-i="${i}" data-n="${(i + 1).toLocaleString('ar-EG')}"><span class="dn">المرحلة ${i + 1} من ${N}</span><h3>${esc(t)}</h3><p>${esc(s)}</p><div class="dcard-foot">${chips ? `<div class="dcard-pl">${chips}</div>` : ''}<div class="dcard-act"><button type="button" class="dact" data-narr="${i}">السردية عند هذه المرحلة ←</button><button type="button" class="dact" data-map="${i}">أرِها على الخريطة</button></div></div></article>`;
+      return `<article class="dcard" data-i="${i}" data-n="${(i + 1).toLocaleString('en-US')}"><span class="dn">المرحلة ${i + 1} من ${N}</span><h3>${esc(t)}</h3><p>${esc(s)}</p><div class="dcard-foot">${chips ? `<div class="dcard-pl">${chips}</div>` : ''}<div class="dcard-act"><button type="button" class="dact" data-narr="${i}">السردية عند هذه المرحلة ←</button><button type="button" class="dact" data-map="${i}">أرِها على الخريطة</button></div></div></article>`;
     }).join('');
     const dots = $('#ddots');
     dots.innerHTML = STAGES8.map(([t], i) => `<button type="button" data-i="${i}" aria-label="${esc(t)}"></button>`).join('');
@@ -2200,8 +2243,8 @@ function landHas(mask, x, y, dpr) {
     });
   }
   /* الأطلس على مساحة واحدة: ثلاثة مستويات على سطح واحد.
-     ١) القبيلتان: بطونهما نقاط تعطي شكل العنقود.   ٢) القبيلة مفتوحة: بطونها بطاقات.
-     ٣) البطن مفتوح: ورقة تملأ السطح بأسره، فيها أسره وأعلامه. */
+     1) القبيلتان: بطونهما نقاط تعطي شكل العنقود.   2) القبيلة مفتوحة: بطونها بطاقات.
+     3) البطن مفتوح: ورقة تملأ السطح بأسره، فيها أسره وأعلامه. */
   const AZ = { tribes: [], mode: 'ov', fo: -1, bi: -1 };
   const AZ_HH = 64, AZ_G = 12;
   function azSetBox(el, x, y, w, h) {
@@ -2229,6 +2272,12 @@ function landHas(mask, x, y, dpr) {
     $('#azBack').addEventListener('click', azOverview);
     addEventListener('resize', azLayout);
     azLayout(); azCrumb();
+    /* مجموع البطاقتين أقل من عدد الأسر: تُذكر البقية بأسمائها */
+    const rest = D.fams.filter(f => !AZ.tribes.some(t => t.name === f.t)), rb = $('#azRest');
+    if (rest.length && rb) {
+      rb.innerHTML = `<details><summary>${D.fams.length - rest.length} أسرة في القبيلتين، و${rest.length} أسر لم يذكر الأطلس قبيلتها</summary><p class="mini">تنتسب إلى الأنصار، ولم يرد في بياناتها أمن الأوس هي أم من الخزرج.</p><div class="li">${rest.map(f => `<button type="button" data-fam="${esc(f.id)}">${esc(f.n)}</button>`).join('')}</div></details>`;
+      rb.addEventListener('click', e => { const f = e.target.closest('[data-fam]'); if (f) openFamLayer(f.dataset.fam); });
+    }
   }
   function azClick(e) {
     const t = e.target;
@@ -2468,7 +2517,7 @@ function landHas(mask, x, y, dpr) {
     let DL = null;
     try { if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { DL = x || null; }, () => {}); } catch (e) {}
     const withRoute = FAMS.filter(f => journeyOf(f).length >= 2).length;
-    cnt.textContent = `رحلة مرسومة لـ${withRoute.toLocaleString('ar-EG')} أسرة من ${FAMS.length.toLocaleString('ar-EG')}`;
+    cnt.textContent = `رحلة مرسومة لـ${withRoute.toLocaleString('en-US')} أسرة من ${FAMS.length.toLocaleString('en-US')}`;
     dl.innerHTML = FAMS.map(f => `<option value="${esc(f.n)}"></option>`).join('');
 
     /* رسم الأرض والطريق والمواضع داخل مستطيل بعينه */
@@ -2614,12 +2663,12 @@ function landHas(mask, x, y, dpr) {
   /* الافتتاحية: مراحلها فصول السردية السبعة، وترسم كل مرحلة المسارات التي يذكرها فصلها، وفي الأخيرة تظهر مواضع السجلات */
   const OP = { idx: -1, forced: -1, routes: [], N: 0, live: false };
   const OP_TAG = [
-    "ابن خلدون، ج٢ ص٣٤٣–٣٤٧ (الشاملة 12320/1146–1150)",
-    "ابن هشام، السيرة النبوية، ج١ ص٤٣١–٤٥٤ (الشاملة 23833/454–477)",
+    "ابن خلدون، ج2 ص343–347 (الشاملة 12320/1146–1150)",
+    "ابن هشام، السيرة النبوية، ج1 ص431–454 (الشاملة 23833/454–477)",
     "صحيح البخاري: 3906 · 3780 · 3782 · 3776",
-    "الإصابة، ج٣ ص٥٠٧ · ابن سعد، ج٣ ص٣٧٠ و٤٦٣",
-    "خليفة بن خياط، ص٢٣٧–٢٥٠ · وفاء الوفاء، ج١ ص١٠٤–١٠٥",
-    "نفح الطيب، ج١ ص٢٩٤ (الشاملة 1002/313)",
+    "الإصابة، ج3 ص507 · ابن سعد، ج3 ص370 و463",
+    "خليفة بن خياط، ص237–250 · وفاء الوفاء، ج1 ص104–105",
+    "نفح الطيب، ج1 ص294 (الشاملة 1002/313)",
     "صحيح البخاري: 3799 · 3800",
   ];
   const OP_ERA = ['قبل الإسلام', '1هـ', '15–52هـ', '63هـ', 'ق2–9هـ', 'ق5–13هـ', 'اليوم'];
@@ -2678,7 +2727,7 @@ function landHas(mask, x, y, dpr) {
       OP.idx = i;
       saveHash();
       if (DECK8.sync && OP.live) DECK8.sync(i);
-      $('#opK').textContent = `الفصل ${(i + 1).toLocaleString('ar-EG')} من ${N.toLocaleString('ar-EG')} · ${OP_ERA[i]}`;
+      $('#opK').textContent = `الفصل ${(i + 1).toLocaleString('en-US')} من ${N.toLocaleString('en-US')} · ${OP_ERA[i]}`;
       { const sf = $('#saltFull'); if (sf) sf.innerHTML = FULL8[i] || ''; }
       $('#saltLeg').innerHTML = SALT_LEG[i] || '';
       const hud = $('#saltHud'); hud.classList.remove('swap'); void hud.offsetWidth; hud.classList.add('swap');
@@ -2836,12 +2885,20 @@ function landHas(mask, x, y, dpr) {
     const g = e.target.closest('[data-opgo]'); if (g) { opGo8(+g.dataset.opgo); return; }
     const n = e.target.closest('[data-opn]'); if (n) openNarrative8(+n.dataset.opn);
   });
+  /* البطاقة تعرض أول خمس روايات، والباقي خلف زرّ، فتتقارب أطوال البطاقات */
+  const TH_MAX = 5;
   function renderThemes8() {
     const byKey = Object.fromEntries(D.virtues.map(v => [v.c + ':' + v.no, v]));
     const N = EX.themes.length;
     $('#themes').innerHTML = '<div class="tcar" id="tcar" tabindex="0" aria-label="موضوعات أحاديث الأنصار، استخدم الأسهم للتنقل">' +
-      EX.themes.map((th, i) => `<article class="theme"><h3><span class="num">${i + 1} / ${N}</span>${esc(th.title)}</h3><p class="mini">${esc(th.intro)}</p><div class="wh-list">${th.keys.map(k => byKey[k] ? hadithCard8(byKey[k], EX.virtue[k] || '') : '').join('')}</div></article>`).join('') +
+      EX.themes.map((th, i) => `<article class="theme"><h3><span class="num">${i + 1} / ${N}</span>${esc(th.title)}</h3><p class="mini">${esc(th.intro)}</p><div class="wh-list${th.keys.length > TH_MAX + 1 ? ' wh-fold' : ''}">${th.keys.map(k => byKey[k] ? hadithCard8(byKey[k], EX.virtue[k] || '') : '').join('')}</div>${th.keys.length > TH_MAX + 1 ? `<button type="button" class="wh-more" aria-expanded="false">كل الروايات (${th.keys.length})</button>` : ''}</article>`).join('') +
       '</div><nav class="tnav" aria-label="تنقل بين موضوعات الأحاديث"><button type="button" id="tprev">السابق</button><div class="tdots" id="tdots"></div><button type="button" id="tnext">التالي</button></nav>';
+    $('#themes').addEventListener('click', e => {
+      const b = e.target.closest('.wh-more'); if (!b) return;
+      const list = b.previousElementSibling, open = list.classList.toggle('wh-fold') === false;
+      b.setAttribute('aria-expanded', String(open));
+      b.textContent = open ? 'أول الروايات فقط' : `كل الروايات (${list.children.length})`;
+    });
     carouselSetup8();
   }
   function carouselSetup8() {
@@ -3032,7 +3089,7 @@ function landHas(mask, x, y, dpr) {
   $$('[data-entry]').forEach(b => b.addEventListener('click', () => openEntry(b.dataset.entry)));
   $('#geoMap').addEventListener('click', () => openMap('all'));
   /* ===== تجربة أوضح: ثلاثة أبواب، وقصة في سبع محطات، وأُسر الأنصار ببطاقة لكل أسرة ===== */
-  const AR = n => Number(n).toLocaleString('ar-EG');
+  const AR = n => Number(n).toLocaleString('en-US');
   const NOW_C = new Set(D.fams.flatMap(f => f.s.filter(s => s.k === 'معاصر').map(s => s.c)));
   const HS = { on: false, i: 0, t0: 0, auto: true, timer: 0 };
   const HL = { refresh() {}, kick() {}, vis: () => true };
@@ -3041,9 +3098,9 @@ function landHas(mask, x, y, dpr) {
     { era: 'قبل الإسلام', t: 'الوصول', p: 'قبيلتان من الأزد، الأوس والخزرج، تخرجان من اليمن وتستقران في يثرب.', go: 'in', pts: [[45.32, 15.46, 'مأرب']], col: '#e4bb62', med: 'يثرب', map: 'roots' },
     { era: 'قبل الهجرة', t: 'البيعة', p: 'يلقون النبي ﷺ في العقبة، فيبايعونه ويدعونه إلى مدينتهم.', go: 'link', pts: [[39.89, 21.41, 'العقبة']], col: '#e4bb62', med: 'يثرب', map: 'prophet' },
     { era: 'السنة الأولى للهجرة', t: 'النصرة', p: 'يؤوون المهاجرين في بيوتهم ويُشركونهم في ثمر نخلهم، فسمّاهم الله «الأنصار».', go: 'in', pts: [[39.83, 21.42, 'مكة']], col: '#5fd3b8', ring: true, map: 'prophet' },
-    { era: '١٥–٥٢هـ', t: 'الخروج', p: 'يخرجون مع الفتوح معلّمين وقضاة إلى الشام والعراق ومصر.', go: 'out', pts: [[36.3, 33.51, 'الشام'], [44.4, 32.0, 'الكوفة'], [47.8, 30.5, 'البصرة'], [31.23, 30.0, 'مصر']], col: '#5fd3b8', map: 'out' },
-    { era: '٦٣هـ', t: 'الحرّة', p: 'تفقد المدينة كثيرًا من أبنائها في وقعة الحرّة، ويتفرّق كثير منهم.', go: 'scatter', col: '#f0a078', map: 'out' },
-    { era: 'ق٢–١٣هـ', t: 'الانتشار', p: 'تتجذّر أسرهم في الأندلس والمغرب واليمن ونجد.', go: 'out', pts: [[-4.78, 37.88, 'الأندلس'], [-5.0, 34.03, 'المغرب'], [10.1, 35.68, 'القيروان'], [43.3, 14.2, 'اليمن'], [46.7, 24.7, 'نجد']], col: '#5fd3b8', map: 'out' },
+    { era: '15–52هـ', t: 'الخروج', p: 'يخرجون مع الفتوح معلّمين وقضاة إلى الشام والعراق ومصر.', go: 'out', pts: [[36.3, 33.51, 'الشام'], [44.4, 32.0, 'الكوفة'], [47.8, 30.5, 'البصرة'], [31.23, 30.0, 'مصر']], col: '#5fd3b8', map: 'out' },
+    { era: '63هـ', t: 'الحرّة', p: 'تفقد المدينة كثيرًا من أبنائها في وقعة الحرّة، ويتفرّق كثير منهم.', go: 'scatter', col: '#f0a078', map: 'out' },
+    { era: 'ق2–13هـ', t: 'الانتشار', p: 'تتجذّر أسرهم في الأندلس والمغرب واليمن ونجد.', go: 'out', pts: [[-4.78, 37.88, 'الأندلس'], [-5.0, 34.03, 'المغرب'], [10.1, 35.68, 'القيروان'], [43.3, 14.2, 'اليمن'], [46.7, 24.7, 'نجد']], col: '#5fd3b8', map: 'out' },
     { era: 'اليوم', t: 'الأثر', p: `${AR(D.fams.length)} أسرة في ${AR(NOW_C.size)} دولة تُنسب إليهم، ولكل أسرة دليلها.`, go: 'today', col: '#e4bb62', map: 'today' },
   ];
   const STAY = 22;
@@ -3125,7 +3182,7 @@ function landHas(mask, x, y, dpr) {
     b.setAttribute('aria-pressed', String(on));
     b.setAttribute('aria-label', on ? 'أسكت صوت الراوي' : 'اسمع صوت الراوي');
   }
-  if (AU.ok) { const d = $('#heroStart .door-dur'); if (d) d.textContent = '٣ دقائق · بصوت راوٍ'; }
+  if (AU.ok) { const d = $('#heroStart .door-dur'); if (d) d.textContent = '3 دقائق · بصوت راوٍ'; }
   function progSync() {
     const last = HS.i === STORY7.length - 1, v = voiced();
     $('#hsProg').style.setProperty('--hsd', (v && AU.dur ? AU.dur + (last ? 0 : 1.2) : STAY) + 's');
@@ -3753,9 +3810,9 @@ function landHas(mask, x, y, dpr) {
     const plain = !P.w.length && !P.b.length && !P.a.length;
     const C = new Set(D.fams.flatMap(f => f.s.filter(s => s.k === 'معاصر').map(s => s.c)));
     if (plain && has(/(ليش|لماذا|لم|سبب|ليه).*(سمو|سموا|تسمي|سميت|سماهم)|(تسميه|معنى|سبب تسميه) (ال)?انصار/))
-      return { title: 'لماذا سُمّوا «الأنصار»؟', lead: 'لأنهم آووا النبي ﷺ والمهاجرين ونصروهم، فسمّاهم الله بهذا الاسم في كتابه: ﴿وَالسَّابِقُونَ الْأَوَّلُونَ مِنَ الْمُهَاجِرِينَ وَالْأَنصَارِ﴾ (التوبة: ١٠٠).', note: 'وسُئل أنس بن مالك: أكنتم تُسمَّون به أم سمّاكم الله؟ قال: «بل سمّانا الله» (صحيح البخاري).', acts: [['story:2', 'شاهد محطة «النصرة» على الخريطة']] };
+      return { title: 'لماذا سُمّوا «الأنصار»؟', lead: 'لأنهم آووا النبي ﷺ والمهاجرين ونصروهم، فسمّاهم الله بهذا الاسم في كتابه: ﴿وَالسَّابِقُونَ الْأَوَّلُونَ مِنَ الْمُهَاجِرِينَ وَالْأَنصَارِ﴾ (التوبة: 100).', note: 'وسُئل أنس بن مالك: أكنتم تُسمَّون به أم سمّاكم الله؟ قال: «بل سمّانا الله» (صحيح البخاري).', acts: [['story:2', 'شاهد محطة «النصرة» على الخريطة']] };
     if (plain && !P.t.length && has(/(من|مين|منو|وش|ايش|ما) (هم )?(هم )?(ال)?انصار( |$)|^(ال)?انصار$/))
-      return { title: 'من هم الأنصار؟', lead: 'الأنصار هم الأوس والخزرج، أهل يثرب (المدينة) من الأزد. بايعوا النبي ﷺ في العقبة، ثم آووه والمهاجرين ونصروهم، فسمّاهم الله «الأنصار».', note: `ويجمع الأطلس ${AKN(D.fams.length)} تنتسب إليهم، تسكن اليوم ${AR(C.size)} دولة.`, acts: [['story:0', 'شاهد قصتهم في ٣ دقائق'], ['fams', 'أُسر الأنصار']] };
+      return { title: 'من هم الأنصار؟', lead: 'الأنصار هم الأوس والخزرج، أهل يثرب (المدينة) من الأزد. بايعوا النبي ﷺ في العقبة، ثم آووه والمهاجرين ونصروهم، فسمّاهم الله «الأنصار».', note: `ويجمع الأطلس ${AKN(D.fams.length)} تنتسب إليهم، تسكن اليوم ${AR(C.size)} دولة.`, acts: [['story:0', 'شاهد قصتهم في 3 دقائق'], ['fams', 'أُسر الأنصار']] };
     if (plain && has(/(فرق|الفرق|بين) .*(اوس|خزرج)|(من|مين) (هم )?(ال)?(اوس|خزرج) (و|او) ?(ال)?(اوس|خزرج)/)) {
       const a = D.fams.filter(f => f.t === 'الأوس').length, k = D.fams.filter(f => f.t === 'الخزرج').length;
       return { title: 'الأوس والخزرج', lead: 'الأوس والخزرج أخوان، ابنا حارثة بن ثعلبة من الأزد، وأمّهما قَيلة، ولذلك يُقال لهم «بنو قيلة». نزلوا يثرب قبل الإسلام، وصاروا معًا «الأنصار».', note: `في الأطلس ${AKN(k)} من الخزرج، و${AKN(a)} من الأوس، والباقي لم تُحدَّد قبيلته في مصدره.`, acts: [['story:0', 'من أين جاؤوا؟ شاهد المحطة الأولى']] };
@@ -3763,13 +3820,13 @@ function landHas(mask, x, y, dpr) {
     if (!P.w.some(w => w.label !== 'بدر') && !P.a.length && has(/(^| )(ب|ل|و)?بدر( |$)|بدري|بدريين|البدريون/)) {
       const B = Object.values(PEO).filter(p => p.cat === 'badr'), Bd = Object.values(PEO).filter(p => p.cat === 'badr_disputed');
       const kh = B.filter(p => p.tribe === 'الخزرج').length, aw = B.filter(p => p.tribe === 'الأوس').length;
-      return { title: 'الأنصار في بدر', lead: `يسجّل الأطلس ${AR(B.length)} من الأنصار شهدوا بدرًا سنة ٢هـ، منهم ${AR(kh)} من الخزرج و${AR(aw)} من الأوس${Bd.length ? `، و${AR(Bd.length)} آخرين مختلَف في شهودهم` : ''}.`, note: 'الأسماء من قوائم ابن إسحاق وابن هشام وغيرهما، ولكل اسم إحالته.', acts: [['preset:prophet', 'اعرضهم على الخريطة']] };
+      return { title: 'الأنصار في بدر', lead: `يسجّل الأطلس ${AR(B.length)} من الأنصار شهدوا بدرًا سنة 2هـ، منهم ${AR(kh)} من الخزرج و${AR(aw)} من الأوس${Bd.length ? `، و${AR(Bd.length)} آخرين مختلَف في شهودهم` : ''}.`, note: 'الأسماء من قوائم ابن إسحاق وابن هشام وغيرهما، ولكل اسم إحالته.', acts: [['preset:prophet', 'اعرضهم على الخريطة']] };
     }
     if (plain && has(/عقبه|بيعه|بايعو|بايعوا/))
       return { title: 'بيعة العقبة', lead: 'في موسم الحج لقي ستة من الخزرج النبيَّ ﷺ عند العقبة فآمنوا. وفي العام التالي بايعه اثنا عشر رجلًا (العقبة الأولى)، ثم ثلاثة وسبعون رجلًا وامرأتان (العقبة الثانية) على النصرة.', note: `بحسب سيرة ابن إسحاق. ويسمّي الأطلس ${AR(AQ1_8.size)} من أهل العقبة الأولى، و${AR(AQ2_8.size)} من أهل الثانية.`, acts: [['story:1', 'شاهد محطة «البيعة»']] };
     if (plain && has(/حره/)) {
       const n = D.fams.filter(f => (D.moves[f.id] || []).some(m => /الحرّة|الحره/.test(norm(m.c)) || /الحرّة/.test(m.c))).length;
-      return { title: 'وقعة الحرّة (٦٣هـ)', lead: 'في ذي الحجة سنة ٦٣هـ دخل جيش يزيد المدينة. قاد عبد الله بن حنظلة الأنصار، فقدّم أبناءه واحدًا بعد واحد حتى قُتلوا، ثم قُتل. وعدّ خليفة بن خياط من قتلى الأنصار مئة وثلاثة وسبعين رجلًا.', note: n ? `ويصنّف الأطلس خروج ${AKN(n)} من المدينة ضمن «حركة الحرّة».` : '', acts: [['story:4', 'شاهد محطة «الحرّة»']] };
+      return { title: 'وقعة الحرّة (63هـ)', lead: 'في ذي الحجة سنة 63هـ دخل جيش يزيد المدينة. قاد عبد الله بن حنظلة الأنصار، فقدّم أبناءه واحدًا بعد واحد حتى قُتلوا، ثم قُتل. وعدّ خليفة بن خياط من قتلى الأنصار مئة وثلاثة وسبعين رجلًا.', note: n ? `ويصنّف الأطلس خروج ${AKN(n)} من المدينة ضمن «حركة الحرّة».` : '', acts: [['story:4', 'شاهد محطة «الحرّة»']] };
     }
     if (plain && !P.t.length && has(/(كيف|وش|ايش|ما) .*(عرفتم|تعرفون|تثبتون|تتحققون|دليل|الادله|اثبات)|(ما|وش) (هو )?(ال)?دليل/)) {
       const m = new Map(); D.fams.forEach(f => { const l = EVOf(f.bs).l; m.set(l, (m.get(l) || 0) + 1); });
@@ -4257,7 +4314,24 @@ function landHas(mask, x, y, dpr) {
           br.push({ name: b.name, n: b.n, tribe: T.t, col: T.col, f, e, leaves, delay: 0.25 + i * 0.12 + ti * 0.5, period: 3.2 + (i % 3) * 0.5, lx: e[0] + (Math.cos(ang) >= 0 ? 12 : -12), ly: e[1] + 4, right: Math.cos(ang) >= 0 });
         });
       });
+      labels();
     }
+    const RL_FONT = '600 12.5px ThmDisplay, Reem Kufi, Amiri, sans-serif';
+    function labels() {
+      ctx.font = RL_FONT;
+      const L = br.filter(b => b.n >= 2).sort((a, b) => b.n - a.n).map(b => {
+        // حدود الورق حول الطرف، فيقف الاسم خارجها يمينًا أو يسارًا أو فوقها
+        const xs = b.leaves.map(q => q[0]).concat(b.e[0]), ys = b.leaves.map(q => q[1]).concat(b.e[1]);
+        const h = ctx.measureText(b.name).width / 2 + 10, r = Math.max(...xs) + h, l = Math.min(...xs) - h, y = b.e[1] + 4;
+        const side = b.right ? [r, l] : [l, r], opts = [];
+        [0, -16, 16, -32, 32].forEach(dy => side.forEach(x => opts.push([x, y + dy])));
+        opts.push([b.e[0], Math.min(...ys) - 12]);
+        return { b, t: b.name, opts: opts.filter(o => o[0] - h > 0 && o[0] + h < W) };
+      });
+      placeLabels8(ctx, L, W, H);
+      L.forEach(it => { it.b.lab = it.at; });
+    }
+    onFonts8(() => labels());
 
     function curve(f, u0, u1) {
       ctx.beginPath();
@@ -4278,7 +4352,7 @@ function landHas(mask, x, y, dpr) {
       ctx.fillStyle = '#fff6df'; ctx.beginPath(); ctx.arc(root[0], root[1], 4, 0, 6.2832); ctx.fill();
       ctx.font = '700 14px ThmDisplay, Reem Kufi, Amiri, sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('الأنصار', root[0], root[1] + 24);
-      ctx.font = '600 12.5px ThmDisplay, Reem Kufi, Amiri, sans-serif';
+      ctx.font = RL_FONT;
       for (const b of br) {
         const g = ease(Math.max(0, Math.min(1, (t - b.delay) / 1.6)));
         if (g <= 0) continue;
@@ -4300,14 +4374,14 @@ function landHas(mask, x, y, dpr) {
         ctx.beginPath(); ctx.arc(b.e[0], b.e[1], 4.5, 0, 6.2832); ctx.fill();
         ctx.fillStyle = '#e4bb62';
         for (const [x, y] of b.leaves) { ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 6.2832); ctx.fill(); }
-        if (b.n >= 2) {
-          // الاسم يقف على يمين الطرف أو يسارها، ويتحول إلى الجهة الأخرى إن خرج من الإطار
-          const w = ctx.measureText(b.name).width, left = !b.right && b.lx - w > 6;
-          const tx = left ? b.lx : b.e[0] + 12;
-          ctx.globalAlpha = la; ctx.fillStyle = '#eef6f2'; ctx.textAlign = left ? 'right' : 'left';
-          ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(6,16,13,.9)'; ctx.lineJoin = 'round';
-          ctx.strokeText(b.name, tx, b.ly); ctx.fillText(b.name, tx, b.ly);
-        }
+      }
+      // الأسماء بعد كل الأغصان والأوراق، فلا تغطيها أوراق غصن مجاور
+      ctx.textAlign = 'center';
+      for (const b of br) {
+        const la = Math.max(0, Math.min(1, (t - b.delay - 1.6) / 0.8));
+        if (!b.lab || la <= 0) continue;
+        ctx.globalAlpha = la; ctx.fillStyle = '#eef6f2'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(6,16,13,.9)'; ctx.lineJoin = 'round';
+        ctx.strokeText(b.name, b.lab[0], b.lab[1]); ctx.fillText(b.name, b.lab[0], b.lab[1]);
       }
       ctx.globalAlpha = 1;
     }
@@ -5036,7 +5110,7 @@ function landHas(mask, x, y, dpr) {
       for (let j = 0; j < nMed && k < N; j++) { const t = j / nMed * 6.2832 - 1.57, p = o[k++]; put(s, p, med[0] + Math.cos(t) * 9, med[1] + Math.sin(t) * 9, 2, 1); s.pulse.push(p); }
       const land = bg.pts;
       while (k < N) { const q = land.length ? land[Math.floor(rnd() * land.length)] : [med[0], med[1]]; put(s, o[k++], q[0], q[1], 3, 0.1 + rnd() * 0.14); }
-      s.labs.push({ t: `المدينة المنورة · ${nMed.toLocaleString('ar-EG')} أسر`, x: med[0], y: med[1], o: true, dy: 26 });
+      s.labs.push({ t: `المدينة المنورة · ${nMed.toLocaleString('en-US')} أسر`, x: med[0], y: med[1], o: true, dy: 26 });
       return s;
     }
     function layout() {
@@ -5183,6 +5257,8 @@ function landHas(mask, x, y, dpr) {
   if (!$('#h-open') || !$('#h-open').classList.contains('fold')) { saltReady = true; saltInit(); }
 
   /* الأطلس جاهز: تُنفَّذ النقرة التي سبقت اكتمال التحميل (انظر index.html) */
+  /* نص الحقل على الشاشة الضيقة أقصر، فلا ينقطع في وسط كلمة */
+  if (matchMedia('(max-width: 719px)').matches) { $('#q').placeholder = 'أسرة أو مدينة'; const a = $('#askHQ'); if (a) a.placeholder = 'اسأل: وين الخزرج في مصر؟'; }
   if (window.__atlasGo) window.__atlasGo();
 
   /* بعد الجاهزية: تُجلب البيانات المؤجَّلة، ثم تُرسم الحدود ويُعاد رسم ما يعرض النصوص إن كان ظاهرًا */
