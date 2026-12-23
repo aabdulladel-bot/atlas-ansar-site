@@ -3146,11 +3146,7 @@ function landHas(mask, x, y, dpr) {
   (function doorsInit() {
     let seen = false;
     try { seen = localStorage.getItem('atlas:seen') === '1'; } catch (e) { /* تخزين محجوب */ }
-    if (seen) {
-      $('#doors').classList.add('ret');
-      $('#heroStart').classList.remove('main'); $('#heroFams').classList.add('main');
-      $('#heroQ').textContent = 'أهلًا بعودتك. بماذا نبدأ؟';
-    }
+    if (seen) $('#heroQ').textContent = 'أهلًا بعودتك. بماذا نبدأ؟';
     $('#heroStart').addEventListener('click', () => storyOpen(0));
     $('#heroFams').addEventListener('click', () => VW.go('fams'));
     $('#heroMap').addEventListener('click', () => VW.go('research'));
@@ -3491,6 +3487,95 @@ function landHas(mask, x, y, dpr) {
   }
   function famFrom(f) { return f.o && f.o.p ? [f.o.p, 'الأصل'] : ['المدينة', 'منطلق الأنصار']; }
   function famTo(f) { const L = nowPlaces(f); return L.length ? [placesTxt(L), 'اليوم'] : ['', '']; }
+  /* --- خيط الأسرة: الأسرة، فبطنها، فحديث ورد فيه، فصحابي، فموضعه. الاقتباسات منقولة بلفظها من بيانات الأطلس --- */
+  const THR_H = {"بنو ساعدة": ["bukhari:3807", "خَيْرُ دُورِ الأَنْصَارِ بَنُو النَّجَّارِ، ثُمَّ بَنُو عَبْدِ الأَشْهَلِ، ثُمَّ بَنُو الْحَارِثِ بْنِ الْخَزْرَجِ، ثُمَّ بَنُو سَاعِدَةَ وَفِي كُلِّ دُورِ الأَنْصَارِ خَيْرٌ"], "بنو عبد الأشهل": ["muslim:6421", "خَيْرُ دُورِ الأَنْصَارِ بَنُو النَّجَّارِ ثُمَّ بَنُو عَبْدِ الأَشْهَلِ ثُمَّ بَنُو الْحَارِثِ بْنِ الْخَزْرَجِ ثُمَّ بَنُو سَاعِدَةَ وَفِي كُلِّ دُورِ الأَنْصَارِ خَيْرٌ"], "بنو النجار": ["bukhari:2771", "قَالُوا لاَ. وَاللَّهِ لاَ نَطْلُبُ ثَمَنَهُ إِلاَّ إِلَى اللَّهِ"], "بنو سلمة": ["muslim:1519", "يَا بَنِي سَلِمَةَ دِيَارَكُمْ تُكْتَبْ آثَارُكُمْ"], "بنو زريق": ["bukhari:2868", "وَأَجْرَى مَا لَمْ يُضَمَّرْ مِنَ الثَّنِيَّةِ إِلَى مَسْجِدِ بَنِي زُرَيْقٍ"], "بنو حارثة": ["bukhari:4558", "نَحْنُ الطَّائِفَتَانِ بَنُو حَارِثَةَ وَبَنُو سَلِمَةَ"], "بنو بياضة": ["abudawud:1069", "أَوَّلُ مَنْ جَمَّعَ بِنَا فِي هَزْمِ النَّبِيتِ مِنْ حَرَّةِ بَنِي بَيَاضَةَ"]};
+  /* الجدّ كما كُتب في الأسرة: [الشخص، سجل موضعه، لفظ المصدر، المصدر] */
+  const THR_C = {"سعد بن عبادة": ["U0186", "U0033", "خرج مهاجرا إلى الشام في أول خلافة عمر", "ابن سعد، ص274"], "عبد الله بن عبد الله بن أبي بن سلول": ["U0167", "U0167", "من فضلاء الصحابة بدرى، قتل-رضى الله عنه-يوم اليمامة", "ابن حزم، ص355"], "أبو أيوب خالد بن زيد": ["U0152", "U0152", "بدرىّ، ضيّف النبىّ -صلّى الله عليه وسلّم-", "ابن حزم، ص348"], "أبو طلحة زيد بن سهل": ["U0239", "U0239", "بدرىّ عقبى", "ابن حزم، ص347"], "أنس بن مالك": ["U0048", "U0048", "أنس بن مالك مات بالبصرة سنة اثنتين وتسعين", "ابن سعد، ص19"], "عبادة بن الصامت": ["U0164", "U0032", "ومات بالرملة من أرض الشام سنة أربع وثلاثين في خلافة عثمان بن عفان", "ابن سعد، ص271"], "معاذ بن جبل": ["U0342", "U0030", "وبعثه رسول الله -صلى الله عليه وسلم- إلى اليمن عاملا ومعلما", "ابن سعد، ص272"], "أبي بن كعب": ["U0151", "U0151", "بدرىّ، أحد القراء", "ابن حزم، ص348"], "النعمان بن بشير": ["U0063", "U0063", "وكان ولي الكوفة لمعاوية بن أبي سفيان وأقام بها", "ابن سعد، ص122"], "زياد بن لبيد البياضي": ["c:زياد بن لبيد البياضي", "U0054", "وعامله على حضرموت زياد بن لبيد", "ابن سعد، ص448"], "عباد بن بشر": ["U0275", "U0275", "", "ابن هشام، ص686"], "جابر بن عبد الله بن عمرو بن حرام": ["c:جابر بن عبد الله بن عمرو بن حرام", "", "", ""], "حسان بن ثابت": ["c:حسان بن ثابت", "", "", ""], "رافع بن خديج": ["c:رافع بن خديج", "", "", ""], "سعد بن معاذ": ["c:سعد بن معاذ", "", "", ""], "رفاعة بن رافع بن مالك الزرقي": ["c:رفاعه بن رافع بن مالك الزرقي", "", "", ""], "أبو حميد الساعدي": ["c:ابو حميد الساعدي", "", "", ""], "عمرو بن حزم": ["c:عمرو بن حزم", "", "", ""]};
+  /* من لم يُذكر لها جدّ: صحابي من بطنها */
+  const THR_B = {"بنو ساعدة": ["U0327", "U0327", "", "ابن هشام، ص695"], "بنو النجار": ["U0152", "U0152", "بدرىّ، ضيّف النبىّ -صلّى الله عليه وسلّم-", "ابن حزم، ص348"], "بنو سلمة": ["U0134", "U0134", "", "ابن هشام، ص697"], "بنو زريق": ["U0173", "U0173", "بدرىّ، عقبىّ، من شهداء أحد", "ابن حزم، ص357"]};
+  /* حديث عن الجدّ لمن لا حديث باسم بطنها: [الاقتباس، الشرح، المصدر والدرجة، النص كاملًا] */
+  const THR_A = {"عبد الله بن عبد الله بن أبي بن سلول": ["جَاءَ ابْنُهُ إِلَى النَّبِيِّ ﷺ فَقَالَ: يَا رَسُولَ اللهِ، أَعْطِنِي قَمِيصَكَ أُكَفِّنْهُ فِيهِ … فَأَعْطَاهُ النَّبِيُّ ﷺ قَمِيصَهُ", "لما توفي عبد الله بن أبيّ، طلب ابنه عبد الله قميص النبي ﷺ ليكفّن فيه أباه، فأعطاه إياه. وسمّى مسلم الابن في روايته (2774).", "صحيح البخاري، رقم 1269 · صحيح", "حَدَّثَنَا مُسَدَّدٌ قَالَ: حَدَّثَنَا يَحْيَى بْنُ سَعِيدٍ، عَنْ عُبَيْدِ اللهِ قَالَ: حَدَّثَنِي نَافِعٌ، عَنِ ابْنِ عُمَرَ رضي الله عنهما: «أَنَّ عَبْدَ اللهِ بْنَ أُبَيٍّ لَمَّا تُوُفِّيَ جَاءَ ابْنُهُ إِلَى النَّبِيِّ ﷺ فَقَالَ: يَا رَسُولَ اللهِ، أَعْطِنِي قَمِيصَكَ أُكَفِّنْهُ فِيهِ، وَصَلِّ عَلَيْهِ، وَاسْتَغْفِرْ لَهُ، فَأَعْطَاهُ النَّبِيُّ ﷺ قَمِيصَهُ فَقَالَ: آذِنِّي أُصَلِّي عَلَيْهِ. فَآذَنَهُ، فَلَمَّا أَرَادَ أَنْ يُصَلِّيَ عَلَيْهِ جَذَبَهُ عُمَرُ رضي الله عنه فَقَالَ: أَلَيْسَ اللهُ نَهَاكَ أَنْ تُصَلِّيَ عَلَى الْمُنَافِقِينَ؟ فَقَالَ: أَنَا بَيْنَ خِيَرَتَيْنِ؛ قَالَ: ﴿اسْتَغْفِرْ لَهُمْ أَوْ لا تَسْتَغْفِرْ لَهُمْ إِنْ تَسْتَغْفِرْ لَهُمْ سَبْعِينَ مَرَّةً فَلَنْ يَغْفِرَ اللهُ لَهُمْ﴾ فَصَلَّى عَلَيْهِ، فَنَزَلَتْ: ﴿وَلا تُصَلِّ عَلَى أَحَدٍ مِنْهُمْ مَاتَ أَبَدًا﴾.»"]};
+  /* مواضع أجداد ليس لهم سجل موضع في الأطلس: [الموضع، أهو مشهد؟، لفظ المصدر، المصدر، بيان] */
+  const THR_P = {"أبو حميد الساعدي": ["تبوك", 1, "غَزَوْنَا مَعَ النَّبِيِّ صلى الله عليه وسلم غَزْوَةَ تَبُوكَ", "صحيح البخاري، رقم 1481", ""], "جابر بن عبد الله بن عمرو بن حرام": ["حمراء الأسد", 1, "فَأَذِنَ لَهُ رَسُولُ اللَّهِ صَلَّى اللهُ عَلَيْهِ وَسَلَّمَ، فَخَرَجَ مَعَهُ", "ابن هشام، ج2 ص101 و102", "خرج مع النبي ﷺ في اليوم التالي لأُحد، وكان أبوه قد خلّفه على أخواته."], "حسان بن ثابت": ["حصن فارع (المدينة)", 0, "فَارِعٍ، حِصْنُ حَسَّانِ بْنِ ثَابِتٍ", "ابن هشام، ج2 ص228", ""], "سعد بن معاذ": ["بدر", 1, "بدرىّ، من شهداء يوم الخندق", "ابن حزم، ص339", ""], "رافع بن خديج": ["أُحد", 1, "إنَّ رَافِعًا رَامٍ، فَأَجَازَهُ", "ابن هشام، ج2 ص66", "أجازه النبي ﷺ يوم أُحد وهو ابن خمس عشرة سنة."], "رفاعة بن رافع بن مالك الزرقي": ["بدر", 1, "وشهدها ابناه رفاعة وخلاد", "ابن سعد، ج3 ص447", "الكلام عن غزوة بدر، شهدها رفاعة وأخوه خلاد."], "عمرو بن حزم": ["نجران", 0, "بَعَثَ إلَيْهِمْ بَعْدَ أَنْ وَلَّى وَفْدُهُمْ عَمْرَو ابْن حَزْمٍ، لِيُفَقِّهَهُمْ فِي الدِّينِ", "ابن هشام، ج2 ص594؛ والاستيعاب، ج3 ص1173", "بعثه النبي ﷺ إلى بني الحارث بن كعب، أهل نجران."]};
+  /* موضع الجدّ أو الصحابي: من سجلّه، وإلا فمما وُثّق هنا */
+  const thrPlace = (f, per) => {
+    const r = per && per[1] && ALLREC[per[1]], x = f.c && THR_P[f.c];
+    return r ? { p: r.p, met: r.p === 'بدر', q: per[2], s: per[3], n: !per[2] && PEO[per[0]].cat === 'badr' ? 'ورد اسمه في من شهد بدرًا.' : '' }
+      : x ? { p: x[0], met: !!x[1], q: x[2], s: x[3], n: x[4] } : null;
+  };
+  function famThread(f) {
+    const anc = f.c && THR_C[f.c], per = anc || (!f.c && f.b && THR_B[f.b]);
+    if (!per && !(f.b && THR_H[f.b])) return '';
+    const N = [`<li><small>الأسرة</small><b>${esc(f.n)}</b></li>`];
+    if (f.b) {
+      const n = D.fams.filter(x => x.b === f.b).length;
+      N.push(`<li><small>بطنها</small><b>${esc(f.b)}</b><p>${n > 1 ? `في الأطلس ${AR(n)} ${n <= 10 ? 'أسر' : 'أسرة'} من هذا البطن.` : 'هي الأسرة الوحيدة من هذا البطن في الأطلس.'}</p>${n > 1 ? '<button type="button" data-th="belly">أسر البطن</button>' : ''}</li>`);
+      const H = THR_H[f.b], h = H && D.bellies.bellies.find(x => x.name === f.b).hadith.find(x => x.c + ':' + x.no === H[0]);
+      N.push(h ? `<li><small>حديث ورد فيه ذكر ${esc(gen8(f.b))}</small><q>${esc(H[1])}</q><p>${esc((D.bexpl || {})[H[0]] || '')}</p><p class="thr-s">${esc(h.cn)}، رقم ${esc(String(h.no))} · ${esc(h.status.replace('الدرجة: ', '').replace(/ \(من [^)]*\)$/, ''))}</p><details data-th="had"><summary>النص كاملًا</summary><p></p></details></li>`
+        : THR_A[f.c] ? `<li><small>حديث ورد فيه ذكر الجدّ</small><q>${esc(THR_A[f.c][0])}</q><p>${esc(THR_A[f.c][1])}</p><p class="thr-s">${esc(THR_A[f.c][2])}</p><details><summary>النص كاملًا</summary><p>${esc(THR_A[f.c][3])}</p></details></li>`
+        : `<li class="thr-x"><small>الحديث</small><p>لا نص باسم ${esc(gen8(f.b))} في أحاديث الكتب الستة في الأطلس.</p></li>`);
+    }
+    if (per) {
+      const p = PEO[per[0]], r = thrPlace(f, per), nm = anc ? f.c : p.name.split(' (')[0];
+      N.push(`<li><small>${anc ? 'الجدّ المذكور للأسرة' : 'صحابي من البطن'}</small><b>${esc(nm)}</b><p>${anc ? 'دليل النسبة إليه مبيَّن في البطاقة أعلاه.' : 'لم يُذكر للأسرة جدّ بعينه، وهذا صحابي من بطنها، لا جدّ لها.'}</p><button type="button" data-th="per">سجلّه في الأطلس</button></li>`);
+      N.push(r ? `<li><small>${r.met ? 'مشهده' : 'موضعه'}</small><b>${esc(r.p)}</b>${r.q ? `<q>${esc(r.q)}</q>` : ''}${r.n ? `<p>${esc(r.n)}</p>` : ''}<p class="thr-s">${esc(r.s)}</p></li>`
+        : '<li class="thr-x"><small>موضعه</small><p>لم يُسجَّل له موضع في الأطلس بعد.</p></li>');
+    }
+    const r = thrPlace(f, per), way = [f.b, f.b && (THR_H[f.b] || THR_A[f.c]) && 'حديث', per && (anc ? f.c : PEO[per[0]].name.split(' (')[0]), r && r.p].filter(Boolean);
+    return `<details class="thr"><summary><b>خيط الأسرة إلى زمن النبي ﷺ</b><span>${way.map(esc).join(' ← ')}</span><i aria-hidden="true"></i></summary><ol>${N.join('')}</ol></details>`;
+  }
+  function threadBind(f) {
+    const t = $('#fshCard .thr'); if (!t) return;
+    const per = (f.c && THR_C[f.c]) || (!f.c && THR_B[f.b]);
+    t.addEventListener('click', e => {
+      const b = e.target.closest('button[data-th]'); if (!b) return;
+      fshClose();
+      if (b.dataset.th === 'per') openPerson(per[0]); else groupProfile(gkey(f));
+    });
+    const d = t.querySelector('details[data-th]');
+    if (d) d.addEventListener('toggle', () => { const k = THR_H[f.b][0]; d.querySelector('p').textContent = htext(D.bellies.bellies.find(x => x.name === f.b).hadith.find(x => x.c + ':' + x.no === k)); });
+  }
+  /* --- شاركنا ما لديك: لمن لا بطن لها أو لا جدّ مسمّى. وجهة الردود هنا: رقم واتساب دوليًّا بلا +، أو بريد، ويختفي القسم إن خلت الاثنتان --- */
+  const ASK_TO = { wa: '', mail: 'info@alansar-atlas.com' };
+  const askNeeds = f => {
+    if (f.b) return [];
+    if (!f.c) return ['اسم الجدّ من الأنصار الذي تنتسب إليه الأسرة.', f.t ? `البطن الذي تنتسب إليه من ${f.t}.` : 'القبيلة: الأوس أم الخزرج؟ والبطن الذي تنتسب إليه منها.'];
+    return THR_C[f.c] ? [`سلسلة النسب التي تصل الأسرة بجدّها المذكور ${f.c}.`] : [`من هو جدّها المذكور «${f.c.split(' (')[0]}»؟ اسمه كاملًا، وبطنه${f.t ? ` من ${f.t}` : ''}.`];
+  };
+  const ASK_HAVE = ['وثيقة مؤرخة', 'مشجّرة نسب', 'كتاب يذكر الأسرة', 'رواية كبار الأسرة'];
+  function famAsk(f) {
+    const N = askNeeds(f); if (!N.length || !(ASK_TO.wa || ASK_TO.mail)) return '';
+    const par = f.par && byId[f.par];
+    return `<section class="fas8" aria-labelledby="fasT"><h4 id="fasT">ما الذي ينقص توثيق هذه الأسرة؟</h4>
+      <ul>${N.map(n => `<li>${esc(n)}</li>`).join('')}</ul>${par ? `<p class="fas-p">هي فرع من ${esc(par.n)}، وما يصلنا يفيد الأصل وفروعه.</p>` : ''}
+      <details><summary>شاركونا ما لديكم</summary>
+        <p class="fas-q" id="fasQ">اختاروا ما لديكم:</p>
+        <div class="fas-h" role="group" aria-labelledby="fasQ">${ASK_HAVE.map(h => `<button type="button" aria-pressed="false" data-have="${esc(h)}">${esc(h)}</button>`).join('')}</div>
+        <p class="fas-q">رسالتكم جاهزة، وتكملونها بعد فتحها:</p><p class="fas-m" id="fasM"></p>
+        <div class="fas-b">${ASK_TO.wa ? '<a data-fas="wa" target="_blank" rel="noopener">أرسلها بواتساب</a>' : ''}${ASK_TO.mail ? '<a data-fas="mail">أرسلها بالبريد</a>' : ''}<button type="button" data-fas="copy">انسخ الرسالة</button></div>
+        <p class="fas-n" id="fasN" role="status"></p>
+        ${ASK_TO.mail ? `<p>أرفقوا صور الوثائق بالرسالة. وإن لم يُفتح البريد، فانسخوا الرسالة وأرسلوها إلى:<br><bdi class="fas-to" dir="ltr">${esc(ASK_TO.mail)}</bdi></p>` : ''}
+        <p class="fas-w">غطّوا أرقام الهويات وبيانات الأحياء قبل الإرسال. ونراجع كل ما يصل قبل إضافته إلى الأطلس.</p>
+      </details></section>`;
+  }
+  const askMsg = (f, have) => ['السلام عليكم،', `لديّ معلومة عن أسرة «${f.n}» في أطلس الأنصار.`, 'ما ينقص توثيقها: ' + askNeeds(f).join(' '), have.length ? 'لدينا: ' + have.join('، ') + '.' : '', famURL(f), 'التفاصيل: '].filter(Boolean).join('\n');
+  function askBind(f) {
+    const a = $('#fshCard .fas8'); if (!a) return;
+    const have = () => [...a.querySelectorAll('[aria-pressed="true"]')].map(b => b.dataset.have);
+    const paint = () => {
+      const m = askMsg(f, have()), w = a.querySelector('[data-fas="wa"]'), l = a.querySelector('[data-fas="mail"]'); $('#fasM').textContent = m;
+      if (w) w.href = 'https://wa.me/' + ASK_TO.wa + '?text=' + encodeURIComponent(m);
+      if (l) l.href = 'mailto:' + ASK_TO.mail + '?subject=' + encodeURIComponent('معلومة عن أسرة ' + f.n) + '&body=' + encodeURIComponent(m.replace(/\n/g, '\r\n'));
+    };
+    paint();
+    a.addEventListener('click', e => {
+      const h = e.target.closest('[data-have]'), n = $('#fasN');
+      if (h) { h.setAttribute('aria-pressed', h.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); paint(); return; }
+      if (!e.target.closest('[data-fas="copy"]')) return;
+      const no = () => { n.textContent = 'تعذّر النسخ. حدّد الرسالة أعلاه وانسخها.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(askMsg(f, have())).then(() => { n.textContent = 'نُسخت الرسالة.'; }, no); else no();
+    });
+  }
   function fshCard(fid) {
     const f = byId[fid]; if (!f) return;
     FS.f = f; FS.step = 2; FS.img = null;
@@ -3511,12 +3596,15 @@ function landHas(mask, x, y, dpr) {
       </article>
       <div class="fk-share"><button type="button" id="fkShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>شاركها مع العائلة</button><button type="button" class="sec" id="fkCopy">انسخ الرابط</button></div>
       <p class="fk-note" id="fkNote" aria-live="polite"></p>
+      ${famThread(f)}
+      ${famAsk(f)}
       <div class="fk-next">
         <button type="button" id="fkMap">رحلتها على الخريطة <span>افتح ‹</span></button>
         <button type="button" id="fkFull">الملف الكامل: النسب والمواضع والأعلام <span>افتح ‹</span></button>
         ${parent ? `<div class="fk-br"><h4>فرع من</h4><div class="li"><button type="button" data-fk="${esc(parent.id)}">${esc(parent.n)}</button></div></div>` : ''}
         ${kids.length || subsTxt.length ? `<div class="fk-br"><h4>فروعها (${AR(kids.length + subsTxt.length)})</h4><div class="li">${kids.map(k => `<button type="button" data-fk="${esc(k.id)}">${esc(k.n)}</button>`).join('')}${subsTxt.map(n => `<span>${esc(n)}</span>`).join('')}</div></div>` : ''}
       </div>`;
+    threadBind(f); askBind(f);
     $('#fshFind').hidden = true; $('#fshCard').hidden = false;
     stepsSync('card');
     $('#fshBody').scrollTop = 0;

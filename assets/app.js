@@ -3146,11 +3146,7 @@ function landHas(mask, x, y, dpr) {
   (function doorsInit() {
     let seen = false;
     try { seen = localStorage.getItem('atlas:seen') === '1'; } catch (e) { /* تخزين محجوب */ }
-    if (seen) {
-      $('#doors').classList.add('ret');
-      $('#heroStart').classList.remove('main'); $('#heroFams').classList.add('main');
-      $('#heroQ').textContent = 'أهلًا بعودتك. بماذا نبدأ؟';
-    }
+    if (seen) $('#heroQ').textContent = 'أهلًا بعودتك. بماذا نبدأ؟';
     $('#heroStart').addEventListener('click', () => storyOpen(0));
     $('#heroFams').addEventListener('click', () => VW.go('fams'));
     $('#heroMap').addEventListener('click', () => VW.go('research'));
