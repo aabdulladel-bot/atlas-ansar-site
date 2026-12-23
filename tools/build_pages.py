@@ -4,6 +4,7 @@
 يقرأ بيانات الأطلس من index.html ويكتب:
   fam/<key>/index.html   صفحة كل أسرة (key = المعرّف بشرطات بدل الشرطة السفلية، كرابط ‎#fam-key)
   fam/index.html         فهرس الأسر حسب القبيلة والبطن
+  batn/<slug>/index.html صفحة كل بطن له محتوى في tools/bellies.py، وbatn/index.html فهرس البطون
   sitemap.xml, robots.txt
   assets/land.svg        اليابسة مرة واحدة تشترك فيها خرائط الصفحات
 
@@ -21,6 +22,9 @@ import os
 import re
 import shutil
 import sys
+import urllib.parse
+
+from bellies import BELLY, K, SKIP_MEN
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = 'https://alansar-atlas.com'
@@ -229,7 +233,7 @@ def thread(f, ctx):
         way.append(b)
         n = sum(1 for x in D['fams'] if x.get('b') == b)
         say = (f'في الأطلس {AR(n)} {"أسر" if n <= 10 else "أسرة"} من هذا البطن.' if n > 1 else 'هي الأسرة الوحيدة من هذا البطن في الأطلس.')
-        go = f'<a class="thr-go" href="/fam/#{ctx["bel_id"][(f.get("t"), b)]}">أسر البطن</a>' if n > 1 else ''
+        go = f'<a class="thr-go" href="{bel_url(ctx, f.get("t"), b)}">صفحة البطن</a>'
         N.append(f'<li><small>بطنها</small><b>{esc(b)}</b><p>{say}</p>{go}</li>')
         if H or A:
             way.append('حديث')
@@ -264,6 +268,11 @@ def thread(f, ctx):
     sec = ('<section class="box thr" aria-labelledby="h-thr"><h2 id="h-thr">خيط الأسرة إلى زمن النبي ﷺ</h2>'
            f'<p class="thr-way">{" ← ".join(esc(w) for w in way)}</p><ol>{"".join(N)}</ol></section>')
     return sec, bool(anc), bool(H)
+
+
+def bel_url(ctx, t, b):
+    """صفحة البطن إن كانت له صفحة، وإلا فموضعه في فهرس الأسر."""
+    return f'/batn/{BELLY[b]["slug"]}/' if b in BELLY else f'/fam/#{ctx["bel_id"][(t, b)]}'
 
 
 def og_of(key):
@@ -331,8 +340,8 @@ def page(title, desc, path, body, crumbs, extra_head='', og=None, og_alt='أطل
 {body}
 </main>
 <footer class="foot">
-<p><b>عن درجات الإثبات:</b> يذكر الأطلس لكل أسرة دليل نسبها كما هو: وثيقة، أو كتاب مدوّن، أو رواية الأسرة. والرواية لا تُعرض على أنها إثبات.</p>
-<p><a href="/">أطلس الأنصار</a> · <a href="/fam/">فهرس أسر الأنصار</a> · <a href="/#ask">اسأل الأطلس</a></p>
+<p><b>عن درجات الإثبات:</b> يذكر الأطلس لكل أسرة دليل نسبها كما هو: وثيقة، أو مصدر مدوّن، أو رواية الأسرة. والرواية لا تُعرض على أنها إثبات.</p>
+<p><a href="/">أطلس الأنصار</a> · <a href="/fam/">فهرس أسر الأنصار</a> · <a href="/batn/">بطون الأنصار</a> · <a href="/#ask">اسأل الأطلس</a></p>
 </footer>
 {SHARE_JS}
 </body>
@@ -396,7 +405,7 @@ def fam_page(f, ctx):
     rows = []
     rows.append(('القبيلة', esc(t) if t else 'الأنصار، ولم تُحدَّد القبيلة بعد'))
     if b:
-        rows.append(('البطن', f'<a href="/fam/#{ctx["bel_id"][(t, b)]}">{esc(b)}</a>' + (f' · {esc(sub)}' if sub else '')))
+        rows.append(('البطن', f'<a href="{bel_url(ctx, t, b)}">{esc(b)}</a>' + (f' · {esc(sub)}' if sub else '')))
     if f.get('c'):
         a_txt = esc(f['c'])
         if anc:
@@ -464,12 +473,12 @@ def fam_page(f, ctx):
             more = len(same) - len(shown)
             sib = (f'<section class="box" aria-labelledby="h-sib"><h2 id="h-sib">أسر أخرى من {esc(gen(b))}</h2><div class="chips">'
                    + ''.join(f'<a href="/fam/{key_of(x["id"])}/">{esc(x["n"])}</a>' for x in shown)
-                   + (f'<a class="more" href="/fam/#{ctx["bel_id"][(t, b)]}">كلها ({AR(len(same))}) ‹</a>' if more > 0 else '')
+                   + (f'<a class="more" href="{bel_url(ctx, t, b)}#h-fams">كلها ({AR(len(same))}) ‹</a>' if more > 0 else '')
                    + '</div></section>')
 
     crumbs = [('أطلس الأنصار', '/'), ('أسر الأنصار', '/fam/')]
     if b:
-        crumbs.append((b, f'/fam/#{ctx["bel_id"][(t, b)]}'))
+        crumbs.append((b, bel_url(ctx, t, b)))
     crumbs.append((f['n'], path))
     body = card + thr + act + lineage + places + branch + hist + sib
     og = og_of(key)
@@ -499,14 +508,15 @@ def index_page(ctx):
                 f'<span>{esc(join_ar(now_places(x)[:2]) or "—")}</span></a>'
                 f'<i class="evb {EVF(x, ctx["by_id"])[0]}" title="{esc(EVF(x, ctx["by_id"])[1])}"></i></li>'
                 for x in fams)
-            head = f'<h3 id="{ctx["bel_id"][k]}">{esc(bname)} <small>{AR(len(fams))}</small></h3>' if bname else ''
+            go = f'<a class="bel-go" href="{bel_url(ctx, *k)}">صفحة البطن ‹</a>' if k[1] in BELLY else ''
+            head = f'<h3 id="{ctx["bel_id"][k]}">{esc(bname)} <small>{AR(len(fams))}</small>{go}</h3>' if bname else ''
             inner.append(f'<div class="bel">{head}<ul class="flist">{lis}</ul></div>')
         blocks.append(f'<section class="tribe"><h2>{esc(tname)} <small>{AR(n_t)} أسرة</small></h2>{"".join(inner)}</section>')
     title = 'أسر الأنصار: فهرس الأسر حسب القبيلة والبطن | أطلس الأنصار'
     desc = f'فهرس {AR(total)} أسرة من أسر الأنصار من الأوس والخزرج، مرتبة حسب البطن، مع مواضعها اليوم ودرجة إثبات نسب كل أسرة.'
     body = f"""<section class="intro">
 <h1>أسر الأنصار</h1>
-<p>{AR(total)} أسرة في الأطلس، مرتبة حسب القبيلة ثم البطن. لكل أسرة صفحة فيها نسبها ومواضعها ودليل نسبها.</p>
+<p>{AR(total)} أسرة في الأطلس، مرتبة حسب القبيلة ثم البطن. لكل أسرة صفحة فيها نسبها ومواضعها ودليل نسبها. وإن كنت تعرف بطنك فابدأ من <a href="/batn/">بطون الأنصار</a>.</p>
 <label class="find"><span class="sr">ابحث عن أسرة</span><input id="ff" type="search" placeholder="ابحث باسم الأسرة أو الموضع" autocomplete="off"></label>
 <p class="legend"><span><i class="evb ev-doc"></i>ثابتة بوثيقة</span><span><i class="evb ev-book"></i>ثابتة بمصدر مدوّن</span><span><i class="evb ev-oral"></i>رواية أو فرع</span></p>
 </section>
@@ -524,6 +534,260 @@ none.hidden=c>0}});}})();
 </script>"""
     crumbs = [('أطلس الأنصار', '/'), ('أسر الأنصار', '/fam/')]
     return page(title, desc, '/fam/', body, crumbs)
+
+
+# ---------- صفحة البطن ----------
+MARKS = re.compile('[\u064b-\u0652\u0640\u0670]')
+
+
+def plain(s):
+    return MARKS.sub('', s).translate(str.maketrans('أإآى', 'اااي'))
+
+
+def clean(s):
+    """النص نفسه بلا علامات اتجاه ولا مسافات زائدة، مع ﷺ مكان صيغة الصلاة."""
+    s = re.sub('[\u200e\u200f\u202a-\u202e]', '', s)
+    s = re.sub(r'ـ? ?صلى الله عليه وسلم ?ـ?', ' ﷺ ', s)
+    s = re.sub(r'\{ ?', '﴿', re.sub(r' ?\}', '﴾', s))
+    s = re.sub(r'\s+', ' ', s)
+    return re.sub(r' ([،؟:]|\.(?=\s|$))', r'\1', s).strip()
+
+
+def cut(text, a, z, where):
+    """يقتطع من النص المشكول ما بين أول الكلمات (a) وآخرها (z)، بلفظ المصدر."""
+    t = re.sub('[\u200e\u200f\u202a-\u202e]', '', re.sub(r'\s+', ' ', text))
+    idx = [i for i, c in enumerate(t) if not MARKS.match(c)]
+    p = plain(t)
+    i = p.find(plain(a))
+    j = p.find(plain(z), i) if i >= 0 else -1
+    if i < 0 or j < 0:
+        sys.exit(f'لم أجد المقطع «{a} … {z}» في {where}')
+    j += len(plain(z))
+    q = t[idx[i]:idx[j] if j < len(idx) else len(t)]
+    q = re.sub(r'\([0-9٠-٩]+\)', '', q)                    # أرقام الهوامش
+    q = clean(q.replace('"', '')).strip(' ،.ـ')
+    return q + ('﴾' if q.count('﴿') > q.count('﴾') else '')
+
+
+def grade_of(h):
+    return re.sub(r' \(من [^)]*\)$', '', h['status'].replace('الدرجة: ', ''))
+
+
+def refs(keys, hs):
+    """«صحيح البخاري 655 و656 · صحيح مسلم 1520»، ومع الضعيف درجته."""
+    by = {}
+    for k in keys:
+        h = hs[k]
+        weak = ' <i class="weak">ضعيف</i>' if 'ضعيف' in h['status'] else ''
+        by.setdefault(h['cn'], []).append(esc(h['no']) + weak)
+    return ' · '.join(f'{esc(c)} {"، ".join(L)}' for c, L in by.items())
+
+
+def man_name(p):
+    """الاسم بلا شرح النسبة، فالبطن معلوم من الصفحة."""
+    return re.sub(r' \([^)]*(?:بني|الخزرجي|الخزرج|الأوس|ابن أخي)[^)]*\)', '', p['name'])
+
+
+def count(n, one, two, few, many):
+    """العدد مع المعدود: أسرة واحدة، أسرتان، 3 أسر، 11 أسرة."""
+    r = n % 100
+    return one if n == 1 else two if n == 2 else f'{AR(n)} {few if 3 <= r <= 10 else many}'
+
+
+def n_fams(n):
+    return count(n, 'أسرة واحدة', 'أسرتان', 'أسر', 'أسرة')
+
+
+def bel_men(b, ctx):
+    """رجال البطن بلا تكرار للاسم."""
+    seen, out = set(), []
+    for p in ctx['bel_men'].get(b, []):
+        nm = man_name(p)
+        if p['item'] in SKIP_MEN or nm in seen:
+            continue
+        seen.add(nm)
+        out.append((nm, p['cat']))
+    return out
+
+
+def bel_spread(fams, med):
+    """مواضع أسر البطن اليوم، دون المتلاصق منها."""
+    pts = {}
+    for f in fams:
+        for s in f['s']:
+            if s['k'] == 'معاصر' and s.get('x') is not None and math.hypot(s['x'] - med[0], s['y'] - med[1]) > 1:
+                pts[(round(s['x']), round(s['y']))] = (s['x'], s['y'])
+    return [pts[k] for k in sorted(pts)]
+
+
+def spread_svg(b, pts, med):
+    vb = fit([med] + pts, 26, 110, 2.1)
+    k = vb[2] / 360
+    return (f'<svg class="fk-map" viewBox="{" ".join(n1(v) for v in vb)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="مواضع أسر {esc(gen(b))} اليوم على الخريطة">'
+            f'<use href="/assets/land.svg#land" fill="rgba(159,216,198,.10)" stroke="rgba(159,216,198,.28)" stroke-width="{n1(0.6 * k)}"/>'
+            + ''.join(f'<path d="{curve([med, p])}" fill="none" stroke="#5fd3b8" stroke-opacity=".38" stroke-width="{n1(k)}"/>' for p in pts)
+            + ''.join(f'<circle cx="{n1(x)}" cy="{n1(y)}" r="{n1(2.8 * k)}" fill="#5fd3b8"/>' for x, y in pts)
+            + f'<circle cx="{n1(med[0])}" cy="{n1(med[1])}" r="{n1(10 * k)}" fill="#e4bb62" opacity=".2"/><circle cx="{n1(med[0])}" cy="{n1(med[1])}" r="{n1(3.8 * k)}" fill="#e4bb62"/></svg>')
+
+
+def src_of(rec, skip='تاريخ قبائل'):
+    """مصدر السجل: الكتاب والصفحة إن ذُكرت."""
+    s = next(x for x in rec['srcs'] if skip not in x['b'])
+    name = {'جمهرة ابن حزم': 'جمهرة أنساب العرب (ابن حزم)'}.get(s['b'], s['b'])
+    return s, name + (f"، ص{s['p']}" if s.get('p') else '')
+
+
+def belly_page(b, ctx):
+    D, T, B = ctx['D'], ctx['thr'], BELLY[b]
+    bel = T['bel'][b]
+    t, g = bel['tribe'], gen(b)
+    path = f'/batn/{B["slug"]}/'
+    fams = ctx['by_bel'].get((t, b), [])
+    men = bel_men(b, ctx)
+    hs = {f"{h['c']}:{h['no']}": h for h in bel['hadith']}
+
+    # كل حديث مسجَّل للبطن في موضوع واحد، لا يُنسى ولا يتكرر
+    used = [k for x in B['themes'] for k in K(x[2]) + K(x[5])] + [k for _, ks in B['also'] for k in K(ks)]
+    if sorted(used) != sorted(hs):
+        sys.exit(f'{b}: أحاديث بلا موضوع {sorted(set(hs) - set(used))}، أو زائدة {sorted(set(used) - set(hs))}، أو مكررة')
+
+    # البطاقة
+    cs = {}
+    for f in fams:
+        for c in uniq([s.get('c') for s in f['s'] if s['k'] == 'معاصر']):
+            cs[c] = cs.get(c, 0) + 1
+    cs = sorted(cs.items(), key=lambda x: (-x[1], x[0]))
+    pts = bel_spread(fams, ctx['med']) if fams else []
+    stats = [x for x in (
+        (AR(len(fams)), 'أسرة في الأطلس') if fams else None,
+        (AR(len(men)), 'من رجاله'),
+        (AR(len(hs)), 'نصًّا في الكتب الستة') if hs else None) if x]
+    where = ''
+    if pts:
+        where = ('<p class="bt-key"><span><i class="g"></i>المدينة المنورة</span><span><i class="t"></i>مواضع أسره اليوم</span></p>'
+                 '<p class="bt-cs"><small>عدد الأسر في كل بلد:</small> ' + ' · '.join(f'{esc(c)} {AR(n)}' for c, n in cs) + '</p>')
+    card = f"""<article class="fk bt" aria-labelledby="btName">
+<span class="fk-stamp">أطلس الأنصار</span>
+<span class="fk-tb">بطن من {esc(t)}</span>
+<h1 id="btName">{esc(b)}</h1>
+<p class="bt-lead">{esc(B['lead'])}</p>
+<ul class="bt-n">{''.join(f'<li><b>{n}</b>{x}</li>' for n, x in stats)}</ul>
+{spread_svg(b, pts, ctx['med']) if pts else ''}
+{where}
+</article>"""
+
+    # التنقل داخل الصفحة
+    nav = [('h-fams', 'أسره اليوم') if fams else None,
+           ('h-had', 'في الحديث') if B['themes'] or B.get('person') else None,
+           ('h-men', 'رجاله') if men else None, ('h-add', 'أضف أسرتك')]
+    nav = '<nav class="bt-nav" aria-label="أقسام الصفحة">' + ''.join(f'<a href="#{x[0]}">{x[1]}</a>' for x in nav if x) + '</nav>'
+
+    # الأسر، وهي أول ما يبحث عنه الزائر
+    if fams:
+        ev = {'ev-doc': 0, 'ev-book': 0, 'ev-oral': 0}
+        lis = []
+        for f in fams:
+            e = EVF(f, ctx['by_id'])
+            ev[e[0]] += 1
+            lis.append(f'<li><a href="/fam/{key_of(f["id"])}/"><b>{esc(f["n"])}</b><span>{esc(join_ar(now_places(f)[:2]) or "لم يُذكر موضعها")}</span></a>'
+                    f'<i class="evb {e[0]}" title="{esc(e[1])}"></i></li>')
+        cutn = 12 if len(lis) > 16 else len(lis)   # القائمة الطويلة تُطوى، فلا تحجب ما بعدها
+        lg = [('ev-doc', 'ثابتة بوثيقة'), ('ev-book', 'ثابتة بمصدر مدوّن'), ('ev-oral', 'رواية أو فرع')]
+        fam_sec = (f'<section class="box" aria-labelledby="h-fams"><h2 id="h-fams">أسر {esc(g)} في الأطلس ({AR(len(fams))})</h2>'
+                   '<p class="legend">' + ''.join(f'<span><i class="evb {c}"></i>{x}: {AR(ev[c])}</span>' for c, x in lg if ev[c]) + '</p>'
+                   f'<ul class="flist">{"".join(lis[:cutn])}</ul>'
+                   + (f'<details class="bt-also"><summary>اعرض بقية الأسر ({AR(len(lis) - cutn)})</summary><ul class="flist">{"".join(lis[cutn:])}</ul></details>' if len(lis) > cutn else '')
+                   + '</section>')
+    else:
+        fam_sec = f'<section class="box" aria-labelledby="h-fams"><h2 id="h-fams">أسر {esc(g)} في الأطلس</h2><p class="muted">لا أسرة مذكورة من هذا البطن في الأطلس حتى الآن.</p></section>'
+
+    # النسب والدار
+    root = ''
+    if B['nasab'] or B['home']:
+        rows = []
+        if B['nasab']:
+            s = uniq([src_of(T['rec'][i])[1] for i in B['nasab'][1]])
+            rows.append('<div><dt>النسب</dt><dd>' + esc(B['nasab'][0]) + (f'<br><small>{esc(B["nasab_note"])}</small>' if B.get('nasab_note') else '')
+                        + f'<br><small>{esc(" · ".join(s))}</small></dd></div>')
+        if B['home']:
+            i, a, z = B['home']
+            s, nm = src_of(T['rec'][i])
+            q = cut(s['q'], a, z, i).replace('ساعده', 'ساعدة')
+            rows.append(f'<div><dt>الدار في المدينة</dt><dd class="bt-q"><q>{esc(q)}</q><small>{esc(nm)}</small></dd></div>')
+        root = f'<section class="box" aria-labelledby="h-root"><h2 id="h-root">{"نسبه وداره" if B["home"] and B["nasab"] else "داره" if B["home"] else "نسبه"}</h2><dl class="kv">{"".join(rows)}</dl></section>'
+
+    # الحديث
+    had = ''
+    items = []
+    for ti, note, k, a, z, more in B['themes']:
+        k, h = K(k)[0], hs[K(k)[0]]
+        full = clean(T['texts'][k])
+        items.append(f'<li><h3>{esc(ti)}</h3><p>{esc(note)}</p><q>{esc(cut(T["texts"][k], a, z, k))}</q>'
+                     f'<p class="thr-s">{esc(h["cn"])}، رقم {esc(h["no"])} · {esc(grade_of(h))}</p>'
+                     + (f'<p class="thr-s">ورد أيضًا في: {refs(K(more), hs)}</p>' if more else '')
+                     + f'<details><summary>النص كاملًا</summary><p>{esc(full)}</p></details></li>')
+    if B.get('person'):
+        A = T['A'][B['person']]
+        items.append(f'<li><h3>حديث عن رجل منه</h3><p>{esc(A[1])}</p><q>{esc(A[0])}</q><p class="thr-s">{esc(A[2])}</p>'
+                     f'<details><summary>النص كاملًا</summary><p>{esc(A[3])}</p></details></li>')
+    if items:
+        intro = (f'<p class="muted">في الكتب الستة {AR(len(hs))} نصًّا فيها ذكر {esc(g)}، وهذه موضوعاتها.</p>' if len(hs) > 10 else
+                 f'<p class="muted">في الكتب الستة {count(len(hs), "نص واحد", "نصّان", "نصوص", "نصًّا")} فيها ذكر {esc(g)}، وهذه موضوعاتها.</p>' if hs else
+                 f'<p class="muted">لا نص باسم {esc(g)} في أحاديث الكتب الستة في الأطلس.</p>')
+        also = ('<details class="bt-also"><summary>نصوص أخرى فيها ذكر البطن</summary><ul>'
+                + ''.join(f'<li>{esc(x)}: <span>{refs(K(ks), hs)}</span></li>' for x, ks in B['also']) + '</ul></details>') if B['also'] else ''
+        had = f'<section class="box bt-had" aria-labelledby="h-had"><h2 id="h-had">{esc(b)} في الحديث</h2>{intro}<ol>{"".join(items)}</ol>{also}</section>'
+
+    # الرجال
+    grp = [('badr', 'شهدوا بدرًا'), ('companion', 'صحابة آخرون'), ('notable', 'من أعلامه'), ('badr_disputed', 'اختُلف في شهودهم بدرًا')]
+    men_sec = ''
+    if men:
+        parts = []
+        for c, ti in grp:
+            L = [n for n, x in men if x == c]
+            if L:
+                parts.append(f'<h3>{ti} <small>{AR(len(L))}</small></h3><p>{esc("، ".join(L))}.</p>')
+        men_sec = (f'<section class="box bt-men" aria-labelledby="h-men"><h2 id="h-men">من رجال {esc(g)}</h2>{"".join(parts)}'
+                   '<p class="muted"><small>هؤلاء من البطن نفسه، وليسوا بالضرورة أجدادًا لأسره المذكورة هنا.</small></p></section>')
+
+    # من يعرف بطنه ولا يجد أسرته
+    mail = 'mailto:info@alansar-atlas.com?subject=' + urllib.parse.quote(f'أسرة من {g}') + '&amp;body=' + urllib.parse.quote(
+        f'السلام عليكم\r\nاسم الأسرة: \r\nالبطن: {b}\r\nموضعها اليوم: \r\nالجدّ المعروف إن وُجد: \r\nما لديكم من وثيقة أو مصدر أو رواية: \r\n')
+    add = f"""<section class="box bt-add" aria-labelledby="h-add"><h2 id="h-add">أسرتك من {esc(g)} ولا تجدها هنا؟</h2>
+<p>{f'المذكور هنا {n_fams(len(fams))} مما وصل إلى الأطلس، وليس كل أسر البطن.' if fams else 'لم تصل إلى الأطلس أسرة من هذا البطن بعد.'} أرسل اسم الأسرة وموضعها وما لديك من وثيقة أو مصدر أو رواية. تُراجَع المعلومة قبل إضافتها، ويُكتب دليلها كما هو.</p>
+<div class="acts"><a class="btn" href="{mail}">أرسل معلومات أسرتك</a><a class="btn sec" href="/fam/">ابحث في كل الأسر</a></div></section>"""
+    share = f"""<div class="acts one"><button type="button" class="btn sec" id="share" data-text="{esc(b)}: نسبهم ورجالهم وأسرهم اليوم في «أطلس الأنصار»">شارك صفحة البطن</button></div>
+<p class="note" id="note" aria-live="polite"></p>"""
+
+    title = f'{b} من {t}: نسبهم ورجالهم وأسرهم اليوم | أطلس الأنصار'
+    desc = (B['lead'] + (f' في الأطلس {n_fams(len(fams))} من هذا البطن' + (f' في {join_ar([c for c, _ in cs[:3]])}' + (' وغيرها' if len(cs) > 3 else '') if cs else '') + '.' if fams else ''))
+    crumbs = [('أطلس الأنصار', '/'), ('بطون الأنصار', '/batn/'), (b, path)]
+    og = og_of('batn-' + B['slug'])
+    return path, page(title, desc, path, card + nav + fam_sec + root + had + men_sec + add + share, crumbs, og=og,
+                      og_alt=f'{b} من {t} في أطلس الأنصار' if og else 'أطلس الأنصار')
+
+
+def bellies_index(ctx):
+    D = ctx['D']
+    blocks = []
+    for t in ('الخزرج', 'الأوس'):
+        L = [x for x in D['bellies']['bellies'] if x['tribe'] == t]
+        nf = lambda x: len(ctx['by_bel'].get((t, x['name']), []))
+        own = sorted((x for x in L if x['name'] in BELLY), key=lambda x: (-nf(x), -len(x['hadith']), x['name']))
+        rest = sorted((x for x in L if x['name'] not in BELLY), key=lambda x: (-len(bel_men(x['name'], ctx)), x['name']))
+        cards = ''.join(
+            f'<li><a href="/batn/{BELLY[x["name"]]["slug"]}/"><b>{esc(x["name"])}</b><span>{esc(BELLY[x["name"]]["lead"])}</span>'
+            f'<small>{" · ".join(y for y in (n_fams(nf(x)) if nf(x) else "", AR(len(bel_men(x["name"], ctx))) + " من رجاله", (str(len(x["hadith"])) + " نصًّا") if x["hadith"] else "") if y)}</small></a></li>'
+            for x in own)
+        other = ''.join(f'<li><b>{esc(x["name"])}</b>: {esc("، ".join(n for n, _ in bel_men(x["name"], ctx)))}</li>' for x in rest if bel_men(x['name'], ctx))
+        blocks.append(f'<section class="tribe"><h2>بطون {esc(t)}</h2><ul class="blist">{cards}</ul>'
+                      + (f'<details class="box bt-also"><summary>بطون أخرى يذكرها الأطلس برجالها ({AR(len(rest))})</summary><ul>{other}</ul></details>' if other else '') + '</section>')
+    title = 'بطون الأنصار من الأوس والخزرج | أطلس الأنصار'
+    desc = f'صفحة لكل بطن من {AR(len(BELLY))} بطنًا من الأوس والخزرج: نسبه وداره في المدينة، وما ورد فيه من حديث، ورجاله، وأسره اليوم.'
+    body = f"""<section class="intro"><h1>بطون الأنصار</h1>
+<p>البطن فرع من القبيلة تجتمع فيه أسر كثيرة. إن كنت تعرف بطنك فافتح صفحته: نسبه، وما ورد فيه من حديث، ورجاله، وأسره اليوم.</p></section>
+{''.join(blocks)}"""
+    return page(title, desc, '/batn/', body, [('أطلس الأنصار', '/'), ('بطون الأنصار', '/batn/')])
 
 
 # ---------- الملفات المساندة ----------
@@ -586,22 +850,35 @@ def main():
         keys.add(key_of(f['id']))
         changed += write(path.lstrip('/') + 'index.html', text)
     changed += write('fam/index.html', index_page(ctx))
+    miss = {b for _, b in by_bel if b} - set(BELLY)
+    if miss:
+        print('بطون فيها أسر ولا صفحة لها: ' + '، '.join(sorted(miss)))
+    with open(os.path.join(ROOT, 'assets/app.js'), encoding='utf8') as fh:
+        m = re.search(r'^  const BATN = (\{.*\});$', fh.read(), re.M)
+    if not m or json.loads(m.group(1)) != {b: v['slug'] for b, v in BELLY.items()}:
+        sys.exit('قائمة BATN في assets/app.js لا تطابق tools/bellies.py')
+    slugs = set()
+    for b in BELLY:
+        path, text = belly_page(b, ctx)
+        slugs.add(BELLY[b]['slug'])
+        changed += write(path.lstrip('/') + 'index.html', text)
+    changed += write('batn/index.html', bellies_index(ctx))
 
     # صفحات أسر حُذفت من البيانات: تُحذف ما دامت من صنع هذا السكربت
-    famdir = os.path.join(ROOT, 'fam')
-    for d in sorted(os.listdir(famdir)):
-        full = os.path.join(famdir, d)
-        if os.path.isdir(full) and d not in keys:
-            idx = os.path.join(full, 'index.html')
-            if os.path.exists(idx) and MARK in open(idx, encoding='utf8').read():
-                shutil.rmtree(full)
-                changed += 1
+    for top, keep in (('fam', keys), ('batn', slugs)):
+        for d in sorted(os.listdir(os.path.join(ROOT, top))):
+            full = os.path.join(ROOT, top, d)
+            if os.path.isdir(full) and d not in keep:
+                idx = os.path.join(full, 'index.html')
+                if os.path.exists(idx) and MARK in open(idx, encoding='utf8').read():
+                    shutil.rmtree(full)
+                    changed += 1
 
-    urls = [SITE + '/', SITE + '/fam/'] + [f'{SITE}/fam/{k}/' for k in sorted(keys)]
+    urls = [SITE + '/', SITE + '/fam/', SITE + '/batn/'] + [f'{SITE}/batn/{k}/' for k in sorted(slugs)] + [f'{SITE}/fam/{k}/' for k in sorted(keys)]
     changed += write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                      + ''.join(f'  <url><loc>{u}</loc></url>\n' for u in urls) + '</urlset>\n')
     changed += write('robots.txt', f'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\n\nSitemap: {SITE}/sitemap.xml\n')
-    print(f'{len(fams)} أسرة، تغيّر {changed} ملف')
+    print(f'{len(fams)} أسرة و{len(slugs)} بطنًا، تغيّر {changed} ملف')
 
 
 if __name__ == '__main__':

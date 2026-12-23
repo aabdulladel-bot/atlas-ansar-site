@@ -1393,6 +1393,7 @@ button.akb:hover, button.akb:focus-visible { background: var(--raise); }
 }
 
 /* ===== رابط فهرس الأسر في التذييل ===== */
+.azp-go { display: inline-flex; align-items: center; min-height: 42px; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 footer .foot-fams { display: inline-block; margin-top: 8px; color: var(--accent); font-weight: 700; text-decoration: none; }
 footer .foot-fams:hover { text-decoration: underline; }
 
@@ -1529,7 +1530,8 @@ body[data-room="tree"] .wrap > [data-room]:not([data-room="tree"]), body[data-ro
 .thr li p { margin: 2px 0 0; font-size: 15px; line-height: 1.75; }
 .thr q { display: block; margin: 6px 0; font-size: 17.5px; line-height: 1.95; quotes: "«" "»"; }
 .thr .thr-s { color: var(--muted); font-size: 14px; }
-.thr li > button, .thr li summary { display: inline-flex; align-items: center; min-height: 40px; padding: 4px 0; border: 0; background: none; color: var(--accent); font-size: 14.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; list-style: none; }
+.thr li > button, .thr li > .thr-go, .thr li summary { display: inline-flex; align-items: center; min-height: 40px; padding: 4px 0; border: 0; background: none; color: var(--accent); font-size: 14.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; list-style: none; }
+.thr li > .thr-go { margin-inline-start: 16px; }
 @media (prefers-reduced-motion: reduce) { .thr > summary i { transition: none; } }
 /* شاركنا ما لديك */
 .fas8 { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 22px; background: var(--raise); color: var(--ink); }
