@@ -909,6 +909,7 @@ details.e-det:not([open]):hover > summary::after { background: var(--btn); color
 
 /* ===== الأحاديث: خط أصغر، والنص كاملًا دون قصّ ===== */
 .wh p { font-size: 15px; line-height: 1.95; }
+.wh small.src, .wh small.grade { display: block; line-height: 1.8; }
 .wh summary { line-height: 1.6; }
 .theme { max-height: none; }
 .wh-list { overflow: visible; }
