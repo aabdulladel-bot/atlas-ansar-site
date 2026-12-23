@@ -387,8 +387,8 @@ function landHas(mask, x, y, dpr) {
   function actsHTML(fid) {
     const A = (D.acts || {})[fid] || [], M = (D.moves || {})[fid] || [], T = (D.mtypes || {})[fid] || [];
     if (!A.length && !M.length && !T.length) return '';
-    return (A.length ? `<div class="pd-sec"><h4>الأعمال والمناصب (${A.length})</h4>${A.map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${esc(a.p)} · موضع ${esc(a.l)} في النسخة الرقمية للكتاب</small></div>`).join('')}</div>` : '')
-      + ((M.length || T.length) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${M.map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · موضع ${esc(m.l)} في النسخة الرقمية للكتاب</small></div>`).join('')}${T.map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '');
+    return (A.length ? `<div class="pd-sec"><h4>الأعمال والمناصب (${A.length})</h4>${A.map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${esc(a.p)} · «تاريخ قبائل الأنصار»، السطر ${esc(a.l)}</small></div>`).join('')}</div>` : '')
+      + ((M.length || T.length) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${M.map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · «تاريخ قبائل الأنصار»، السطر ${esc(m.l)}</small></div>`).join('')}${T.map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '');
   }
   function famCard(f) {
     const lineage = [f.t, f.b, f.c].filter(Boolean).join(' ← ');
@@ -409,7 +409,7 @@ function landHas(mask, x, y, dpr) {
           ${actsHTML(f.id)}
           ${f.dis ? '<p class="gs">اختُلف في نسبها بين المصادر.</p>' : ''}${/^[a-z0-9_]+$/i.test(f.id) ? `<button type="button" class="share-fam" data-share="${esc(f.id)}">انسخ رابط هذه الأسرة</button>` : ''}${f.via ? `<p class="gs">تُنقل عبر: ${esc(f.via)}</p>` : ''}${f.nt ? `<p class="gs">${esc(f.nt)}</p>` : ''}${f.subs && f.subs.length ? `<p class="gs">فروعها: ${esc(f.subs.join('، '))}</p>` : ''}
         </div>
-        <div class="cite">في الكتاب: موضع ${esc(f.ln || '—')}${f.o && f.o.l ? ' · الأصل: موضع ' + esc(f.o.l) : ''}</div>
+        <div class="cite">${f.ln ? `كتاب «تاريخ قبائل الأنصار»، السطر ${esc(String(f.ln))} من نسخته الرقمية` : 'كتاب «تاريخ قبائل الأنصار»'}${f.o && f.o.l ? '، والأصل في السطر ' + esc(String(f.o.l)) : ''}</div>
       </div>`;
   }
   function setList(list, label, famId) {
@@ -977,7 +977,7 @@ function landHas(mask, x, y, dpr) {
     const parent = f.par ? byId[f.par] : null;
     const sec = (h, body) => body ? `<div class="pd-sec"><h4>${h}</h4>${body}</div>` : '';
     const chips = `<div class="pd-sec">${f.t ? `<span class="chipb" style="border-color:${TRIBE_C8(f.t)}">${esc(f.t)}</span> ` : ''}${f.b ? `<span class="chipb">${esc(f.b)}${f.sub ? ' › ' + esc(f.sub) : ''}</span> ` : '<span class="chipb nob">البطن: غير منسوب في السجل</span> '}${f.c ? `<span class="chipb">الجدّ المذكور: ${esc(f.c)}</span>` : ''}</div>`;
-    const basis = `<p>${esc(f.bs || 'لم يُذكر نوع الثبوت')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<small>موضع ${esc(String(f.ln))} من الكتاب</small>` : ''}`;
+    const basis = `<p>${esc(f.bs || 'لم يُذكر نوع الثبوت')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<p><small>المصدر: كتاب «تاريخ قبائل الأنصار في سائر البلدان والأقطار»، السطر ${esc(String(f.ln))} من نسخته الرقمية.</small></p>` : ''}`;
     const places = (f.s || []).map(x => `<li>${esc(x.p || '')}${x.c ? '، ' + esc(x.c) : ''}${x.k ? ` <small>· ${esc(x.k)}</small>` : ''}</li>`).join('');
     beginLayer(f.n);
     $('#pdBody').innerHTML = chips +
@@ -1068,7 +1068,7 @@ function landHas(mask, x, y, dpr) {
       const cats = [...new Set(rows.map(a => a.c))];
       html = cats.map(c => {
         const L = rows.filter(a => a.c === c);
-        return `<div class="actg"><h4>${esc(c)} <small>${L.length}</small></h4>` + L.map(a => `<button class="ec" type="button" data-fid="${esc(a.fid)}"><span class="et">${esc(a.t)}</span><span class="em">${esc(a.fn)}</span><span class="en">${esc(a.p)} · موضع ${esc(a.l)} في النسخة الرقمية للكتاب</span></button>`).join('') + '</div>';
+        return `<div class="actg"><h4>${esc(c)} <small>${L.length}</small></h4>` + L.map(a => `<button class="ec" type="button" data-fid="${esc(a.fid)}"><span class="et">${esc(a.t)}</span><span class="em">${esc(a.fn)}</span><span class="en">${esc(a.p)} · «تاريخ قبائل الأنصار»، السطر ${esc(a.l)}</span></button>`).join('') + '</div>';
       }).join('');
     } else {
       const S = D.sources.filter(s => !q || norm(s[0]).includes(q));
@@ -1828,7 +1828,7 @@ function landHas(mask, x, y, dpr) {
     }).join('') + '</div>' : '';
     const near = p.fid && byId[p.fid] && byId[p.fid].o ? `<div class="pc-sec"><div><b>القريب:</b> ${esc(byId[p.fid].o.p)}</div></div>` : '';
     const origin = p.fid && byId[p.fid] && byId[p.fid].o
-      ? `<div class="pc-sec"><h4>سلسلة الأصل</h4><div>الأصل: <b>${esc(byId[p.fid].o.p)}</b>${byId[p.fid].o.l ? ` <small>موضع ${esc(byId[p.fid].o.l)}</small>` : ''}</div></div>` : '';
+      ? `<div class="pc-sec"><h4>سلسلة الأصل</h4><div>الأصل: <b>${esc(byId[p.fid].o.p)}</b>${byId[p.fid].o.l ? ` <small>«تاريخ قبائل الأنصار»، السطر ${esc(String(byId[p.fid].o.l))}</small>` : ''}</div></div>` : '';
     const cpid = p.fid && byId[p.fid] && PID_BY_NAME[byId[p.fid].c];
     let ext = '';
     if (cpid && PEO[cpid]) {
@@ -2067,8 +2067,8 @@ function landHas(mask, x, y, dpr) {
     openDialog(f.n, `<div class="pd-sec"><small>${esc(f.gs || '')}</small></div>` +
       (kids.length ? `<div class="pd-sec"><h4>فروعه المسجلة (${kids.length})</h4><div class="li">${kids.map(k => `<button type="button" data-fam="${esc(k.id)}">${esc(k.n)}</button>`).join('')}</div></div>` : '') +
       `<div class="pd-sec"><h4>مواضعه</h4><div class="li">${st || '<small>لا مواضع منصوصة</small>'}</div></div>` +
-      ((D.acts && D.acts[fid]) ? `<div class="pd-sec"><h4>الأعمال والمناصب (${D.acts[fid].length})</h4>${D.acts[fid].map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${esc(a.p)} · موضع ${esc(a.l)} في النسخة الرقمية للكتاب</small></div>`).join('')}</div>` : '') +
-      ((D.moves && D.moves[fid]) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${D.moves[fid].map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · موضع ${esc(m.l)} في النسخة الرقمية للكتاب</small></div>`).join('')}${((D.mtypes && D.mtypes[fid]) || []).map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '') +
+      ((D.acts && D.acts[fid]) ? `<div class="pd-sec"><h4>الأعمال والمناصب (${D.acts[fid].length})</h4>${D.acts[fid].map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${esc(a.p)} · «تاريخ قبائل الأنصار»، السطر ${esc(a.l)}</small></div>`).join('')}</div>` : '') +
+      ((D.moves && D.moves[fid]) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${D.moves[fid].map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · «تاريخ قبائل الأنصار»، السطر ${esc(m.l)}</small></div>`).join('')}${((D.mtypes && D.mtypes[fid]) || []).map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '') +
       `<div class="pd-sec"><div class="li"><button type="button" id="tmap" data-tmap="${esc(fid)}">أسرها على الخريطة</button><button type="button" data-fam="${esc(fid)}">فتح البطاقة</button></div></div>`);
   }
   function bellyPeople4(tribe, belly, anyBelly) {
@@ -3075,7 +3075,7 @@ function landHas(mask, x, y, dpr) {
     if (q) GR8.keys.forEach(c => GR8.open.add(c));
     const rk8 = c => { const i = ['bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah'].indexOf(c); return i < 0 ? 99 : i; };
     GR8.keys.sort((a, b) => rk8(a) - rk8(b));
-    const rowH = h => `<details class="wh"><summary><b>${esc(h.cn)}</b> <small>رقم ${esc(String(h.no))}</small> <span class="gtag gc-${gcls8(gradeKey8(h.status))}">${esc(gtxt8(gradeKey8(h.status)))}</span></summary><p>${esc(htext(h).slice(0, 400))}</p><small class="src">المصدر: ${esc(h.cn)} · رقم ${esc(String(h.no))}</small><small class="grade">${esc(h.status)}</small></details>`;
+    const rowH = h => `<details class="wh"><summary><b>${esc(h.cn)}</b> <small>رقم ${esc(String(h.no))}</small> <span class="gtag gc-${gcls8(gradeKey8(h.status))}">${esc(gtxt8(gradeKey8(h.status)))}</span></summary><p>${esc(htext(h))}</p><small class="src">المصدر: ${esc(h.cn)} · رقم ${esc(String(h.no))}</small><small class="grade">${esc(h.status)}</small></details>`;
     const bookH = ([c, g]) => {
       const on = GR8.open.has(c);
       return `<div class="gg${on ? ' on' : ''}"><button type="button" class="gg-h" data-gg="${esc(c)}" aria-expanded="${on}"><span class="gg-t"><b>${esc(g.name)}</b> <small>${g.rows.length} حديثًا</small></span><span class="gg-a">${on ? 'إخفاء النتائج' : 'عرض النتائج'}</span></button>${on ? `<div class="gg-b">${g.rows.map(rowH).join('')}</div>` : ''}</div>`;
