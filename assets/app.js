@@ -3378,7 +3378,10 @@ function landHas(mask, x, y, dpr) {
   /* الفرع يتبع دليل أسرته الأم، فيُقال على ماذا تقوم: وثيقة أو مصدر، أو روايتها */
   function rootFam8(f) { const seen = new Set(); while (f && f.par && byId[f.par] && EVOf(f.bs).r === 3 && !seen.has(f.id)) { seen.add(f.id); f = byId[f.par]; } return f; }
   function EVF(f) {
-    const v = EVOf(f.bs); if (v.r !== 3) return v;
+    const v = EVOf(f.bs);
+    /* مصدر مدوّن واختلاف بين المصادر: لا يُقال «ثابتة» */
+    if (v.r === 1 && f.dis) return { ...v, g: v.l, l: 'مذكورة في مصدر مدوّن، واختُلف في نسبها', d: 'نسبها مذكور في مصدر مدوّن.' };
+    if (v.r !== 3) return v;
     const m = rootFam8(f), r = EVOf(m.bs).r;
     return r <= 1 ? { ...v, k: 'doc', l: 'فرع من أسرة موثّقة', d: `هي فرع من «${m.n}»، ونسب الأسرة الأم ${r ? 'ثابت بمصدر مدوّن' : 'ثابت بوثيقة أسرية مؤرخة'}.` }
       : { ...v, k: 'oral', l: 'فرع من أسرة على روايتها', d: `هي فرع من «${m.n}»، ونسب الأسرة الأم قائم على روايتها.` };
@@ -3724,7 +3727,7 @@ function landHas(mask, x, y, dpr) {
     const box = $('#evs'); if (!box) return;
     const G = [
       ['وثيقة أسرية مؤرخة', 'تملك الأسرة وثيقة مؤرخة لم تُنشر بعد.'],
-      ['موثّقة في مصدر مدوّن', 'يذكر نسبها كتاب أو مدوّنة.'],
+      ['ثابتة بمصدر مدوّن', 'يذكر نسبها كتاب أو مدوّنة.'],
       ['فرع من أسرة موثّقة في الأطلس', 'لأسرتها الأم وثيقة أو مصدر مدوّن.'],
       ['فرع من أسرة قائمة على روايتها', 'أسرتها الأم في الأطلس بحسب روايتها.'],
       ['رواية الأسرة، وفيها جدّ مسمّى', 'تنقل الأسرة نسبها إلى جدّ أنصاري بعينه.'],
@@ -3733,6 +3736,8 @@ function landHas(mask, x, y, dpr) {
     D.fams.forEach(f => { const v = EVF(f); G[v.r <= 1 ? v.r : v.r === 3 ? (v.k === 'doc' ? 2 : 3) : v.r === 2 ? 4 : 5].L.push(f); });
     const q = G[1].L.filter(f => /^الشاهد/.test(f.bn || '')).length;
     if (q) G[1].d += ` وفي ${AR(q)} منها ملاحظة على الشاهد، تجدها في بطاقة الأسرة.`;
+    const dq = G[1].L.filter(f => f.dis).length;
+    if (dq) G[1].d += dq === 1 ? ' وواحدة منها اختُلف في نسبها بين المصادر.' : ` و${AR(dq)} منها اختُلف في نسبها بين المصادر.`;
     box.innerHTML = G.map((g, i) => `<div class="evs-g" data-eg="${i}"><div class="evs-t"><h3 id="evsT${i}">${g.t}</h3><b>${AR(g.L.length)}</b><p>${g.d}</p><button type="button" class="evs-n" aria-expanded="false" aria-controls="evsL${i}">اعرض الأسماء</button></div>
       <div class="evs-l" id="evsL${i}" role="group" aria-labelledby="evsT${i}">${g.L.map((f, j) => `<button type="button" data-ef="${esc(f.id)}" tabindex="${j ? -1 : 0}" aria-label="${esc(f.n)}"><i aria-hidden="true"></i><span>${esc(f.n)}</span></button>`).join('')}</div></div>`).join('');
     const tip = $('#evsTip');
@@ -4102,7 +4107,7 @@ function landHas(mask, x, y, dpr) {
       return { title: 'وقعة الحرّة (63هـ)', lead: 'في ذي الحجة سنة 63هـ دخل جيش يزيد المدينة. قاد عبد الله بن حنظلة الأنصار، فقدّم أبناءه واحدًا بعد واحد حتى قُتلوا، ثم قُتل. وعدّ خليفة بن خياط من قتلى الأنصار مئة وثلاثة وسبعين رجلًا.', note: n ? `ويصنّف الأطلس خروج ${AKN(n)} من المدينة ضمن «حركة الحرّة».` : '', acts: [['story:4', 'شاهد محطة «الحرّة»']] };
     }
     if (plain && !P.t.length && has(/(كيف|وش|ايش|ما) .*(عرفتم|تعرفون|تثبتون|تتحققون|دليل|الادله|اثبات)|(ما|وش) (هو )?(ال)?دليل/)) {
-      const m = new Map(); D.fams.forEach(f => { const l = EVF(f).l; m.set(l, (m.get(l) || 0) + 1); });
+      const m = new Map(); D.fams.forEach(f => { const v = EVF(f), l = v.g || v.l; m.set(l, (m.get(l) || 0) + 1); });
       return { title: 'كيف نعرف نسب الأسرة؟', lead: 'لكل أسرة في الأطلس دليل نسب، ونقول بوضوح نوعه: وثيقة أسرية مؤرخة، أو مصدر مدوّن، أو رواية الأسرة نفسها.', bars: [...m].sort((a, b) => b[1] - a[1]).map(([l, n]) => ({ l, n })), acts: [['fams', 'ابحث عن أسرة وشف دليلها']] };
     }
     if (plain && !P.t.length && has(/(اضيف|اضافه|ضيف|اسجل|تسجيل|انضم).*(اسر|عايل|عائل)|(اسرتي|عايلتي|عائلتي|اسرتنا) (مو|ليست|غير|مب|ما هي) موجود/))
