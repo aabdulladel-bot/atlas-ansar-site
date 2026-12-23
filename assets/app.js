@@ -394,7 +394,7 @@ function landHas(mask, x, y, dpr) {
     st.place = k; drawStrip();
     const el = $('#strip').querySelector(`[data-k="${CSS.escape(k)}"]`);
     if (el) el.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
-    setList(p.f.map(id => byId[id]), `<b>${esc(p.p)}</b> · ${esc(p.c)} · ${esc(p.ta)}`, famId);
+    setList(p.f.map(id => byId[id]), `<b>${esc(p.p)}</b>${p.c && p.c !== p.p ? ' · ' + esc(p.c) : ''}${p.ta ? ' · ' + esc(p.ta) : ''}`, famId);
   }
 
   /* family deck */
@@ -406,37 +406,13 @@ function landHas(mask, x, y, dpr) {
     return (A.length ? `<div class="pd-sec"><h4>الأعمال والمناصب (${A.length})</h4>${A.map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${esc(a.p)} · «تاريخ قبائل الأنصار»، السطر ${esc(a.l)}</small></div>`).join('')}</div>` : '')
       + ((M.length || T.length) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${M.map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · «تاريخ قبائل الأنصار»، السطر ${esc(m.l)}</small></div>`).join('')}${T.map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '');
   }
-  function famCard(f) {
-    const lineage = [f.t, f.b, f.c].filter(Boolean).join(' ← ');
-    const hist = uniq(f.s.filter(s => s.k !== 'معاصر')), now = uniq(f.s.filter(s => s.k === 'معاصر'));
-    const steps = uniq([...hist, ...now]);
-    const route = steps.length ? steps.map((s, i) => `<span class="${s.k === 'معاصر' ? 'now' : (i === 0 ? 'first' : '')}">${esc(s.pf || s.p)}</span>`).join('<i>←</i>') : '<span>لا مواضع منصوصة</span>';
-    const nowChips = now.length ? now.map(s => `<span class="tag go" data-goto="${esc(key(s.b, s.c))}">${esc(s.b)}</span>`).join('') : '<span class="tag">بالتواصل مع الأسرة</span>';
-    return `<div class="band">${pattern}<span class="lin">${esc(lineage || 'الأنصار')}</span><i class="deg" style="--dc:${esc(degColor8(f))}" title="${esc(bsTxt(f) || 'لم تُعرف درجة الإثبات')}"></i></div>
-      <div class="body">
-        <h3>${esc(f.n)}</h3>
-        ${f.gs && f.gs !== 'مدوّنات ووثائق تاريخية عن الأسرة.' ? `<p class="gs">${esc(f.gs)}</p>` : ''}
-        ${f.pa ? `<div class="sub">فرع من ${esc(f.pa)}</div>` : ''}
-        <div class="row">${f.o ? `<span class="tag origin">الأصل: ${esc(f.o.p)}</span>` : '<span class="tag">موطنها الأول لم يُذكر</span>'}</div>
-        <div class="row"><span class="lbl">الحضور اليوم</span>${nowChips}</div>
-        <div class="detail">
-          <div class="route">${route}</div>
-          <div class="basis" style="margin-top:8px"><b>${esc(bsTxt(f))}</b>${f.bn ? ' · ' + esc(f.bn) : ''}</div>
-          ${actsHTML(f.id)}
-          ${f.dis ? '<p class="gs">اختُلف في نسبها بين المصادر.</p>' : ''}${/^[a-z0-9_]+$/i.test(f.id) ? `<button type="button" class="share-fam" data-share="${esc(f.id)}">انسخ رابط هذه الأسرة</button>` : ''}${f.via ? `<p class="gs">تُنقل عبر: ${esc(f.via)}</p>` : ''}${f.nt ? `<p class="gs">${esc(f.nt)}</p>` : ''}${f.subs && f.subs.length ? `<p class="gs">فروعها: ${esc(f.subs.join('، '))}</p>` : ''}
-        </div>
-        <div class="cite">${f.ln ? `كتاب «تاريخ قبائل الأنصار»، السطر ${esc(String(f.ln))} من نسخته الرقمية` : 'كتاب «تاريخ قبائل الأنصار»'}${f.o && f.o.l ? '، والأصل في السطر ' + esc(String(f.o.l)) : ''}</div>
-      </div>`;
-  }
   function setList(list, label, famId) {
     LS.picked = true;
     st.list = famSort8(list.filter(Boolean));
     st.idx = Math.max(0, famId ? st.list.findIndex(f => f.id === famId) : 0);
     st.focus = !!famId;
-    $('#crumb').innerHTML = `${CNT(st.list.length, 'أسرة')} · ${label}`;
-    $('#track').innerHTML = st.list.map((f, i) => `<button class="fc" type="button" data-i="${i}" data-t="${tribeKey(f.t)}" aria-label="${esc(f.n)}">${famCard(f)}</button>`).join('');
+    $('#crumb').innerHTML = `${label} · ${CNT(st.list.length, 'أسرة')}`;
     layout();
-    pileRender8();
     pickedSync8();
   }
   /* الفقاعة المتحركة: الخيار المختار يُبرز بفقاعة تنزلق تحت الكلمة */
@@ -453,62 +429,39 @@ function landHas(mask, x, y, dpr) {
   }
   document.addEventListener('click', () => requestAnimationFrame(bubbleSync), true);
   addEventListener('resize', bubbleSync);
-  /* كومة الأسر: عند الموضع الكثير الأسر تُعرض كومة، وعند الضغط تتفرّق أسماؤها لتقفز إلى أي أسرة مباشرة */
-  function pileRender8() {
-    const pb = $('#pilebox'); if (!pb) return;
-    if (st.list.length < 2) { pb.hidden = true; pb.innerHTML = ''; return; }
-    pb.hidden = false;
-    pb.innerHTML = `<button type="button" class="pile" id="pileBtn" aria-expanded="false"><span class="pl pl1" aria-hidden="true"></span><span class="pl pl2" aria-hidden="true"></span><span class="pl pl3" aria-hidden="true"></span><b>${CNT(st.list.length, 'أسرة')} في هذا الموضع</b><small>اضغط لتفريقها</small></button>`
-      + `<div class="fan" id="fan" role="group" aria-label="أسر هذا الموضع">${st.list.map((f, i) => `<button type="button" class="fanc" data-fi="${i}" data-t="${tribeKey(f.t)}" style="--d:${Math.min(i, 14) * 22}ms">${esc(f.n)}</button>`).join('')}</div>`;
+  /* أسر الموضع المختار: قائمة تحت الخريطة، والأسرة المضغوطة يُرسم مسارها وتُفتح بطاقتها */
+  let FL8 = '';
+  function famList8() {
+    const box = $('#famlist'), sig = st.list.map(f => f.id).join() + '|' + (st.focus ? st.idx : '');
+    if (sig === FL8) return;
+    const same = FL8.split('|')[0] === sig.split('|')[0]; FL8 = sig;
+    box.innerHTML = st.list.length ? st.list.map((f, i) => {
+      const on = st.focus && i === st.idx, now = nowPlaces(f), line = [f.t, f.b].filter(Boolean).join(' › ');
+      return `<div class="mf${on ? ' on' : ''}" data-t="${tribeKey(f.t)}"><button type="button" class="mf-b" data-i="${i}" aria-pressed="${on}"><b>${esc(f.n)}</b><small>${line ? esc(line) + ' · ' : ''}${esc(EVF(f).l)}</small></button>`
+        + (on ? `<div class="mf-x"><p>${f.o ? `موطنها الأول: ${esc(f.o.p)}` : 'موطنها الأول لم يُذكر'}${now.length ? ` · وهي اليوم في: ${esc(placesTxt(now))}` : ''}</p><button type="button" class="mf-go" data-mf="${esc(f.id)}">افتح بطاقة الأسرة</button></div>` : '') + '</div>';
+    }).join('') : '<p class="muted">لا توجد أسر هنا</p>';
+    if (!same) $('#mlower').scrollTop = 0;
+    const el = box.querySelector('.mf.on'); if (el) el.scrollIntoView({ block: 'nearest' });
   }
-  $('#pilebox').addEventListener('click', e => {
-    const pb = e.target.closest('#pileBtn');
-    if (pb) {
-      const fan = $('#fan'), open = !fan.classList.contains('open');
-      fan.classList.toggle('open', open); pb.setAttribute('aria-expanded', String(open));
-      return;
-    }
-    const fc = e.target.closest('.fanc');
-    if (fc) {
-      st.idx = +fc.dataset.fi; st.focus = true; layout();
-      $('#fan').classList.remove('open'); $('#pileBtn').setAttribute('aria-expanded', 'false');
-    }
-  });
   /* بعد أي اختيار: تظهر البطاقات وتتحدث الخريطة المفتوحة فورًا */
   function pickedSync8() {
     const d = document.querySelector('.fam-dock'); if (d) d.hidden = mapQuiet();
     if (!$('#sheet').hidden) drawMaps();
   }
-  function layout() {
-    const n = st.list.length, w = Math.min(340, innerWidth * .82);
-    [...$('#track').children].forEach((el, i) => {
-      const o = i - st.idx, a = Math.abs(o);
-      el.style.transform = `translateX(${-o * w * (innerWidth < 600 ? .78 : .62)}px) translateZ(${-a * 60}px) rotateY(${Math.max(-3, Math.min(3, o)) * 14}deg) scale(${1 - Math.min(a, 3) * .12})`;
-      el.style.opacity = a > 3 ? 0 : (a === 0 ? 1 : .78 - a * .12);
-      el.style.zIndex = 100 - a; el.style.pointerEvents = a > 3 ? 'none' : 'auto';
-      el.style.filter = a ? 'saturate(.7)' : 'none';
-      el.classList.toggle('on', a === 0); el.tabIndex = a === 0 ? 0 : -1;
-    });
-    $('#counter').textContent = !n ? 'لا توجد أسر هنا' : st.focus ? `${st.idx + 1} من ${n}` : `${n} ${n === 1 ? 'أسرة' : 'أسر'} في هذا الموضع · اضغط بطاقة أسرة لعرض مسارها`;
-    $('#prev').disabled = st.idx === 0; $('#next').disabled = st.idx >= n - 1;
-    markHot8(); drawMaps(); saveHash();
-  }
-  const go = d => { st.idx = Math.max(0, Math.min(st.list.length - 1, st.idx + d)); st.focus = true; layout(); };
-  $('#prev').addEventListener('click', () => go(-1));
-  $('#next').addEventListener('click', () => go(1));
-  $('#track').addEventListener('click', e => {
-    const t = e.target.closest('[data-goto]'); if (t) { e.stopPropagation(); selectPlace(t.dataset.goto, st.list[st.idx] && st.list[st.idx].id); return; }
-    const c = e.target.closest('.fc'); if (c && (+c.dataset.i !== st.idx || !st.focus)) { st.idx = +c.dataset.i; st.focus = true; layout(); }
+  function layout() { markHot8(); drawMaps(); saveHash(); }
+  $('#famlist').addEventListener('click', e => {
+    const g = e.target.closest('[data-mf]'); if (g) { closeMap(); fshOpen(g.dataset.mf); return; }
+    const b = e.target.closest('.mf-b'); if (!b) return;
+    const i = +b.dataset.i; hideTip8(); st.focus = !(st.focus && st.idx === i); st.idx = i; layout();
+    const n = $('#famlist').querySelector(`[data-i="${i}"]`); if (n) n.focus({ preventScroll: true });
   });
-  $('#stage').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(1); if (e.key === 'ArrowRight') go(-1); });
+
   function swipe(el, cb) {
     let x0 = null;
     el.addEventListener('pointerdown', e => { if (e.target.closest('button.nav')) return; x0 = e.clientX; });
     el.addEventListener('pointerup', e => { if (x0 === null) return; const d = e.clientX - x0; x0 = null; if (Math.abs(d) > 40) cb(d); });
     el.addEventListener('pointercancel', () => x0 = null);
   }
-  swipe($('#stage'), d => go(d > 0 ? -1 : 1));
-
   /* maps: a docked mini-map and a full sheet; both follow the active family */
   function routePts(f) {
     if (!f) return [];
@@ -554,7 +507,7 @@ function landHas(mask, x, y, dpr) {
     /* القياس بالتخطيط لا بالمربع المرسوم، لأن نافذة الخريطة تتحرك بتحويل أثناء فتحها */
     const box = svg.getBoundingClientRect(), bw = svg.clientWidth || box.width || (svg.parentElement && svg.parentElement.clientWidth) || 300, bh = svg.clientHeight || box.height || 160;
     const focus = (pts.length && !LS.all) ? pts : (wide ? here.filter(p => p.x < 700 && p.f.length) : here).map(p => [p.x, p.y]);
-    let vb = big ? fitPx(focus, bw, bh) : fit(focus, 18, 90, bw / bh);
+    let vb = big ? fitTop8(focus, bw, bh) : fit(focus, 18, 90, bw / bh);
     if (big && MV.on && LS.mode !== 'layers') { const hh = MV.w * bh / bw; vb = [MV.cx - MV.w / 2, MV.cy - hh / 2, MV.w, hh]; }
     if (big) MV.lastVB = vb;
     svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' '));
@@ -577,7 +530,6 @@ function landHas(mask, x, y, dpr) {
       const vis = here.filter(p => p.x > vb[0] && p.x < vb[0] + vb[2] && p.y > vb[1] && p.y < vb[1] + vb[3]), placed = [], seen = new Set();
       const solid = vis.map(p => { const r = rOf(p) * .8; return [p.x - r, p.y - r, p.x + r, p.y + r]; });
       const names = vis.map(p => ({ x: p.x, y: p.y, r: rOf(p), t: p.p.split(/\s*[(·،؛:]/)[0].trim() || p.p, n: p.f.length }));
-      ctlBoxes8(vb, k, placed);
       const nm = clusterNames8(names, k, placed, seen, solid, vb, wide ? (vis.length > 90 ? 14 : 30) : 24);
       html += geoLabels6(k, placed, solid, seen, vb) + nm;
     }
@@ -586,15 +538,24 @@ function landHas(mask, x, y, dpr) {
   function drawMaps() {
     if (typeof drawTopCities8 === 'function') drawTopCities8();
     /* حجم اللوحة أولًا، ثم تُقاس الخريطة وتُرسم */
-    $('#sheet .panel').classList.toggle('lone', LS.mode !== 'layers' && mapQuiet());
+    { const pn = $('#sheet .panel'), lone = LS.mode !== 'layers' && mapQuiet(), sv = $('#bigSvg'), was = pn.classList.contains('lone'), h0 = sv.clientHeight;
+      pn.classList.toggle('lone', lone);
+      const h1 = sv.clientHeight, w = sv.clientWidth;
+      /* عند ظهور قائمة الأسر تقصر الخريطة من أسفلها وحده، فتبقى النقاط في مكانها تحت الإصبع */
+      if (was && !lone && LS.mode !== 'layers' && MV.on && w && h0 && h1 !== h0) {
+        const k = MV.w / w; MV.cy += (h1 - h0) / 2 * k;
+        const q = placeBy[st.place], low = q && q.y != null ? (q.y - (MV.cy + h1 / 2 * k)) / k + 34 : 0;
+        if (low > 0) MV.cy += low * k;
+      } }
     if (LS.mode === 'layers' && !$('#sheet').hidden) updateChipCounts();
     const f = curFam();
     if (!$('#sheet').hidden && LS.mode === 'layers') { paintLayers(); const pre = $('#lpre [aria-pressed="true"]'); $('#sheetTitle').textContent = pre && pre.dataset.pre !== 'all' ? pre.textContent : 'عبر الزمن: من الأصل إلى اليوم'; }
     if (!$('#mini').hidden) paint($('#miniSvg'), false);
     $('#miniCap').textContent = f ? f.n : 'خريطة الأطلس';
     const dock = document.querySelector('.fam-dock'); if (dock) dock.hidden = mapQuiet();
+    if (!$('#sheet').hidden && LS.mode !== 'layers' && !mapQuiet()) famList8();
     { $('#mapleg').innerHTML = f ? '<span><i style="background:var(--accent)"></i>موطن الأسرة اليوم</span><span><i style="background:var(--gold)"></i>مسارها من أصلها</span>' : '<span><i style="background:var(--accent)"></i>مدينة أو قرية فيها أسر، وكلما كبرت النقطة زادت الأسر</span>'; }
-    if (!$('#sheet').hidden && LS.mode !== 'layers') { paint($('#bigSvg'), true); $('#sheetTitle').textContent = LS.all ? 'كل الأطلس: نقاط وجود الأسر' : mapQuiet() ? 'المدينة المختارة: اضغط أي مدينة لعرض أسرها' : f ? (f.o ? `${f.n}: من ${f.o.p} إلى اليوم` : `${f.n}: موطنها اليوم`) : `${(placeBy[st.place] || {}).p || 'هذا الموضع'}: ${CNT(st.list.length, 'أسرة')} · اختر أسرة لعرض مسارها`; }
+    if (!$('#sheet').hidden && LS.mode !== 'layers') { paint($('#bigSvg'), true); $('#sheetTitle').textContent = LS.all ? 'كل الأطلس: نقاط وجود الأسر' : mapQuiet() ? 'المدينة المختارة: اضغط أي مدينة لعرض أسرها' : f ? (f.o ? `${f.n}: من ${f.o.p} إلى اليوم` : `${f.n}: موطنها اليوم`) : `${(placeBy[st.place] || {}).p || 'هذا الموضع'}: ${CNT(st.list.length, 'أسرة')} · اضغط أسرة لترى مسارها`; }
   }
   /* عرض يدوي للمدن والكل: سحب للتحريك، وعجلة للتكبير، ونقرتان مزدوجتان للعودة */
   const MV = { on: false, cx: 0, cy: 0, w: 0, lastVB: null, drag: null };
@@ -615,21 +576,27 @@ function landHas(mask, x, y, dpr) {
   $('#scrim').addEventListener('click', closeMap);
   addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeMap(); });
   /* مواضع متراكبة: النقرة الأولى تختار الأعلى، والتالية تنتقل إلى ما تحته */
+  let TAP8 = null;
+  $('#bigSvg').addEventListener('pointerdown', e => { TAP8 = { x: e.clientX, y: e.clientY }; }, true);
   $('#bigSvg').addEventListener('click', e => {
     const c0 = e.target.closest('[data-k]');
     // نقرة بلا إحداثيات (لوحة المفاتيح أو حدث مُرسل): تكفي المدينة التي تحت المؤشر
     if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) { if (c0) selectPlace(c0.getAttribute('data-k')); return; }
-    const hits = document.elementsFromPoint(e.clientX, e.clientY).filter(el => el.hasAttribute && el.hasAttribute('data-k') && el.closest('#bigSvg'));
+    // المتصفح يزيح ضغطة اللمس إلى أقرب عنصر يراه، فيُعتمد موضع الإصبع نفسه
+    const T = TAP8 && Math.hypot(TAP8.x - e.clientX, TAP8.y - e.clientY) < 30 ? TAP8 : { x: e.clientX, y: e.clientY }, X = T.x, Y = T.y; TAP8 = null;
+    const hits = document.elementsFromPoint(X, Y).filter(el => el.hasAttribute && el.hasAttribute('data-k') && el.closest('#bigSvg'));
     // كل المواضع داخل دائرة اللمس، لا التي تحت المؤشر وحده: المتقاربة تُعدّ معًا
-    const near = [...document.querySelectorAll('#bigSvg [data-k]')].filter(el => { const r = el.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY) <= 18; });
+    const near = [...document.querySelectorAll('#bigSvg [data-k]')].filter(el => { const r = el.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - X, r.top + r.height / 2 - Y) <= 18; });
     if (!hits.length && !near.length) { if (c0) selectPlace(c0.getAttribute('data-k')); return; }
     const keys = [...new Set((near.length ? near : hits).map(h => h.getAttribute('data-k')))];
-    let k = hits.length ? hits[0].getAttribute('data-k') : keys[0];
+    // الأقرب إلى الإصبع أولًا، لا الأعلى رسمًا
+    const far = el => { const r = el.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - X, r.top + r.height / 2 - Y); };
+    let k = (near.length ? near : hits).map(el => [far(el), el]).sort((a, b) => a[0] - b[0])[0][1].getAttribute('data-k');
     // الترتيب ثابت بالاسم لا بترتيب الرسم، فلا تتبدّل النقرات بعد كل اختيار
-    if (keys.length > 1 && keys.includes(st.place)) { const sorted = [...keys].sort((a, b) => a.localeCompare(b, 'ar')); k = sorted[(sorted.indexOf(st.place) + 1) % sorted.length]; }
+    if (keys.length > 1 && LS.picked && keys.includes(st.place)) { const sorted = [...keys].sort((a, b) => a.localeCompare(b, 'ar')); k = sorted[(sorted.indexOf(st.place) + 1) % sorted.length]; }
     if (MV.lastVB && !MV.on) { const vb = MV.lastVB; MV.cx = vb[0] + vb[2] / 2; MV.cy = vb[1] + vb[3] / 2; MV.w = vb[2]; MV.on = true; }
     selectPlace(k);
-    pinTip8(k, keys, e.clientX, e.clientY);
+    pinTip8(k, keys, X, Y);
   });
 
   /* search */
@@ -994,7 +961,7 @@ function landHas(mask, x, y, dpr) {
     const parent = f.par ? byId[f.par] : null;
     const sec = (h, body) => body ? `<div class="pd-sec"><h4>${h}</h4>${body}</div>` : '';
     const chips = `<div class="pd-sec">${f.t ? `<span class="chipb" style="border-color:${TRIBE_C8(f.t)}">${esc(f.t)}</span> ` : ''}${f.b ? `<span class="chipb">${esc(f.b)}${f.sub ? ' › ' + esc(f.sub) : ''}</span> ` : '<span class="chipb nob">البطن: غير منسوب في السجل</span> '}${f.c ? `<span class="chipb">الجدّ المذكور: ${esc(f.c)}</span>` : ''}</div>`;
-    const basis = `<p>${esc(bsTxt(f) || 'لم يُذكر نوع الثبوت')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<p><small>المصدر: كتاب «تاريخ قبائل الأنصار في سائر البلدان والأقطار»، السطر ${esc(String(f.ln))} من نسخته الرقمية.</small></p>` : ''}`;
+    const basis = `<p>${esc(bsTxt(f) || 'لم يُذكر نوع الثبوت')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<p><small>المصدر: كتاب «تاريخ قبائل الأنصار في سائر البلدان والأقطار»، السطر ${esc(String(f.ln))} من نسخته الرقمية.</small></p>` : ''}${f.bn ? `<p><small>${esc(f.bn)}</small></p>` : ''}${f.dis ? '<p><small>اختُلف في نسبها بين المصادر.</small></p>' : ''}${f.via ? `<p><small>تُنقل عبر: ${esc(f.via)}</small></p>` : ''}${f.subs && f.subs.length ? `<p><small>من بيوتها: ${esc(f.subs.join('، '))}</small></p>` : ''}`;
     const places = (f.s || []).map(x => `<li>${esc(x.p || '')}${x.c ? '، ' + esc(x.c) : ''}${x.k ? ` <small>· ${esc(x.k)}</small>` : ''}</li>`).join('');
     beginLayer(f.n);
     $('#pdBody').innerHTML = chips +
@@ -1002,6 +969,7 @@ function landHas(mask, x, y, dpr) {
       sec('الفرع من', parent ? `<div class="li"><button type="button" data-fam="${esc(parent.id)}">${esc(parent.n)}</button></div>` : '') +
       sec('فروعها', kids.length ? `<div class="li">${kids.map(k => `<button type="button" data-fam="${esc(k.id)}">${esc(k.n)}</button>`).join('')}</div>` : '') +
       sec('مواضعها', places ? `<ul class="famplaces">${places}</ul>` : '') +
+      actsHTML(f.id) +
       sec(`الأعلام المنسوبون إليها (${people.length})`, people.length ? `<div class="li">${people.map(pBtn).join('')}</div>` : '<small>لا أعلام منسوبون إليها في السجل</small>') +
       `<div class="pd-sec"><div class="li"><button type="button" class="pri" data-fmap="${esc(fid)}">أرِها على الخريطة والقائمة</button></div></div>`;
     showLayer();
@@ -1494,17 +1462,19 @@ function landHas(mask, x, y, dpr) {
     at.forEach(l => { const gap = Math.min(8, 90 / Math.sqrt(l.length)); l.forEach((p, j) => { const a = j * 2.399963, r = gap * Math.sqrt(j) * k; p.rx = p.x + r * Math.cos(a); p.ry = p.y2 + r * Math.sin(a); }); });
   }
   /* مواضع أزرار التكبير وسطر المساعدة بإحداثيات الخريطة، حتى لا يُكتب تحتها اسم */
-  function ctlBoxes8(vb, k, placed) {
-    placed.push([vb[0], vb[1], vb[0] + 56 * k, vb[1] + 152 * k]);
-    const h = $('#mzHint'); if (h && !h.classList.contains('gone')) placed.push([vb[0] + vb[2] - 235 * k, vb[1] + vb[3] - 40 * k, vb[0] + vb[2], vb[1] + vb[3]]);
-  }
-  /* يضبط العرض بهوامش على الشاشة، فلا تختفي نقطة تحت أزرار التكبير (يسارًا) ولا سطر المساعدة (أسفل) */
+  /* يضبط العرض بهوامش على الشاشة، فلا تلتصق نقطة بحافة الخريطة */
   const LAND_TOP = -135;
   function fitPx(pts, bw, bh) {
-    const L = 66, R = 34, T = 34, B = 48, w = Math.max(80, bw - L - R), h = Math.max(80, bh - T - B);
+    const L = 34, R = 34, T = 34, B = 30, w = Math.max(80, bw - L - R), h = Math.max(80, bh - T - B);
     const v = fit(pts, 0, Math.min(200, 58 * w / h), w / h), k = v[2] / w;
     /* اليابسة المرسومة تنتهي شمالًا عند خط، فلا يُفتح العرض على ما فوقه */
     return [v[0] - L * k, Math.max(LAND_TOP, v[1] - T * k), bw * k, bh * k];
+  }
+  /* قبل اختيار مدينة تكون الخريطة أطول: تُضبط النقاط في الجزء الذي يبقى ظاهرًا بعد الاختيار، وما تحته امتداد لها */
+  function fitTop8(pts, bw, bh) {
+    if (!$('#sheet .panel').classList.contains('lone')) return fitPx(pts, bw, bh);
+    const h = Math.min(bh, (innerWidth >= 900 ? Math.max(260, Math.min(620, innerHeight * .58)) : Math.max(230, Math.min(560, innerHeight * .48))) - $('#sheet .mbar').offsetHeight), v = fitPx(pts, bw, h);
+    return [v[0], v[1], v[2], v[2] * bh / bw];
   }
   const topCol8 = list => { const c = {}; list.forEach(([p]) => { const v = colOf3(p); c[v] = (c[v] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a])[0]; };
   const inkOn8 = h => { const v = parseInt(String(h).slice(1), 16); return ((v >> 16) * .299 + ((v >> 8) & 255) * .587 + (v & 255) * .114) > 125 ? '#14211d' : '#fff'; };
@@ -1545,7 +1515,7 @@ function landHas(mask, x, y, dpr) {
       html += vis.map(([p, i]) => dot(p, i)).join('');
     }
     html += routeSVG3(f, k);
-    const seenL = new Set(); ctlBoxes8(vb, k, placedL);
+    const seenL = new Set();
     const nameHTML = LS5.clus ? clusterNames8(clNames, k, placedL, seenL, solid, vb) : labels6(vis, k, placedL, seenL, vb);
     html += recOverlay6(k) + geoLabels6(k, placedL, solid, seenL, vb) + nameHTML + spiderSVG8(k);
     mapLayer(svg, html);
@@ -1940,7 +1910,7 @@ function landHas(mask, x, y, dpr) {
   $('#lzout').addEventListener('click', () => mapZoom(1 / 1.6));
   $('#lzfit').addEventListener('click', () => mapFit());
   /* أزرار التكبير فوق الخريطة، في الأوضاع الثلاثة */
-  function mapZoom(f) { const r = $('#bigSvg').getBoundingClientRect(); mzHintOff(); hideTip8();
+  function mapZoom(f) { const r = $('#bigSvg').getBoundingClientRect(); hideTip8();
     const vb = camVB(), to = vb && f > 1 ? zoomAim8(vb, f) : null;
     if (to) camAnimate(vb.slice(), camClamp(to), 320, true, camFull);
     else camZoomAt(r.left + r.width / 2, r.top + r.height / 2, f, true); }
@@ -1956,7 +1926,6 @@ function landHas(mask, x, y, dpr) {
     return [best[0] - w / 2, best[1] - h / 2, w, h];
   }
   function mapFit() { camFit(); }
-  function mzHintOff() { const h = $('#mzHint'); if (h) h.classList.add('gone'); }
   $('#mzIn').addEventListener('click', () => mapZoom(1.6));
   $('#mzOut').addEventListener('click', () => mapZoom(1 / 1.6));
   $('#mzFit').addEventListener('click', mapFit);
@@ -2428,14 +2397,15 @@ function landHas(mask, x, y, dpr) {
     const fams = famSort8(D.fams.filter(f => gkey(f) === `${bel.tribe} · ${bel.name}`));
     const ps = bellyPeople4(bel.tribe, bel.name, false);
     $('#azPanel').innerHTML = `
-      <div class="azp-h"><button type="button" class="azp-back" id="azPBack">البطون</button><div class="azp-t"><b>${esc(bel.name)}</b><small>${esc(bel.tribe)} · ${CNT(fams.length, 'أسرة')} · ${ps.length} من الصحابة والأعلام · ${CNT(bel.hadith.length, 'نص')}</small></div><button type="button" class="azp-tx" data-tx="${bi}">نصوص البطن</button></div>
+      <div class="azp-h"><button type="button" class="azp-back" id="azPBack">البطون</button><div class="azp-t"><b>${esc(bel.name)}</b><small>${esc(bel.tribe)} · ${[fams.length ? CNT(fams.length, 'أسرة') : '', `${ps.length} من الصحابة والأعلام`, bel.hadith.length ? CNT(bel.hadith.length, 'نص') : ''].filter(Boolean).join(' · ')}</small></div><button type="button" class="azp-tx" data-tx="${bi}">نصوص البطن</button></div>
       <div class="azp-b">
         ${BATN[bel.name] ? `<a class="azp-go" href="/batn/${BATN[bel.name]}/">صفحة ${esc(gen8(bel.name))}: النسب والحديث والرجال والأسر</a>` : ''}
         ${fams.length ? `<h4>الأسر</h4><div class="azp-g">${fams.map(f => {
           const kids = D.fams.filter(c => c.par === f.id).length;
-          return `<button type="button" class="azp-f" data-fam="${esc(f.id)}"><b>${esc(f.n)}</b>${f.sub ? `<small class="tsub">› ${esc(f.sub)}</small>` : ''}<small>${CNT((f.s || []).length, 'موضع')}${kids ? ` · ${CNT(kids, 'فرع')}` : ''}</small>${f.bs ? `<small>${esc(f.bs)}</small>` : ''}</button>`;
-        }).join('')}</div>` : '<p class="azp-empty">لا أسر مسجّلة لهذا البطن في السجل بعد.</p>'}
+          return `<button type="button" class="azp-f" data-fam="${esc(f.id)}"><b>${esc(f.n)}</b>${f.sub ? `<small class="tsub">› ${esc(f.sub)}</small>` : ''}<small>${CNT((f.s || []).length, 'موضع')}${kids ? ` · ${CNT(kids, 'فرع')}` : ''}</small><small>${esc(EVF(f).l)}</small></button>`;
+        }).join('')}</div>` : ''}
         ${ps.length ? `<h4>الصحابة والأعلام (${ps.length})</h4><div class="li">${ps.map(([id]) => pBtn(id)).join('')}</div>` : ''}
+        ${fams.length ? '' : `<h4>الأسر</h4><p class="azp-empty">لم تصل إلى الأطلس أسرة من هذا البطن بعد. وهذا لا يعني انقطاع نسله، فالبطن معروف برجاله في المصادر.</p>${addFamHTML('')}`}
       </div>`;
   }
   function azLayout() {
@@ -4922,7 +4892,7 @@ function landHas(mask, x, y, dpr) {
   });
   const mapSvg = $('#bigSvg'), mapTip = $('#mtip');
   function hideTip8() { mapTip.hidden = true; }
-  const pinTxt8 = k => { const p = placeBy[k]; return p ? `${p.p}، ${p.c} · ${CNT(p.f.length, 'أسرة')}` : ''; };
+  const pinTxt8 = k => { const p = placeBy[k]; return p ? `${p.p}${p.c && p.c !== p.p ? '، ' + p.c : ''} · ${CNT(p.f.length, 'أسرة')}` : ''; };
   /* عند اختيار مدينة يظهر اسمها فوق نقطتها بعد أن تستقر الخريطة، فإن تجاورت المدن نُبّه إلى أن الضغط ثانية ينتقل بينها */
   function pinTip8(k, keys, x, y) {
     const t = pinTxt8(k); if (!t) return;
@@ -5078,7 +5048,7 @@ function landHas(mask, x, y, dpr) {
     camStop(); G.ptype = e.pointerType;
     G.pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (G.pts.size === 1) { G.moved = false; LS8.moved = false; gStartPan(e.clientX, e.clientY); }
-    else if (G.pts.size === 2) { gStartPinch(); mzHintOff(); hideTip8(); try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {} }
+    else if (G.pts.size === 2) { gStartPinch(); hideTip8(); try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {} }
   });
   mapSvg.addEventListener('pointermove', e => {
     if (!G.pts.has(e.pointerId)) { if (!G.pts.size) hover8(e); return; }
@@ -5096,7 +5066,7 @@ function landHas(mask, x, y, dpr) {
     if (!G.moved) {
       if (Math.hypot(dx, dy) <= 5) return;
       // يبدأ السحب بعد خمس نقاط، فلا تضيع النقرة على مدينة أو نقطة
-      G.moved = true; LS8.moved = true; mzHintOff(); hideTip8();
+      G.moved = true; LS8.moved = true; hideTip8();
       try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
     }
     const s = G.base[2] / Math.max(1, r.width);
@@ -5124,7 +5094,7 @@ function landHas(mask, x, y, dpr) {
     // نقرتان سريعتان باللمس: تكبير حول موضع النقر
     if (e.type === 'pointerup' && e.pointerType !== 'mouse') {
       const now = performance.now();
-      if (G.tap && now - G.tap.t < 320 && Math.hypot(e.clientX - G.tap.x, e.clientY - G.tap.y) < 30) { G.tap = null; mzHintOff(); camZoomAt(e.clientX, e.clientY, 2, true); }
+      if (G.tap && now - G.tap.t < 320 && Math.hypot(e.clientX - G.tap.x, e.clientY - G.tap.y) < 30) { G.tap = null; camZoomAt(e.clientX, e.clientY, 2, true); }
       else G.tap = { t: now, x: e.clientX, y: e.clientY };
     }
   }
@@ -5138,7 +5108,7 @@ function landHas(mask, x, y, dpr) {
   // العجلة ولوحة اللمس: تكبير متدرّج حول المؤشر، وقرص لوحة اللمس يصل بمفتاح ctrl
   mapSvg.addEventListener('wheel', e => {
     if (!camVB()) return;
-    e.preventDefault(); camStop(); mzHintOff(); hideTip8();
+    e.preventDefault(); camStop(); hideTip8();
     const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 300 : 1;
     const dy = Math.max(-120, Math.min(120, e.deltaY * unit));
     camZoomAt(e.clientX, e.clientY, Math.exp(-dy * (e.ctrlKey ? 0.012 : 0.0025)), false);
