@@ -5,15 +5,14 @@
 
 :root {
   --bg: #eef2ef; --surface: #ffffff; --raise: #f7faf8; --ink: #14211d; --muted: #5a6964; --line: #d8e0dc;
-  --accent: #0f6b5c; --accent-soft: #d6ebe5; --gold: #a8761c; --gold-soft: #f3e6cc;
+  --accent: #0f6b5c; --btn: #0f6b5c; --accent-soft: #d6ebe5; --gold: #a8761c; --gold-soft: #f3e6cc;
   --f-display: "ThmDisplay", "Reem Kufi", "Amiri", "Noto Kufi Arabic", Tahoma, serif;
   --f-body: "ThmSans", "Almarai", "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root {
   --bg: #0d1412; --surface: #16201d; --raise: #1b2723; --ink: #e6eeeb; --muted: #9aaba5; --line: #26332f;
-  --accent: #46b89e; --accent-soft: #173a33; --gold: #d9a94b; --gold-soft: #3a2f1a; color-scheme: dark; }
-  .btn:not(.sec) { color: #06231d; } }
+  --accent: #46b89e; --btn: #17685a; --accent-soft: #173a33; --gold: #d9a94b; --gold-soft: #3a2f1a; color-scheme: dark; } }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -66,9 +65,9 @@ small { font-size: .85em; }
 .ev-oral { background: var(--raise); color: var(--muted); border-color: var(--line); }
 
 .acts { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; }
-.btn { display: inline-flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; min-height: 54px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--accent); background: var(--accent); color: #fff; font: 700 15px var(--f-body); text-decoration: none; cursor: pointer; text-align: center; }
+.btn { display: inline-flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; min-height: 54px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--btn); background: var(--btn); color: #fff; font: 700 15px var(--f-body); text-decoration: none; cursor: pointer; text-align: center; }
 .btn span { font-size: 13px; font-weight: 400; opacity: .9; }
-.btn.sec { flex-direction: row; gap: 8px; background: var(--surface); color: var(--accent); }
+.btn.sec { flex-direction: row; gap: 8px; border-color: var(--accent); background: var(--surface); color: var(--accent); }
 .btn svg { width: 18px; height: 18px; flex: none; }
 .note { margin: -6px 0 0; min-height: 0; font-size: 14px; color: var(--muted); word-break: break-all; }
 .note:empty { display: none; }
