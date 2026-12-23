@@ -2413,6 +2413,7 @@ function landHas(mask, x, y, dpr) {
     $('#azPanel').innerHTML = `
       <div class="azp-h"><button type="button" class="azp-back" id="azPBack">البطون</button><div class="azp-t"><b>${esc(bel.name)}</b><small>${esc(bel.tribe)} · ${fams.length} أسرة · ${ps.length} صحابيًّا وعلمًا · ${bel.hadith.length} نصًّا</small></div><button type="button" class="azp-tx" data-tx="${bi}">نصوص البطن</button></div>
       <div class="azp-b">
+        ${BATN[bel.name] ? `<a class="azp-go" href="/batn/${BATN[bel.name]}/">صفحة ${esc(gen8(bel.name))}: النسب والحديث والرجال والأسر</a>` : ''}
         ${fams.length ? `<h4>الأسر</h4><div class="azp-g">${fams.map(f => {
           const kids = D.fams.filter(c => c.par === f.id).length;
           return `<button type="button" class="azp-f" data-fam="${esc(f.id)}"><b>${esc(f.n)}</b>${f.sub ? `<small class="tsub">› ${esc(f.sub)}</small>` : ''}<small>${(f.s || []).length} موضعًا${kids ? ` · ${kids} فرعًا` : ''}</small>${f.bs ? `<small>${esc(f.bs)}</small>` : ''}</button>`;
@@ -3530,6 +3531,8 @@ function landHas(mask, x, y, dpr) {
   }
   function famFrom(f) { return f.o && f.o.p ? [f.o.p, 'الأصل'] : ['المدينة', 'منطلق الأنصار']; }
   function famTo(f) { const L = nowPlaces(f); return L.length ? [placesTxt(L), 'اليوم'] : ['', '']; }
+  /* صفحات البطون الثابتة، ومحتواها في tools/bellies.py (ويتحقق build_pages.py من تطابق القائمتين) */
+  const BATN = {"بنو ساعدة":"saidah","بنو النجار":"najjar","بنو الحبلى":"hubla","بنو سلمة":"salimah","بنو زريق":"zurayq","بنو عبد الأشهل":"abd-al-ashhal","بنو حارثة":"harithah","بنو بياضة":"bayadah","بنو مالك الأغر بن ثعلبة":"malik-al-agharr","بنو عمرو بن عوف":"amr-bin-awf","بنو الحارث بن الخزرج":"harith-bin-khazraj"};
   /* --- خيط الأسرة: الأسرة، فبطنها، فحديث ورد فيه، فصحابي، فموضعه. الاقتباسات منقولة بلفظها من بيانات الأطلس --- */
   const THR_H = {"بنو ساعدة": ["bukhari:3807", "خَيْرُ دُورِ الأَنْصَارِ بَنُو النَّجَّارِ، ثُمَّ بَنُو عَبْدِ الأَشْهَلِ، ثُمَّ بَنُو الْحَارِثِ بْنِ الْخَزْرَجِ، ثُمَّ بَنُو سَاعِدَةَ وَفِي كُلِّ دُورِ الأَنْصَارِ خَيْرٌ"], "بنو عبد الأشهل": ["muslim:6421", "خَيْرُ دُورِ الأَنْصَارِ بَنُو النَّجَّارِ ثُمَّ بَنُو عَبْدِ الأَشْهَلِ ثُمَّ بَنُو الْحَارِثِ بْنِ الْخَزْرَجِ ثُمَّ بَنُو سَاعِدَةَ وَفِي كُلِّ دُورِ الأَنْصَارِ خَيْرٌ"], "بنو النجار": ["bukhari:2771", "قَالُوا لاَ. وَاللَّهِ لاَ نَطْلُبُ ثَمَنَهُ إِلاَّ إِلَى اللَّهِ"], "بنو سلمة": ["muslim:1519", "يَا بَنِي سَلِمَةَ دِيَارَكُمْ تُكْتَبْ آثَارُكُمْ"], "بنو زريق": ["bukhari:2868", "وَأَجْرَى مَا لَمْ يُضَمَّرْ مِنَ الثَّنِيَّةِ إِلَى مَسْجِدِ بَنِي زُرَيْقٍ"], "بنو حارثة": ["bukhari:4558", "نَحْنُ الطَّائِفَتَانِ بَنُو حَارِثَةَ وَبَنُو سَلِمَةَ"], "بنو بياضة": ["abudawud:1069", "أَوَّلُ مَنْ جَمَّعَ بِنَا فِي هَزْمِ النَّبِيتِ مِنْ حَرَّةِ بَنِي بَيَاضَةَ"]};
   /* الجدّ كما كُتب في الأسرة: [الشخص، سجل موضعه، لفظ المصدر، المصدر] */
@@ -3552,7 +3555,7 @@ function landHas(mask, x, y, dpr) {
     const N = [`<li><small>الأسرة</small><b>${esc(f.n)}</b></li>`];
     if (f.b) {
       const n = D.fams.filter(x => x.b === f.b).length;
-      N.push(`<li><small>بطنها</small><b>${esc(f.b)}</b><p>${n > 1 ? `في الأطلس ${AR(n)} ${n <= 10 ? 'أسر' : 'أسرة'} من هذا البطن.` : 'هي الأسرة الوحيدة من هذا البطن في الأطلس.'}</p>${n > 1 ? '<button type="button" data-th="belly">أسر البطن</button>' : ''}</li>`);
+      N.push(`<li><small>بطنها</small><b>${esc(f.b)}</b><p>${n > 1 ? `في الأطلس ${AR(n)} ${n <= 10 ? 'أسر' : 'أسرة'} من هذا البطن.` : 'هي الأسرة الوحيدة من هذا البطن في الأطلس.'}</p>${n > 1 ? '<button type="button" data-th="belly">أسر البطن</button>' : ''}${BATN[f.b] ? `<a class="thr-go" href="/batn/${BATN[f.b]}/">صفحة البطن</a>` : ''}</li>`);
       const H = THR_H[f.b], h = H && D.bellies.bellies.find(x => x.name === f.b).hadith.find(x => x.c + ':' + x.no === H[0]);
       N.push(h ? `<li><small>حديث ورد فيه ذكر ${esc(gen8(f.b))}</small><q>${esc(H[1])}</q><p>${esc((D.bexpl || {})[H[0]] || '')}</p><p class="thr-s">${esc(h.cn)}، رقم ${esc(String(h.no))} · ${esc(h.status.replace('الدرجة: ', '').replace(/ \(من [^)]*\)$/, ''))}</p><details data-th="had"><summary>النص كاملًا</summary><p></p></details></li>`
         : THR_A[f.c] ? `<li><small>حديث ورد فيه ذكر الجدّ</small><q>${esc(THR_A[f.c][0])}</q><p>${esc(THR_A[f.c][1])}</p><p class="thr-s">${esc(THR_A[f.c][2])}</p><details><summary>النص كاملًا</summary><p>${esc(THR_A[f.c][3])}</p></details></li>`

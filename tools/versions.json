@@ -1,17 +1,17 @@
 {
  "app": [
+  "assets/v/app.7680da2c0bc5.js",
   "assets/v/app.9b1637afc9ba.js",
   "assets/v/app.2801cb37bdee.js",
   "assets/v/app.988fc1dd284b.js",
-  "assets/v/app.8d04f92ead7a.js",
-  "assets/v/app.d00cd9155ac8.js"
+  "assets/v/app.8d04f92ead7a.js"
  ],
  "site": [
+  "assets/v/site.9a09534db8da.css",
   "assets/v/site.79163a1a22f1.css",
   "assets/v/site.d1ebecb762cf.css",
   "assets/v/site.45d59073c932.css",
-  "assets/v/site.d24aa75c6f5a.css",
-  "assets/v/site.9bfad6e534a5.css"
+  "assets/v/site.d24aa75c6f5a.css"
  ],
  "later": [
   "assets/later/ace9bd3de546.json"

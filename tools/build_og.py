@@ -90,13 +90,28 @@ def info(f, D, by_id, med):
                 pts=[[round(x, 1), round(y, 1)] for x, y in (P.route_pts(f, D, med) or [med])])
 
 
+def info_belly(b, D, med):
+    """بطاقة البطن: مواضع أسره اليوم حول المدينة."""
+    by = {}
+    for p in D['people'].values():
+        by.setdefault(p.get('bc'), []).append(p)
+    t = next(x['tribe'] for x in D['bellies']['bellies'] if x['name'] == b)
+    fams = [f for f in D['fams'] if f.get('b') == b]
+    men = len(P.bel_men(b, {'bel_men': by}))
+    pts = P.bel_spread(fams, med)
+    return dict(n=b, tb=t, c='', kind='batn', star=[[round(x, 1), round(y, 1)] for x, y in pts],
+                ev=['ev-doc', (P.n_fams(len(fams)) + ' في الأطلس' if fams else 'نسبه ورجاله') + f' · {men} من رجاله'],
+                pts=[[round(med[0], 1), round(med[1], 1)]])
+
+
 def draw(job):
     key, d, land = job
     im = Image.new('RGB', (W * K, H * K), '#0c1f1a')
     g = ImageDraw.Draw(im, 'RGBA')
     # الخريطة في النصف الأيسر
     box = (50, 70, 390, 490)
-    vb = P.fit([tuple(p) for p in d['pts']], 14, 110, box[2] / box[3])
+    star = d.get('star') or []
+    vb = P.fit([tuple(p) for p in d['pts'] + star], 14, 110, box[2] / box[3])
     s = box[2] / vb[2]
     at = lambda x, y: ((box[0] + (x - vb[0]) * s) * K, (box[1] + (y - vb[1]) * s) * K)
     for ring in land:
@@ -123,12 +138,18 @@ def draw(job):
         run += math.hypot(b[0] - a[0], b[1] - a[1])
     for p in P2[1:-1]:
         dot(*p, 5, GOLD)
+    for p in star:
+        (ax, ay), (bx, by) = P2[0], at(*p)
+        mx, my = (ax + bx) / 2, (ay + by) / 2 - math.hypot(bx - ax, by - ay) * .18
+        g.line([((1 - t) ** 2 * ax + 2 * t * (1 - t) * mx + t * t * bx, (1 - t) ** 2 * ay + 2 * t * (1 - t) * my + t * t * by) for t in (i / 60 for i in range(61))],
+               fill=(95, 211, 184, 90), width=2 * K)
+        dot(bx, by, 5, TEAL)
     dot(*P2[0], 24, (228, 187, 98, 60)); dot(*P2[0], 10, GOLD)
     if len(P2) > 1:
         dot(*P2[-1], 24, (95, 211, 184, 60)); dot(*P2[-1], 10, TEAL)
     # النص
     nf, nz, NL = name_lines(d['n'])
-    rows = [('b', 'من أسر الأنصار' + (f' · {d["tb"]}' if d['tb'] else ''), TEAL, 30, 'thm-sans-700')]
+    rows = [('b', ('من بطون الأنصار' if d.get('kind') else 'من أسر الأنصار') + (f' · {d["tb"]}' if d['tb'] else ''), TEAL, 30, 'thm-sans-700')]
     rows += [('n', x, INK, nz, None) for x in NL]
     if d['c']:
         rows.append(('c', 'الجدّ المذكور: ' + d['c'], SOFT, 32, 'thm-sans-400'))
@@ -177,6 +198,13 @@ def main():
     for f in D['fams']:
         key = P.key_of(f['id'])
         d = info(f, D, by_id, med)
+        h = hashlib.sha256((VER + json.dumps(d, ensure_ascii=False, sort_keys=True)).encode()).hexdigest()[:12]
+        new[key] = h
+        if (only and key in only) or (not only and (old.get(key) != h or not os.path.exists(os.path.join(ROOT, f'assets/og/{key}.jpg')))):
+            jobs.append((key, d, land))
+    for b, v in P.BELLY.items():
+        key = 'batn-' + v['slug']
+        d = info_belly(b, D, med)
         h = hashlib.sha256((VER + json.dumps(d, ensure_ascii=False, sort_keys=True)).encode()).hexdigest()[:12]
         new[key] = h
         if (only and key in only) or (not only and (old.get(key) != h or not os.path.exists(os.path.join(ROOT, f'assets/og/{key}.jpg')))):
