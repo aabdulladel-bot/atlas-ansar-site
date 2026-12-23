@@ -213,7 +213,7 @@ footer { color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--lin
 .gbox { fill: var(--surface); stroke-width: 1.4; }
 .gnode.gap .gbox { fill: transparent; }
 .gt { font-family: var(--f-display); font-size: 13px; fill: var(--ink); }
-.gs { font-family: var(--f-body); font-size: 11px; fill: var(--muted); }
+.gnode .gs { font-family: var(--f-body); font-size: 11px; fill: var(--muted); }
 .glink { fill: none; stroke: var(--line); stroke-width: 1.4; }
 .glink.hot { stroke: var(--accent); stroke-width: 2.4; }
 .gnode.hot .gbox { stroke: var(--accent); stroke-width: 2.2; }
@@ -702,7 +702,7 @@ details.e-det[open] { grid-column: 1 / -1; }
 .bring-ring { position: absolute; left: 50%; top: 36px; width: 190px; height: 218px; margin-left: -95px; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.2,.8,.2,1); }
 .bc2 { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 16px 14px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); text-align: start; font: inherit; color: inherit; cursor: pointer; backface-visibility: hidden; transition: border-color .3s, box-shadow .4s; }
 .bc2::before { content: ""; position: absolute; inset-inline: 0; top: 0; height: 4px; border-radius: 16px 16px 0 0; background: var(--tc, var(--accent)); }
-.bc2 .tr { font-size: 13.5px; font-weight: 600; color: var(--tc, var(--accent)); }
+.bc2 .tr { display: block; padding: 0; border: 0; background: none; font-size: 13.5px; font-weight: 600; color: var(--tc, var(--accent)); }
 .bc2 .nm { font-family: var(--f-display); font-size: 17px; line-height: 1.45; overflow-wrap: anywhere; }
 .bc2 .mt { font-size: 13.5px; color: var(--muted); line-height: 1.6; }
 .bc2.on { border-color: var(--accent); box-shadow: 0 18px 40px rgba(20,33,29,.18); }
@@ -1555,3 +1555,11 @@ body[data-room="tree"] .wrap > [data-room]:not([data-room="tree"]), body[data-ro
 .s7-btn:not(.sec), .hs-acts button.pri, .salt .op-go, .ask-hin button { background: linear-gradient(105deg, #0d3b31, #17685a); border: 1px solid rgba(228,187,98,.62); color: #fff; }
 .s7-btn:not(.sec) svg, .ask-hin button svg { color: #e4bb62; }
 .s7-btn:not(.sec):hover, .hs-acts button.pri:not(:disabled):hover, .salt .op-go:hover, .ask-hin button:hover { border-color: #e4bb62; filter: brightness(1.08); }
+.tbars.few { display: block; height: auto; }
+.tbars.few p { margin: 2px 0 4px; font-size: 14px; color: var(--muted); }
+/* قبل اختيار مدينة لا شيء تحت الخريطة، فتأخذ المساحة كلها */
+#sheet .panel.lone { height: auto; max-height: min(92vh, 900px); grid-template-rows: auto minmax(200px, min(calc(92vh - 150px), 700px, 112vw)) auto; }
+.sheet #mapleg { display: contents; }
+.orb-nm { fill: var(--ink); font-family: var(--f-body); font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; pointer-events: none; }
+.orb-nm.on { fill: var(--accent); }
+.orb-ln { stroke: var(--muted); stroke-width: 1.5; opacity: .7; fill: none; }
