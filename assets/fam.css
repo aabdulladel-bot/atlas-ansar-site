@@ -94,6 +94,26 @@ small { font-size: .85em; }
 .chips a.more { color: var(--accent); font-weight: 700; }
 .qnote { padding: 10px 12px; border-radius: 14px; background: var(--gold-soft); border-inline-start: 3px solid var(--gold); }
 
+/* خيط الأسرة، كما في الأطلس */
+.thr { border-color: var(--accent); }
+.thr h2 { margin-bottom: 2px; }
+.thr .thr-way { margin: 0 0 14px; color: var(--muted); font-size: 14.5px; }
+.thr ol { list-style: none; margin: 0; padding: 0; }
+.thr li { position: relative; padding: 0 28px 20px 0; }
+.thr li::before { content: ""; position: absolute; right: 1px; top: 6px; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); }
+.thr li::after { content: ""; position: absolute; right: 7px; top: 23px; bottom: -4px; width: 1.5px; background: var(--accent); opacity: .45; }
+.thr li:last-child { padding-bottom: 0; }
+.thr li:last-child::after { display: none; }
+.thr li.thr-x::before { background: none; box-shadow: inset 0 0 0 2px var(--muted); }
+.thr li small { display: block; color: var(--accent); font-size: 14px; font-weight: 700; }
+.thr li.thr-x small, .thr li.thr-x p { color: var(--muted); }
+.thr li > b { display: block; font: 700 18px/1.5 var(--f-display); }
+.thr li p { margin: 2px 0 0; }
+.thr q { display: block; margin: 6px 0; font-size: 17.5px; line-height: 1.95; quotes: "«" "»"; }
+.thr .thr-s { color: var(--muted); font-size: 14px; }
+.thr-go, .thr summary { display: inline-flex; align-items: center; min-height: 40px; color: var(--accent); font-size: 14.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; list-style: none; }
+.thr summary::-webkit-details-marker { display: none; }
+
 /* الفهرس */
 .intro h1 { font-size: clamp(30px, 8vw, 42px); }
 .intro p { margin: 6px 0 12px; color: var(--muted); }

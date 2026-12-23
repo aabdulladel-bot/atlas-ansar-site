@@ -7,9 +7,13 @@
   sitemap.xml, robots.txt
   assets/land.svg        اليابسة مرة واحدة تشترك فيها خرائط الصفحات
 
+خيط الأسرة تُقرأ بياناته من assets/app.js نفسه (THR_H وأخواتها)، فلا نسخة ثانية منها هنا.
+وصورة المعاينة من assets/og/<key>.jpg إن وُجدت (يصنعها tools/build_og.py)، وإلا فصورة الأطلس العامة.
+
 يُشغَّل بعد كل تعديل على البيانات:  python3 tools/build_pages.py
 والتشغيل مرتين يكتب الناتج نفسه، فلا يظهر فرق إن لم تتغير البيانات.
 """
+import hashlib
 import html
 import json
 import math
@@ -189,6 +193,86 @@ def map_svg(f, D, med):
             f'<circle cx="{n1(b[0])}" cy="{n1(b[1])}" r="{n1(11 * k)}" fill="#5fd3b8" opacity=".22"/><circle cx="{n1(b[0])}" cy="{n1(b[1])}" r="{n1(4 * k)}" fill="#5fd3b8"/></svg>')
 
 
+# ---------- خيط الأسرة، كما في app.js (famThread) ----------
+def thread_data(D):
+    """جداول الخيط من app.js، والنصوص الكاملة من ملف البيانات المؤجَّلة."""
+    with open(os.path.join(ROOT, 'assets/app.js'), encoding='utf8') as fh:
+        js = fh.read()
+    T = {}
+    for k in 'HCBAP':
+        m = re.search(r'^  const THR_' + k + r' = (\{.*\});$', js, re.M)
+        if not m:
+            sys.exit(f'لم أجد THR_{k} في assets/app.js')
+        T[k] = json.loads(m.group(1))
+    with open(os.path.join(ROOT, D['later']), encoding='utf8') as fh:
+        T['texts'] = json.load(fh)['texts']
+    T['rec'] = {r['id']: r for r in D['pts'] + D['urec']}
+    T['bel'] = {b['name']: b for b in D['bellies']['bellies']}
+    return T
+
+
+def thread(f, ctx):
+    """يرجع (القسم، هل فيه الجدّ، هل فيه حديث البطن)."""
+    D, T = ctx['D'], ctx['thr']
+    b, c = f.get('b'), f.get('c')
+    anc = T['C'].get(c) if c else None
+    per = anc or (T['B'].get(b) if not c and b else None)
+    H = T['H'].get(b) if b else None
+    A = T['A'].get(c) if c else None
+    if not per and not H:
+        return '', False, False
+    N = [f'<li><small>الأسرة</small><b>{esc(f["n"])}</b></li>']
+    way = []
+    if b:
+        way.append(b)
+        n = sum(1 for x in D['fams'] if x.get('b') == b)
+        say = (f'في الأطلس {AR(n)} {"أسر" if n <= 10 else "أسرة"} من هذا البطن.' if n > 1 else 'هي الأسرة الوحيدة من هذا البطن في الأطلس.')
+        go = f'<a class="thr-go" href="/fam/#{ctx["bel_id"][(f.get("t"), b)]}">أسر البطن</a>' if n > 1 else ''
+        N.append(f'<li><small>بطنها</small><b>{esc(b)}</b><p>{say}</p>{go}</li>')
+        if H or A:
+            way.append('حديث')
+        if H:
+            h = next(x for x in T['bel'][b]['hadith'] if f"{x['c']}:{x['no']}" == H[0])
+            grade = re.sub(r' \(من [^)]*\)$', '', h['status'].replace('الدرجة: ', ''))
+            N.append(f'<li><small>حديث ورد فيه ذكر {esc(gen(b))}</small><q>{esc(H[1])}</q><p>{esc(D.get("bexpl", {}).get(H[0], ""))}</p>'
+                     f'<p class="thr-s">{esc(h["cn"])}، رقم {esc(h["no"])} · {esc(grade)}</p>'
+                     f'<details><summary>النص كاملًا</summary><p>{esc(T["texts"][H[0]])}</p></details></li>')
+        elif A:
+            N.append(f'<li><small>حديث ورد فيه ذكر الجدّ</small><q>{esc(A[0])}</q><p>{esc(A[1])}</p><p class="thr-s">{esc(A[2])}</p>'
+                     f'<details><summary>النص كاملًا</summary><p>{esc(A[3])}</p></details></li>')
+        else:
+            N.append(f'<li class="thr-x"><small>الحديث</small><p>لا نص باسم {esc(gen(b))} في أحاديث الكتب الستة في الأطلس.</p></li>')
+    if per:
+        p = D['people'][per[0]]
+        nm = c if anc else p['name'].split(' (')[0]
+        way.append(nm)
+        N.append(f'<li><small>{"الجدّ المذكور للأسرة" if anc else "صحابي من البطن"}</small><b>{esc(nm)}</b><p>'
+                 + ('دليل النسبة إليه مبيَّن في البطاقة أعلاه.' if anc else 'لم يُذكر للأسرة جدّ بعينه، وهذا صحابي من بطنها، لا جدّ لها.') + '</p></li>')
+        r, x = T['rec'].get(per[1]) if per[1] else None, T['P'].get(c) if c else None
+        if r:
+            pl = (r['p'], r['p'] == 'بدر', per[2], per[3], 'ورد اسمه في من شهد بدرًا.' if not per[2] and p['cat'] == 'badr' else '')
+        else:
+            pl = (x[0], bool(x[1]), x[2], x[3], x[4]) if x else None
+        if pl:
+            way.append(pl[0])
+            N.append(f'<li><small>{"مشهده" if pl[1] else "موضعه"}</small><b>{esc(pl[0])}</b>' + (f'<q>{esc(pl[2])}</q>' if pl[2] else '')
+                     + (f'<p>{esc(pl[4])}</p>' if pl[4] else '') + f'<p class="thr-s">{esc(pl[3])}</p></li>')
+        else:
+            N.append('<li class="thr-x"><small>موضعه</small><p>لم يُسجَّل له موضع في الأطلس بعد.</p></li>')
+    sec = ('<section class="box thr" aria-labelledby="h-thr"><h2 id="h-thr">خيط الأسرة إلى زمن النبي ﷺ</h2>'
+           f'<p class="thr-way">{" ← ".join(esc(w) for w in way)}</p><ol>{"".join(N)}</ol></section>')
+    return sec, bool(anc), bool(H)
+
+
+def og_of(key):
+    """صورة معاينة الأسرة، ومعها بصمتها لأن واتساب يحفظ الصورة بعنوانها."""
+    full = os.path.join(ROOT, f'assets/og/{key}.jpg')
+    if not os.path.exists(full):
+        return None
+    with open(full, 'rb') as fh:
+        return f'{SITE}/assets/og/{key}.jpg?v={hashlib.sha256(fh.read()).hexdigest()[:8]}'
+
+
 # ---------- الهيكل المشترك ----------
 CAT = {'badr': 'شهد بدرًا', 'badr_disputed': 'اختُلف في شهوده بدرًا', 'companion': 'صحابي', 'notable': 'من أعلام الأنصار'}
 
@@ -201,7 +285,7 @@ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeT
 </script>"""
 
 
-def page(title, desc, path, body, crumbs, extra_head=''):
+def page(title, desc, path, body, crumbs, extra_head='', og=None, og_alt='أطلس الأنصار'):
     url = SITE + path
     ld = {
         '@context': 'https://schema.org',
@@ -226,7 +310,8 @@ def page(title, desc, path, body, crumbs, extra_head=''):
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:url" content="{esc(url)}">
-<meta property="og:image" content="{SITE}/assets/og.jpg">
+<meta property="og:image" content="{esc(og or SITE + '/assets/og.jpg')}">
+<meta property="og:image:alt" content="{esc(og_alt)}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -303,6 +388,8 @@ def fam_page(f, ctx):
 </div>
 <p class="note" id="note" aria-live="polite"></p>"""
 
+    thr, thr_anc, thr_had = thread(f, ctx)
+
     # النسب
     rows = []
     rows.append(('القبيلة', esc(t) if t else 'الأنصار، ولم تُحدَّد القبيلة بعد'))
@@ -350,7 +437,7 @@ def fam_page(f, ctx):
     if b:
         men = ctx['bel_men'].get(b, [])
         parts = []
-        if anc and f.get('c'):
+        if anc and f.get('c') and not thr_anc:
             parts.append(f'<p>جدّها المذكور <b>{esc(anc["name"])}</b>' + (f'، {esc(CAT[anc["cat"]])}' if CAT.get(anc['cat']) else '') + '.</p>')
         if men:
             names = [m['name'] for m in men if not anc or m['name'] != anc['name']]
@@ -359,7 +446,7 @@ def fam_page(f, ctx):
             if shown:
                 parts.append(f'<p>ومن رجال {esc(gen(b))} في صدر الإسلام: ' + esc('، '.join(shown)) + (f' و{AR(more)} غيرهم' if more > 0 else '') + '.</p>')
                 parts.append('<p class="muted"><small>هؤلاء من البطن نفسه، وليسوا بالضرورة أجدادًا مباشرين للأسرة.</small></p>')
-        note = ctx['bel_note'].get(b)
+        note = None if thr_had else ctx['bel_note'].get(b)  # الحديث في الخيط أعلاه
         if note:
             parts.append(f'<p class="qnote">{esc(note[0])} <small>({esc(note[1])})</small></p>')
         if parts:
@@ -382,8 +469,10 @@ def fam_page(f, ctx):
     if b:
         crumbs.append((b, f'/fam/#{ctx["bel_id"][(t, b)]}'))
     crumbs.append((f['n'], path))
-    body = card + act + lineage + places + branch + hist + sib
-    return path, title, page(title, desc, path, body, crumbs)
+    body = card + thr + act + lineage + places + branch + hist + sib
+    og = og_of(key)
+    alt = f"{f['n']} من أسر الأنصار، {ev_l}"
+    return path, title, page(title, desc, path, body, crumbs, og=og, og_alt=alt if og else 'أطلس الأنصار')
 
 
 # ---------- الفهرس ----------
@@ -483,7 +572,7 @@ def main():
             bel_note[c['belly']] = (note, c.get('ref', ''))
 
     ctx = dict(D=D, by_id=by_id, med=med, by_bel=by_bel, bel_id=bel_id, anc=anc, bel_men=bel_men,
-               bel_note=bel_note, moves=D.get('moves', {}))
+               bel_note=bel_note, moves=D.get('moves', {}), thr=thread_data(D))
 
     fonts()
     write('assets/land.svg', f'<svg xmlns="http://www.w3.org/2000/svg"><path id="land" d="{D["land"]}"/></svg>\n')
