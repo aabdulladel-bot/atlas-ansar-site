@@ -22,28 +22,13 @@ function landHas(mask, x, y, dpr) {
   const HASH0 = location.hash;
   /* أسماء المراحل بكلام بسيط، في الأزرار والمفتاح والبطاقات */
   { const PL = { L1: 'الأصل في اليمن', L2: 'منازلهم في يثرب', L3: 'زمن النبي ﷺ', L5: 'الخروج إلى البلدان', L4: 'محطات الأسر', L6: 'اليوم' }; D.layers.forEach(l => { if (PL[l.key]) l.short = PL[l.key]; }); }
-  /* تفريق النقاط: سجلات الموضع الواحد كانت تقع على نقطة واحدة، فتتوزع الآن حولها بزاوية ذهبية ونصف قطر يتسع مع العدد.
-     النقطة الأولى تبقى في مكانها، ويتغيّر الموضع المعروض فقط لا السجل. */
-  (function spreadPts8() {
-    const groups = new Map();
+  /* طبقة «الخروج إلى البلدان» كانت بلا مواضع، وسجلاتها موزّعة بين «محطات الأسر» و«الأصل في اليمن».
+     من خرج من الأنصار بعد الإسلام إلى بلد غير المدينة وما حولها يُعرض في طبقته */
+  { const OUT = new Set(['U0015', 'U0017', 'U0019', 'U0021', 'U0023', 'U0025', 'U0028']);
     D.pts.forEach(p => {
-      if (p.x == null || p.y2 == null) return;
-      const k = p.x + '|' + p.y2;
-      if (!groups.has(k)) groups.set(k, []);
-      groups.get(k).push(p);
-    });
-    groups.forEach(list => {
-      if (list.length < 2) return;
-      const cx = list[0].x, cy = list[0].y2;
-      list.sort((a, b) => String(a.id).localeCompare(String(b.id), 'en'));
-      list.forEach((p, k) => {
-        if (k === 0) return;
-        const a = k * 2.399963, r = 7 * Math.sqrt(k);
-        p.x = +(cx + r * Math.cos(a)).toFixed(1);
-        p.y2 = +(cy + r * Math.sin(a)).toFixed(1);
-      });
-    });
-  })();
+      if (OUT.has(p.id)) { p.l = 'L5'; p.c = null; }
+      else if (p.l === 'L4' && p.k === 'tree' && /^هجرات/.test(p.b || '') && p.id !== 'U0095' && !/المدينة|قباء|مكة|لم (تُ|يُ)سم/.test(p.pp || '')) p.l = 'L5';
+    }); }
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -227,8 +212,8 @@ function landHas(mask, x, y, dpr) {
         const l = Math.max(0, Math.min(1, (t - gr.at) / 0.9)), at = gr.lab;
         if (l <= 0 || !at) continue;
         ctx.globalAlpha = l; ctx.textAlign = 'center';
-        ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(6,16,13,.9)'; ctx.lineJoin = 'round';
-        ctx.strokeText(gr.c, at[0], at[1]); ctx.fillStyle = '#eef6f2'; ctx.fillText(gr.c, at[0], at[1]);
+        ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(6,16,13,.82)'; ctx.lineJoin = 'round';
+        ctx.strokeText(gr.c, at[0], at[1]); ctx.strokeText(gr.c, at[0], at[1]); ctx.fillStyle = '#eef6f2'; ctx.fillText(gr.c, at[0], at[1]);
       }
       ctx.globalAlpha = 1;
     }
@@ -553,13 +538,13 @@ function landHas(mask, x, y, dpr) {
     /* القياس بالتخطيط لا بالمربع المرسوم، لأن نافذة الخريطة تتحرك بتحويل أثناء فتحها */
     const box = svg.getBoundingClientRect(), bw = svg.clientWidth || box.width || (svg.parentElement && svg.parentElement.clientWidth) || 300, bh = svg.clientHeight || box.height || 160;
     const focus = (pts.length && !LS.all) ? pts : (wide ? here.filter(p => p.x < 700 && p.f.length) : here).map(p => [p.x, p.y]);
-    let vb = fit(focus, big ? 30 : 18, big ? 160 : 90, bw / bh);
+    let vb = big ? fitPx(focus, bw, bh) : fit(focus, 18, 90, bw / bh);
     if (big && MV.on && LS.mode !== 'layers') { const hh = MV.w * bh / bw; vb = [MV.cx - MV.w / 2, MV.cy - hh / 2, MV.w, hh]; }
     if (big) MV.lastVB = vb;
     svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' '));
     const k = vb[2] / bw;
     let html = '';
-    const rOf = p => (wide && big ? 2.2 + Math.sqrt(p.f.length) * 1.1 : big ? 3.4 + Math.sqrt(p.f.length) * 1.6 : 3) * k;
+    const rOf = p => (wide && big ? 2.6 + Math.sqrt(p.f.length) * 1.1 : big ? 3.4 + Math.sqrt(p.f.length) * 1.6 : 3) * k;
     html += here.map(p => `<circle class="pin${!quiet && key(p.p, p.c) === st.place ? ' here' : ''}${big ? ' hit' : ''}" data-k="${esc(key(p.p, p.c))}" cx="${p.x}" cy="${p.y}" r="${rOf(p)}"><title>${esc(p.p)} · ${p.f.length} أسرة</title></circle>`).join('');
     if (f && f.o && !quiet) {
       const op = D.places.find(q => q.x != null && q.p === f.o.p);
@@ -572,20 +557,27 @@ function landHas(mask, x, y, dpr) {
     }
     if (pts.length > 1) html += `<path class="rt" d="${curve(pts)}" style="stroke-width:${2.4 * k}px;stroke-dasharray:${6 * k} ${5 * k}"/>`;
     pts.forEach((q, i) => { const last = i === pts.length - 1; html += `<circle class="${last ? 'rtnow' : 'rtdot'}" cx="${q[0]}" cy="${q[1]}" r="${(last ? 5.5 : 3.6) * k}" style="stroke-width:${1.5 * k}px"/>`; });
-    if (big && !wide) html += placeLabelHTML(here.filter(p => p.tr <= 3).slice(0, 12).map(p => ({ x: p.x, y: p.y - 9 * k, t: p.p })), 12 * k, 2 * k);
-    if (wide) {
-      if (big) html += placeLabelHTML(here.slice().sort((a, b) => b.f.length - a.f.length).slice(0, 8).map(p => ({ x: p.x, y: p.y - 9 * k, t: p.p })), 12 * k, 3 * k);
+    if (big) {
+      const vis = here.filter(p => p.x > vb[0] && p.x < vb[0] + vb[2] && p.y > vb[1] && p.y < vb[1] + vb[3]), placed = [], seen = new Set();
+      const solid = vis.map(p => { const r = rOf(p) * .8; return [p.x - r, p.y - r, p.x + r, p.y + r]; });
+      const names = vis.map(p => ({ x: p.x, y: p.y, r: rOf(p), t: p.p.split(/\s*[(·،؛:]/)[0].trim() || p.p, n: p.f.length }));
+      ctlBoxes8(vb, k, placed);
+      const nm = clusterNames8(names, k, placed, seen, solid, vb, wide ? (vis.length > 90 ? 14 : 30) : 24);
+      html += geoLabels6(k, placed, solid, seen, vb) + nm;
     }
     mapLayer(svg, html);
   }
   function drawMaps() {
     if (typeof drawTopCities8 === 'function') drawTopCities8();
+    /* حجم اللوحة أولًا، ثم تُقاس الخريطة وتُرسم */
+    $('#sheet .panel').classList.toggle('lone', LS.mode !== 'layers' && mapQuiet());
     if (LS.mode === 'layers' && !$('#sheet').hidden) updateChipCounts();
     const f = curFam();
-    if (!$('#sheet').hidden && LS.mode === 'layers') { paintLayers(); $('#sheetTitle').textContent = 'عبر الزمن: من الأصل إلى اليوم'; }
+    if (!$('#sheet').hidden && LS.mode === 'layers') { paintLayers(); const pre = $('#lpre [aria-pressed="true"]'); $('#sheetTitle').textContent = pre && pre.dataset.pre !== 'all' ? pre.textContent : 'عبر الزمن: من الأصل إلى اليوم'; }
     if (!$('#mini').hidden) paint($('#miniSvg'), false);
     $('#miniCap').textContent = f ? f.n : 'خريطة الأطلس';
     const dock = document.querySelector('.fam-dock'); if (dock) dock.hidden = mapQuiet();
+    { $('#mapleg').innerHTML = f ? '<span><i style="background:var(--accent)"></i>موطن الأسرة اليوم</span><span><i style="background:var(--gold)"></i>مسارها من أصلها</span>' : '<span><i style="background:var(--accent)"></i>مدينة أو قرية فيها أسر، وكلما كبرت النقطة زادت الأسر</span>'; }
     if (!$('#sheet').hidden && LS.mode !== 'layers') { paint($('#bigSvg'), true); $('#sheetTitle').textContent = LS.all ? 'كل الأطلس: نقاط وجود الأسر' : mapQuiet() ? 'المدينة المختارة: اضغط أي مدينة لعرض أسرها' : f ? `${f.n}: من ${f.o ? f.o.p : 'أصل غير منصوص'} إلى اليوم` : `${(placeBy[st.place] || {}).p || 'هذا الموضع'}: ${st.list.length} ${st.list.length === 1 ? 'أسرة' : 'أسر'} · اختر أسرة لعرض مسارها`; }
   }
   /* عرض يدوي للمدن والكل: سحب للتحريك، وعجلة للتكبير، ونقرتان مزدوجتان للعودة */
@@ -757,19 +749,6 @@ function landHas(mask, x, y, dpr) {
   }
   function drawEraChips() {
     $('#erachips').innerHTML = ERAS.map(([k, l]) => `<button class="chipb" type="button" data-era="${k}" aria-pressed="${LS.era === k}">${esc(l)}</button>`).join('');
-  }
-  function paintLayersOld() {
-    const svg = $('#bigSvg'), vis = D.pts.map((p, i) => [p, i]).filter(([p]) => ptOk(p));
-    const box = svg.getBoundingClientRect(), bw = box.width || 300, bh = box.height || 200;
-    const focus = vis.length ? vis.map(([p]) => [p.x, p.y2]) : D.pts.map(p => [p.x, p.y2]);
-    const vb = fit(focus, 30, 200, bw / bh);
-    svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' '));
-    const k = vb[2] / bw;
-    let html = `<path class="land" d="${D.land}" style="stroke-width:${.8 * k}px"/><path class="border" d="${D.border || ''}" style="stroke-width:${.6 * k}px"/>`;
-    html += vis.map(([p, i]) => `<circle class="lpt" data-pi="${i}" cx="${p.x}" cy="${p.y2}" r="${3.4 * k}" fill="${esc(LCOL[p.l] || '#888')}" style="stroke-width:${.6 * k}px"><title>${esc(p.n)}</title></circle>`).join('');
-    svg.innerHTML = html;
-    $('#ylab').textContent = (LS.yfrom > 0 ? 'من ' + cLabel(LS.yfrom) + ' ' : '') + (LS.year >= 15 ? (LS.yfrom > 0 ? 'إلى الآن' : 'كل العصور') : 'حتى ' + cLabel(LS.year));
-    $('#yfromlab').textContent = cLabel(LS.yfrom);
   }
   const nz = v => (v == null || v === 'None' || v === '') ? '' : String(v);
   function setMapMode(m) {
@@ -1201,8 +1180,8 @@ function landHas(mask, x, y, dpr) {
         if (!g.lab || (g.ally && !showAlly)) continue;
         const l = clamp((t - gAt(g.gi) - 0.4) / 0.6);
         if (l <= 0) continue;
-        ctx.globalAlpha = l; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(6,16,13,.9)'; ctx.lineJoin = 'round';
-        ctx.strokeText(g.name, g.lab[0], g.lab[1]); ctx.fillStyle = '#eef6f2'; ctx.fillText(g.name, g.lab[0], g.lab[1]);
+        ctx.globalAlpha = l; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(6,16,13,.82)'; ctx.lineJoin = 'round';
+        ctx.strokeText(g.name, g.lab[0], g.lab[1]); ctx.strokeText(g.name, g.lab[0], g.lab[1]); ctx.fillStyle = '#eef6f2'; ctx.fillText(g.name, g.lab[0], g.lab[1]);
       }
       ctx.globalAlpha = 1;
     }
@@ -1453,7 +1432,10 @@ function landHas(mask, x, y, dpr) {
       dated.push(vis.filter(p => p.c != null).length); undated.push(vis.filter(p => p.c == null).length);
     }
     LS.year = keep;
-    const max = Math.max(1, ...dated), cur = Math.min(keep, 15);
+    const max = Math.max(1, ...dated), cur = Math.min(keep, 15), few = max < 5 && Math.max(...undated) > max;
+    const tk = el.nextElementSibling; if (tk && tk.classList.contains('ticks')) tk.hidden = few;
+    el.classList.toggle('few', few);
+    if (few) { el.innerHTML = '<p>أكثر هذه السجلات بلا تاريخ محدّد في مصادرها، فلا يُرسم لها خط زمني.</p>'; return; }
     el.innerHTML = dated.map((c, y) => `<button type="button" class="tb${y === cur ? ' on' : ''}" data-y="${y}" style="--h:${Math.max(6, Math.round(c / max * 100))}%" aria-label="حتى ${y === 0 ? 'قبل الإسلام' : 'القرن ' + y + ' هـ'}: ${c} نقطة مؤرخة" title="${c} مؤرخة · ${undated[y]} غير مؤرخة"></button>`).join('');
   }
   $('#tbars').addEventListener('click', e => {
@@ -1467,15 +1449,60 @@ function landHas(mask, x, y, dpr) {
     const atDefault = LS.lay.size === D.layers.length && LS.era === 'all' && LS.year >= 15 && LS.yfrom === 0 && LS.undated && LS.src === 'all';
     $('#lreset').disabled = atDefault;
   }
+  /* تجميع بحسب المسافة على الشاشة: الفقاعة في موضعها الحقيقي، وتُضمّ إليها المواضع التي تتداخل معها */
+  function clusters8(vis, k) {
+    const at = new Map();
+    vis.forEach(e => { const p = e[0], q = p.x + '|' + p.y2; if (!at.has(q)) at.set(q, { x: p.x, y: p.y2, list: [] }); at.get(q).list.push(e); });
+    const rad = n => n === 1 ? 4.2 : Math.min(19, 6.5 + Math.sqrt(n) * 1.15), out = [];
+    [...at.values()].sort((a, b) => b.list.length - a.list.length).forEach(c => {
+      c.r = c.r0 = rad(c.list.length); c.at = 1;
+      let best = null, bd = Infinity;
+      out.forEach(o => { const d = Math.hypot(o.x - c.x, o.y - c.y) / k; if (d < Math.max(o.r0 + c.r0, 11) && d < bd) { best = o; bd = d; } });
+      if (best) { best.list = best.list.concat(c.list); best.at++; } else out.push(c);
+    });
+    out.forEach(c => { c.r = rad(c.list.length); });
+    /* ما بقي متداخلًا كثيرًا بعد أن كبرت الفقاعات يُضمّ إلى الأكبر */
+    const cs = [];
+    out.sort((a, b) => b.list.length - a.list.length).forEach(c => {
+      const h = cs.find(o => Math.hypot(o.x - c.x, o.y - c.y) < (o.r + c.r) * .8 * k);
+      if (h) { h.list = h.list.concat(c.list); h.at += c.at; } else cs.push(c);
+    });
+    cs.forEach(c => { c.r = rad(c.list.length); });
+    return cs;
+  }
+  /* من يشتركون في موضع واحد يُفرَّقون حوله على الشاشة وحدها، فلا يبتعدون عنه مهما كثروا */
+  function fanOut8(vis, k) {
+    const at = new Map();
+    vis.forEach(([p]) => { const q = p.x + '|' + p.y2; if (!at.has(q)) at.set(q, []); at.get(q).push(p); });
+    at.forEach(l => { const gap = Math.min(8, 90 / Math.sqrt(l.length)); l.forEach((p, j) => { const a = j * 2.399963, r = gap * Math.sqrt(j) * k; p.rx = p.x + r * Math.cos(a); p.ry = p.y2 + r * Math.sin(a); }); });
+  }
+  /* مواضع أزرار التكبير وسطر المساعدة بإحداثيات الخريطة، حتى لا يُكتب تحتها اسم */
+  function ctlBoxes8(vb, k, placed) {
+    placed.push([vb[0], vb[1], vb[0] + 56 * k, vb[1] + 152 * k]);
+    const h = $('#mzHint'); if (h && !h.classList.contains('gone')) placed.push([vb[0] + vb[2] - 235 * k, vb[1] + vb[3] - 40 * k, vb[0] + vb[2], vb[1] + vb[3]]);
+  }
+  /* يضبط العرض بهوامش على الشاشة، فلا تختفي نقطة تحت أزرار التكبير (يسارًا) ولا سطر المساعدة (أسفل) */
+  const LAND_TOP = -135;
+  function fitPx(pts, bw, bh) {
+    const L = 66, R = 34, T = 34, B = 48, w = Math.max(80, bw - L - R), h = Math.max(80, bh - T - B);
+    const v = fit(pts, 0, Math.min(200, 58 * w / h), w / h), k = v[2] / w;
+    /* اليابسة المرسومة تنتهي شمالًا عند خط، فلا يُفتح العرض على ما فوقه */
+    return [v[0] - L * k, Math.max(LAND_TOP, v[1] - T * k), bw * k, bh * k];
+  }
+  const topCol8 = list => { const c = {}; list.forEach(([p]) => { const v = colOf3(p); c[v] = (c[v] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a])[0]; };
+  const inkOn8 = h => { const v = parseInt(String(h).slice(1), 16); return ((v >> 16) * .299 + ((v >> 8) & 255) * .587 + (v & 255) * .114) > 125 ? '#14211d' : '#fff'; };
+  const hit8 = (b, l) => l.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
   function paintLayers() {
     const svg = $('#bigSvg'), vis = D.pts.map((p, i) => [p, i]).filter(([p]) => ptOk(p));
-    const box = svg.getBoundingClientRect(), bw = box.width || 300, bh = box.height || 200;
-    const focus = vis.length ? vis.map(([p]) => [p.x, p.y2]) : D.pts.map(p => [p.x, p.y2]);
+    /* القياس بالتخطيط لا بالمربع المرسوم: النافذة تكون مصغّرة أثناء حركة فتحها */
+    const bw = svg.clientWidth || 300, bh = svg.clientHeight || 200;
+    const main = vis.filter(([p]) => p.x < 700);
+    const focus = (main.length ? main : vis.length ? vis : D.pts.map(p => [p])).map(([p]) => [p.x, p.y2]);
     lsumUpdate(vis);
     drawTBars();
     const f = curFam();
     const extra = f && LS3.route === 'sel' ? routePts(f) : [];
-    LS8.baseVB = fit(focus.concat(extra), 30, 200, bw / bh);
+    LS8.baseVB = fitPx(focus.concat(extra), bw, bh);
     const vb = viewOf6(LS8.baseVB);
     LS8.lastVB = vb;
     svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' '));
@@ -1483,34 +1510,27 @@ function landHas(mask, x, y, dpr) {
     let html = '';
     if (LS3.route === 'all') html += routeAllSVG(k);
     CLUSTERS = [];
-    const clNames = [], placedL = [];
+    const clNames = [], placedL = [], solid = [];
+    vis.forEach(([p]) => { p.rx = p.x; p.ry = p.y2; });
+    const dot = (p, i) => `<circle class="lpt" data-pi="${i}" cx="${p.rx}" cy="${p.ry}" r="${4.2 * k}" fill="${esc(colOf3(p))}" style="stroke-width:${.8 * k}px"><title>${esc(p.n)}</title></circle>`;
     if (LS5.clus) {
-      // شبكة بحجم ثابت نسبةً للعرض الحالي؛ النقاط في الخلية الواحدة تُجمع في عنقود
-      const cell = vb[2] / 42, cells = new Map();
-      vis.forEach(([p, i]) => {
-        const key = Math.floor(p.x / cell) + ':' + Math.floor(p.y2 / cell);
-        if (!cells.has(key)) cells.set(key, []);
-        cells.get(key).push([p, i]);
-      });
-      cells.forEach(list => {
-        if (list.length === 1) {
-          const [p, i] = list[0];
-          html += `<circle class="lpt" data-pi="${i}" cx="${p.x}" cy="${p.y2}" r="${3.4 * k}" fill="${esc(colOf3(p))}" style="stroke-width:${.6 * k}px"><title>${esc(p.n)}</title></circle>`;
-          return;
-        }
+      clusters8(vis, k).forEach(c => {
+        const list = c.list, r = c.r * k;
+        solid.push([c.x - r, c.y - r, c.x + r, c.y + r]);
+        clNames.push({ x: c.x, y: c.y, r, t: clusterName8(list, c.at), n: list.length });
+        if (list.length === 1) { html += dot(list[0][0], list[0][1]); return; }
         const ci = CLUSTERS.length; CLUSTERS.push(list.map(([, i]) => i));
-        const cx = list.reduce((s, [p]) => s + p.x, 0) / list.length, cy = list.reduce((s, [p]) => s + p.y2, 0) / list.length;
-        const r = (4.5 + Math.sqrt(list.length) * 1.6) * k;
-        clNames.push({ x: cx, y: cy + r + 10 * k, t: clusterName8(list), n: list.length });
-        html += `<g class="cl" data-cl="${ci}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--accent)" fill-opacity=".85" stroke="#fff" stroke-width="${.8 * k}"/><text x="${cx}" y="${cy + 3.5 * k}" text-anchor="middle" font-size="${10 * k}" style="fill:#fff;font-weight:700;paint-order:stroke;stroke:none">${list.length}</text><title>${list.length} نقطة في هذا الموضع</title></g>`;
+        const col = topCol8(list), fs = (c.r < 11 ? 10 : 12) * k;
+        html += `<g class="cl" data-cl="${ci}" style="cursor:pointer"><circle cx="${c.x}" cy="${c.y}" r="${r}" fill="${esc(col)}" fill-opacity=".92" stroke="#fff" stroke-width="${1.2 * k}"/><text x="${c.x}" y="${c.y + fs * .36}" text-anchor="middle" font-size="${fs}" style="fill:${inkOn8(col)};font-weight:700;stroke:none">${list.length}</text><title>${list.length} سجلًّا في هذا الموضع</title></g>`;
       });
     } else {
-      html += vis.map(([p, i]) => `<circle class="lpt" data-pi="${i}" cx="${p.x}" cy="${p.y2}" r="${3.4 * k}" fill="${esc(colOf3(p))}" style="stroke-width:${.6 * k}px"><title>${esc(p.n)}</title></circle>`).join('');
+      fanOut8(vis, k);
+      html += vis.map(([p, i]) => dot(p, i)).join('');
     }
     html += routeSVG3(f, k);
-    const geoHTML = geoLabels6(k, placedL), seenL = new Set();
-    const clHTML = clusterNames8(clNames, k, placedL, seenL);
-    html += labels6(vis, k, placedL, seenL) + recOverlay6(k) + clHTML + geoHTML + spiderSVG8(k);
+    const seenL = new Set(); ctlBoxes8(vb, k, placedL);
+    const nameHTML = LS5.clus ? clusterNames8(clNames, k, placedL, seenL, solid, vb) : labels6(vis, k, placedL, seenL, vb);
+    html += recOverlay6(k) + geoLabels6(k, placedL, solid, seenL, vb) + nameHTML + spiderSVG8(k);
     mapLayer(svg, html);
     $('#ylab').textContent = (LS.yfrom > 0 ? 'من ' + cLabel(LS.yfrom) + ' ' : '') + (LS.year >= 15 ? (LS.yfrom > 0 ? 'إلى الآن' : 'كل العصور') : 'حتى ' + cLabel(LS.year));
     $('#yfromlab').textContent = cLabel(LS.yfrom);
@@ -1633,15 +1653,15 @@ function landHas(mask, x, y, dpr) {
         `<title>${esc(label)}${sub ? ' — ' + esc(sub) : ''}</title>` +
         `<rect class="gbox" width="${W}" height="${GH4}" rx="10" style="stroke:${n.gap ? 'var(--muted)' : col}"${n.gap ? ' stroke-dasharray="4 3"' : ''}/>` +
         (n.gap ? '' : `<rect x="${W - 6}" width="6" height="${GH4}" rx="3" fill="${col}"/>`) +
-        `<text class="gt" x="${W - 14}" y="${sub ? 16 : 25}">${esc(fitT4(label, W))}</text>` +
-        (sub ? `<text class="gs" x="${W - 14}" y="32">${esc(fitT4(sub, W + 14, 5.7))}</text>` : '') +
+        `<text class="gt" x="${W - 14}" y="${sub ? 16 : 25}">${esc(fitT4(label, has ? W - 16 : W))}</text>` +
+        (sub ? `<text class="gs" x="${W - 14}" y="32">${esc(fitT4(sub, has ? W - 10 : W + 14, 4.9))}</text>` : '') +
         (has ? `<g class="gtog" data-tog="${esc(n.id)}"><circle cx="13" cy="${GH4 / 2}" r="9.5" fill="${open ? 'var(--surface)' : col}" stroke="${col}" stroke-width="1.5"/><text x="13" y="${GH4 / 2 + 4}" text-anchor="middle" style="fill:${open ? col : '#fff'}">${open ? '−' : '+'}</text></g>` : '') +
         `</g>`;
     });
     host.innerHTML = `<svg viewBox="${TG.vb.x} ${TG.vb.y} ${TG.vb.w} ${TG.vb.h}" xmlns="http://www.w3.org/2000/svg"><g>${links}</g><g>${nodes}</g></svg>`;
   }
   function gSet4() { const s = $('#tgsvg svg'); if (s) s.setAttribute('viewBox', `${TG.vb.x} ${TG.vb.y} ${TG.vb.w} ${TG.vb.h}`); }
-  function gFit4() {
+  function gFit4(read) {
     const vis = layout4(); if (!vis.length) return;
     const xs = vis.map(n => n._x - GW4[n.kind]), xe = vis.map(n => n._x);
     const x0 = Math.min(...xs) - 30, x1 = Math.max(...xe) + 30;
@@ -1649,8 +1669,8 @@ function landHas(mask, x, y, dpr) {
     // العرض يشمل الشجرة كلها أفقيًا، والمركز على الجذر والقبائل عموديًا؛ الباقي بالتمرير
     const top1 = vis.filter(n => Math.round(-n._x / CW4) <= 1);
     const cy = top1.reduce((s, n) => s + n._y, 0) / top1.length;
-    const w = x1 - x0, h = w * r.height / Math.max(1, r.width);
-    TG.vb = { x: x0, y: cy - h / 2, w, h };
+    const w = read ? Math.min(x1 - x0, r.width * 1.3) : x1 - x0, h = w * r.height / Math.max(1, r.width);
+    TG.vb = { x: x1 - w, y: cy - h / 2, w, h };
     gSet4();
   }
   function gZoom4(f) {
@@ -1674,6 +1694,7 @@ function landHas(mask, x, y, dpr) {
       const [x, y] = pos(base[t] ?? 0, R1);
       html += `<g class="orb-node orb-tribe" data-tribe="${esc(t)}"><circle cx="${x}" cy="${y}" r="34"/><text x="${x}" y="${y + 6}" text-anchor="middle">${esc(t)}</text></g>`;
     });
+    const spots = [];
     tribes.forEach(t => {
       const list = BB.filter(b => b.tribe === t).sort((a, b) => b.people - a.people);
       list.forEach((b, i) => {
@@ -1681,6 +1702,7 @@ function landHas(mask, x, y, dpr) {
         const a = list.length === 1 ? (base[t] ?? 0) : a0 + i * span / (list.length - 1);
         const [x, y] = pos(a, R2);
         const n = D.fams.filter(f => f.b === b.name).length;
+        spots.push({ name: b.name, a, x, y, n, r: Math.min(22, 9 + Math.sqrt(n) * 2.2) });
         const cls = ['orb-node', 'orb-belly', n ? '' : 'empty', ORB.sel === b.name ? 'on' : ''].filter(Boolean).join(' ');
         html += `<g class="${cls}" data-belly="${esc(b.name)}"><circle cx="${x}" cy="${y}" r="${Math.min(22, 9 + Math.sqrt(n) * 2.2).toFixed(1)}"/><title>${esc(b.name)} · ${n} أسرة</title></g>`;
       });
@@ -1691,6 +1713,18 @@ function landHas(mask, x, y, dpr) {
       const [x, y] = pos(-90 + i * 360 / fams.length, R3);
       html += `<g class="orb-fam" data-fam="${esc(f.id)}" style="--d:${Math.min(i, 30) * 18}ms;--bc:${esc(BCOL[f.bs] || '#a8977a')}"><circle cx="${x}" cy="${y}" r="8"/><title>${esc(f.n)} · ${esc(f.bs || 'لم يُذكر الأساس')}</title></g>`;
     });
+    /* أسماء البطون التي لها أسر: خارج مدارها أو داخله، حيث لا يقع الاسم على دائرة ولا على اسم آخر */
+    { const fs = svg.clientWidth && svg.clientWidth < 480 ? 18 : 15, sq = (x, y, r) => [x - r, y - r, x + r, y + r], placed = [], solid = [sq(C, C, 46), ...tribes.map(t => sq(...pos(base[t] ?? 0, R1), 34)), ...fams.map((f, i) => sq(...pos(-90 + i * 360 / fams.length, R3), 9)), ...spots.map(b => sq(b.x, b.y, b.r))];
+      spots.filter(b => b.n || b.name === ORB.sel).sort((a, b) => (b.name === ORB.sel) - (a.name === ORB.sel) || b.n - a.n).forEach(b => {
+        const w = b.name.length * fs * .5, ux = Math.cos(b.a * Math.PI / 180), uy = Math.sin(b.a * Math.PI / 180);
+        const at = [1, -1].flatMap(d => [6, 14, 22, 32, 44, 58].map(g => { const q = b.r + g; return [b.x + d * ux * (q + w / 2 * Math.abs(ux)), b.y + d * uy * (q + fs * .4) + fs * .35]; })).find(([x, y]) => {
+          const h = [x - w / 2 - 3, y - fs * .9, x + w / 2 + 3, y + fs * .35];
+          return h[0] > 2 && h[2] < 598 && h[1] > 2 && h[3] < 598 && !hit8(h, placed) && !hit8(h, solid) && (placed.push(h), true);
+        });
+        if (at) { const lx = at[0], ly = at[1] - fs * .35, L = Math.hypot(lx - b.x, ly - b.y), cut = Math.min(L, Math.abs(ly - b.y) > fs ? L - fs * .7 : L - w / 2 - 3);
+          if (cut > b.r + 4) html += `<path class="orb-ln" d="M${(b.x + (lx - b.x) * b.r / L).toFixed(1)} ${(b.y + (ly - b.y) * b.r / L).toFixed(1)}L${(b.x + (lx - b.x) * cut / L).toFixed(1)} ${(b.y + (ly - b.y) * cut / L).toFixed(1)}"/>`; }
+        if (at) html += `<text class="orb-nm${b.name === ORB.sel ? ' on' : ''}" x="${at[0].toFixed(1)}" y="${at[1].toFixed(1)}" text-anchor="middle" font-size="${fs}">${esc(b.name)}</text>`;
+      }); }
     svg.innerHTML = html;
     const cap = $('#torbCap');
     if (!ORB.sel) { cap.innerHTML = '<small class="muted">اضغط بطنًا لتدور أسره على المدار الخارجي. البطون الباهتة لا أسر لها في السجل بعد.</small>'; return; }
@@ -1735,7 +1769,7 @@ function landHas(mask, x, y, dpr) {
     $('#orbit').hidden = m !== 'orbit';
     if (m === 'orbit') orbitRender8();
     if (m === 'ring') bLayout8();
-    if (m === 'graph') { if (!TG.tree) TG.tree = buildFullTree(); drawGraph4(); requestAnimationFrame(() => { if (!TG.fitted) { gFit4(); TG.fitted = true; } }); }
+    if (m === 'graph') { if (!TG.tree) TG.tree = buildFullTree(); drawGraph4(); requestAnimationFrame(() => { if (!TG.fitted) { gFit4(true); TG.fitted = true; } }); }
   }
   $('#treeview').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) showTreeMode(b.dataset.v); });
   $('#tgzin').addEventListener('click', () => gZoom4(0.8));
@@ -1889,7 +1923,21 @@ function landHas(mask, x, y, dpr) {
   $('#lzout').addEventListener('click', () => mapZoom(1 / 1.6));
   $('#lzfit').addEventListener('click', () => mapFit());
   /* أزرار التكبير فوق الخريطة، في الأوضاع الثلاثة */
-  function mapZoom(f) { const r = $('#bigSvg').getBoundingClientRect(); mzHintOff(); hideTip8(); camZoomAt(r.left + r.width / 2, r.top + r.height / 2, f, true); }
+  function mapZoom(f) { const r = $('#bigSvg').getBoundingClientRect(); mzHintOff(); hideTip8();
+    const vb = camVB(), to = vb && f > 1 ? zoomAim8(vb, f) : null;
+    if (to) camAnimate(vb.slice(), camClamp(to), 320, true, camFull);
+    else camZoomAt(r.left + r.width / 2, r.top + r.height / 2, f, true); }
+  /* إن كان وسط الشاشة خاليًا والنقاط في طرفها، يقرّب الزر نحو أكثر النقاط، وإلا يبقى الوسط كما هو */
+  function zoomAim8(vb, f) {
+    const all = LS.mode === 'layers' ? D.pts.filter(ptOk).map(p => [p.x, p.y2]) : D.places.filter(p => p.x != null).map(p => [p.x, p.y]);
+    const see = all.filter(([x, y]) => x > vb[0] && x < vb[0] + vb[2] && y > vb[1] && y < vb[1] + vb[3]); if (!see.length) return null;
+    const w = vb[2] / f, h = vb[3] / f, cnt = (cx, cy) => see.reduce((n, [x, y]) => n + (Math.abs(x - cx) < w * .42 && Math.abs(y - cy) < h * .42 ? 1 : 0), 0);
+    const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2, here = cnt(cx, cy);
+    let best = [cx, cy], bn = here;
+    new Set(see.map(q => q.join(','))).forEach(q => { const [x, y] = q.split(',').map(Number), n = cnt(x, y); if (n > bn) { bn = n; best = [x, y]; } });
+    if (here >= bn * .5) return null;
+    return [best[0] - w / 2, best[1] - h / 2, w, h];
+  }
   function mapFit() { camFit(); }
   function mzHintOff() { const h = $('#mzHint'); if (h) h.classList.add('gone'); }
   $('#mzIn').addEventListener('click', () => mapZoom(1.6));
@@ -1931,59 +1979,51 @@ function landHas(mask, x, y, dpr) {
         links += `<line x1="${r.x}" y1="${r.y2}" x2="${q.x}" y2="${q.y2}" stroke="var(--accent)" stroke-width="${1.2 * k}" stroke-dasharray="${5 * k} ${4 * k}"/>`;
       }
     });
-    const hl = `<circle cx="${r.x}" cy="${r.y2}" r="${9 * k}" fill="none" stroke="var(--gold)" stroke-width="${2 * k}"/>`;
+    const hl = `<circle cx="${r.rx ?? r.x}" cy="${r.ry ?? r.y2}" r="${9 * k}" fill="none" stroke="var(--gold)" stroke-width="${2 * k}"/>`;
     return `<g id="links">${links}</g><g id="hl">${hl}</g>`;
   }
-  /* رسم أسماء متعددة دون تداخل: الاسم الذي يتقاطع مع اسم سبق رسمه يُترك */
-  function placeLabelHTML(items, fs, pad) {
-    const placed = [];
-    let out = '';
-    for (const it of items) {
-      const w = it.t.length * fs * 0.62, x = it.x, y = it.y;
-      const box = [x - w / 2 - pad, y - fs - pad, x + w / 2 + pad, y + pad];
-      if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-      placed.push(box);
-      out += `<text class="plab" x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" style="stroke-width:${fs * 0.25}px">${esc(it.t)}</text>`;
-    }
-    return out;
-  }
   /* الأسماء: يُرسم الاسم إن لم يتقاطع مع اسم سبق رسمه. الترتيب الأصلي هو الأولوية */
-  function labels6(vis, k, placed = [], seen = new Set()) {
+  function labels6(vis, k, placed = [], seen = new Set(), vb = null) {
     if (LS6.z < 2 && !LS6.box) return '<g id="labels"></g>';
-    const fs = 10 * k, pad = 3 * k, max = LS6.z >= 5 ? 60 : LS6.z >= 3 ? 35 : 20;
+    const fs = 12 * k, pad = 3 * k, max = LS6.z >= 5 ? 60 : LS6.z >= 3 ? 35 : 20;
     const out = [];
     for (const [p] of vis) {
       if (out.length >= max) break;
-      const text = nz(p.pp) || p.n;
+      const raw = nz(p.pp) || (p.l === 'L2' ? 'يثرب' : p.n), text = raw.split(/\s*[(·،؛:]/)[0].trim() || raw;
       if (!text || seen.has(text)) continue;
-      const w = text.length * fs * 0.62, x = p.x, y = p.y2 - 6 * k;
+      const w = text.length * fs * 0.62, x = p.x, y = p.y2 - 9 * k;
       const box = [x - w / 2 - pad, y - fs - pad, x + w / 2 + pad, y + pad];
-      if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      if (vb && !(box[0] > vb[0] && box[2] < vb[0] + vb[2] && box[1] > vb[1] && box[3] < vb[1] + vb[3])) continue;
+      if (hit8(box, placed)) continue;
       placed.push(box); seen.add(text);
       out.push(`<text class="plab" x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" style="stroke-width:${3 * k}px">${esc(text)}</text>`);
     }
     return '<g id="labels">' + out.join('') + '</g>';
   }
-  /* أسماء العناقيد: الأكبر أولًا، ويُترك الاسم الذي يزاحم اسمًا آخر أو اسم دولة */
-  function clusterNames8(items, k, placed, seen = new Set()) {
-    const fs = 10 * k, pad = 3 * k, max = LS6.z >= 3 ? 40 : LS6.z >= 2 ? 24 : 12;
+  /* أسماء المواضع: الأكبر أولًا، تحت الفقاعة أو فوقها أو بجانبها، ويُترك الاسم الذي لا يجد مكانًا خاليًا */
+  function clusterNames8(items, k, placed, seen = new Set(), solid = [], vb = null, max = LS6.z >= 3 ? 40 : LS6.z >= 1.8 ? 24 : 12) {
+    const fs = 12 * k, pad = 2 * k;
     const out = [];
     for (const it of items.slice().sort((a, b) => b.n - a.n)) {
       if (out.length >= max) break;
       if (!it.t || seen.has(it.t)) continue;
-      const w = it.t.length * fs * 0.6, box = [it.x - w / 2 - pad, it.y - fs - pad, it.x + w / 2 + pad, it.y + pad];
-      if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-      placed.push(box); seen.add(it.t);
-      out.push(`<text class="cln" x="${it.x}" y="${it.y}" text-anchor="middle" font-size="${fs}" style="fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:${3 * k}px;pointer-events:none">${esc(it.t)}</text>`);
+      const w = it.t.length * fs * 0.56, g = it.r + 3 * k;
+      const spot = [[it.x, it.y + g + fs * .8], [it.x, it.y - g], [it.x + g + w / 2, it.y + fs * .35], [it.x - g - w / 2, it.y + fs * .35]].find(([x, y]) => {
+        const b = [x - w / 2 - pad, y - fs * .85, x + w / 2 + pad, y + fs * .3];
+        return (!vb || (b[0] > vb[0] && b[2] < vb[0] + vb[2] && b[1] > vb[1] && b[3] < vb[1] + vb[3])) && !hit8(b, placed) && !hit8(b, solid);
+      });
+      if (!spot) continue;
+      const [x, y] = spot; placed.push([x - w / 2 - pad, y - fs * .85, x + w / 2 + pad, y + fs * .3]); seen.add(it.t);
+      out.push(`<text class="cln" x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" style="fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:${3 * k}px;pointer-events:none">${esc(it.t)}</text>`);
     }
     return '<g id="clnames">' + out.join('') + '</g>';
   }
-  function geoLabels6(k, placed = []) {
-    if (LS6.z >= 2 || LS6.box) return '<g id="geo"></g>';
+  /* أسماء الدول خلفية خافتة، ولا تُرسم فوق فقاعة أو اسم */
+  function geoLabels6(k, placed = [], solid = [], seen = new Set(), vb = null) {
     const fs = 12 * k, pad = 3 * k;
     const out = D.geo.filter(g => {
-      const w = g.name.length * fs * 0.62, box = [g.x - w / 2 - pad, g.y - fs - pad, g.x + w / 2 + pad, g.y + pad];
-      if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return false;
+      const w = g.name.length * fs * 0.6, box = [g.x - w / 2 - pad, g.y - fs, g.x + w / 2 + pad, g.y + fs * .35];
+      if (seen.has(g.name) || (vb && !(box[0] > vb[0] && box[2] < vb[0] + vb[2] && box[1] > vb[1] && box[3] < vb[1] + vb[3])) || hit8(box, placed) || hit8(box, solid)) return false;
       placed.push(box); return true;
     });
     return '<g id="geo">' + out.map(g => `<text class="plab gl" x="${g.x}" y="${g.y}" text-anchor="middle" font-size="${fs}" style="stroke-width:${3 * k}px">${esc(g.name)}</text>`).join('') + '</g>';
@@ -2049,7 +2089,7 @@ function landHas(mask, x, y, dpr) {
       `<div class="pd-sec"><div class="li"><button type="button" data-gk2="${esc(key)}">إظهار البطن في الشجرة</button></div></div>`);
   }
   /* السردية: سبعة فصول، والنص المنقول بلفظه في إطار مع رابطه */
-  const NARR8_HTML = "<nav class=\"nr-tl\" aria-label=\"فصول السردية\"><button type=\"button\" data-nrch=\"0\"><i></i><b>1</b><small>قبل الإسلام</small><span>يثرب</span></button><button type=\"button\" data-nrch=\"1\"><i></i><b>2</b><small>1هـ</small><span>العقبتان</span></button><button type=\"button\" data-nrch=\"2\"><i></i><b>3</b><small>15–52هـ</small><span>الأنصار</span></button><button type=\"button\" data-nrch=\"3\"><i></i><b>4</b><small>63هـ</small><span>الأمصار</span></button><button type=\"button\" data-nrch=\"4\"><i></i><b>5</b><small>ق2–9هـ</small><span>الحرّة</span></button><button type=\"button\" data-nrch=\"5\"><i></i><b>6</b><small>ق5–13هـ</small><span>الأوطان</span></button><button type=\"button\" data-nrch=\"6\"><i></i><b>7</b><small>اليوم</small><span>الملح</span></button></nav><div class=\"pd-sec nr-hero\"><p class=\"nr-kicker\">السردية</p><h4 class=\"nr-title\"><span class=\"nr-ta\">الأنصار:</span> من واحة النصرة إلى آفاق الأرض</h4><p class=\"nr-sub\">فتحوا مدينتهم للرسالة السماوية، ثم اتسعت بهم الأوطان.</p><p>من واحةٍ تتنازعها العصبيات، إلى مدينةٍ تحتضن الرسالة الربانية والرسول الأكرم ﷺ، إلى بيوتٍ ومجالس علم في أقاليم بعيدة؛ تتصل حكاية الأنصار بخيطٍ من الاختيار والمسؤولية والرحيل.</p></div><section class=\"pd-sec nr-ch\" id=\"nr-ch0\" data-nrch=\"0\"><p class=\"nr-n\">الفصل 1 · قبل الإسلام</p><h4>يثرب: من الاستقرار إلى الانقسام</h4><p class=\"nr-lead\">قبل أن يكونوا حاضنة الإسلام، كانت لهم حكاية وصول.</p><p>تصل روايات الأخبار قدوم الأوس والخزرج إلى يثرب بتفرّق الأزد من اليمن وسيل العرم. وكانوا حين نزلوا لا يملكون نعمًا ولا شاءً، وكانت الأموال في أيدي اليهود. ثم تدرّجوا في الاستقرار والقوة، حتى صاروا طرفًا يصنع موازين الواحة.</p><p>ثم جاء أبو جبيلة: أخبر أبناءُ قيلة الملكَ بأن اليهود علموا بقصده، فدعاهم إلى مأدبة فقتلهم، فعزّت الأوس والخزرج، وتفرّقوا في عالية يثرب وسافلتها. ثم انقسمت القوة على نفسها، فجاء بُعاث آخر حروبهم. وقالت عائشة رضي الله عنها فيه: «كان يوم بعاث يومًا قدّمه الله لرسوله».</p><p>هنا يتبدل اتجاه الحكاية: المدينة التي عجزت عن جمع قوتها ستجد في الرسالة النبوية رابطةً تعيد توجيهها؛ من التنازع على الواحة إلى الاجتماع على النصرة.</p><p class=\"nr-src\"><small>المصادر: ابن حزم، جمهرة أنساب العرب، ص332 (الشاملة 9793/329) · ابن خلدون، ج2 ص343–347 (الشاملة 12320/1146–1150).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"az\">القبيلتان وبطونهما</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch1\" data-nrch=\"1\"><p class=\"nr-n\">الفصل 2 · 1هـ</p><h4>العقبتان: حين اختارت يثرب مستقبلها</h4><p class=\"nr-lead\">بين بيعتين، تحولت الدعوة من إيمان أفراد إلى مسؤولية جماعة.</p><p>في العقبة الأولى، بايع اثنا عشر رجلًا من أهل يثرب رسول الله ﷺ، ثم عادوا ومعهم مصعب بن عمير يعلّم القرآن ويدعو إلى الإسلام. أخذت الدعوة تدخل البيوت عبر التعليم والحوار وصلات الجوار والقرابة؛ فتهيأت المدينة من داخلها لاستقبال صاحب الرسالة.</p><p>وفي الموسم التالي اتسع اللقاء: ثلاثة وسبعون رجلًا وامرأتان، نسيبة بنت كعب وأسماء بنت عمرو. يروي كعب بن مالك أنهم تسللوا بعد ثلث الليل إلى العقبة، وهناك تعاهدوا على الإيواء والحماية، وعلى فتح بيوتهم ومدينتهم لدعوةٍ تعرف قريش قوتها.</p><p class=\"nr-read\"><b>قراءة:</b> قبل أن يهاجر النبي ﷺ، كانت يثرب قد اختارت موقعها في مستقبله.</p><p class=\"nr-src\"><small>المصادر: ابن هشام، السيرة النبوية، ج1 ص431 و441 و454 (الشاملة 23833/454 و464 و477).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">سماء الصحابة: شهود العقبتين وبدر</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch2\" data-nrch=\"2\"><p class=\"nr-n\">الفصل 3 · 15–52هـ</p><h4>الأنصار: حين صار الوعد دارًا</h4><p class=\"nr-lead\">انتظروا وصول نبيهم ﷺ على الطريق، وفتحوا للمهاجرين مكانًا في الحياة.</p><p>كان المسلمون يغدون كل صباح إلى الحرّة ينتظرون رسول الله ﷺ، حتى يردّهم حرّ الظهيرة. فلما انقلبوا يومًا بعد أن أطالوا الانتظار، رأى رجل من يهود النبيَّ وأصحابه مبيّضين يزول بهم السراب، فصاح: «يا معاشر العرب، هذا جدكم الذي تنتظرون»، فثار المسلمون إلى السلاح، فتلقوه.</p><p>ثم بدأت بعد فرحة اللقاء مسؤولية احتضان المهاجرين. فآخى النبي ﷺ بين عبد الرحمن بن عوف وسعد بن الربيع، فعرض سعد على أخيه نصف ماله، وأن ينظر أيّ زوجتيه أعجبته فيطلقها له. فأبى عبد الرحمن بعفّته، وسأل عن السوق ليعمل بيده.</p><p>وعرض الأنصار قسمة نخيلهم مع إخوانهم، فقال النبي ﷺ: «لا». فقالوا: «يكفونا المئونة، وتشركونا في التمر». فاستقر التعاون على المشاركة في الثمرة لقاء المؤونة، فكان الإيثار عملًا يُعاش في الحقل والسوق.</p><p>وحين سُئل أنس عن اسم الأنصار أكانوا يُسمّون به أم سمّاهم الله، قال: «بل سمّانا الله». بقي الأوس والخزرج في أنسابهم، لكن جمعتهم النصرة في اسمٍ يُقرأ به انتماؤهم الجديد: انتماءٌ تُصدّقه المسؤولية.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3906 (الشاملة 1681/5900) · 3780 (1681/5733) · 3782 (1681/5735) · 3776 (1681/5727).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"texts\">الأنصار في القرآن والحديث</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch3\" data-nrch=\"3\"><p class=\"nr-n\">الفصل 4 · 63هـ</p><h4>إلى الأمصار: اتساع المهمة</h4><p class=\"nr-lead\">احتاجت الأمصار المفتوحة إلى من يعلّم القرآن ويفقّه، فخرج الأنصار من المدينة يحملون ما تعلّموه.</p><p>كتب يزيد بن أبي سفيان إلى عمر أن أهل الشام يحتاجون من يعلّمهم القرآن ويفقّههم، فأرسل معاذ بن جبل وعبادة بن الصامت وأبا الدرداء. وعبادة نفسه أول من وُلّي قضاء فلسطين، كما قال الأوزاعي.</p><p>ومع التعليم والقضاء، تحوّلت بعض الرحلات إلى إقامة، ومن الإقامة تبدأ البيوت والأجيال. فسعد بن عبادة، سيد الخزرج، خرج إلى حوران ومات بها، ولم يعلم أهل المدينة بموته حتى سمعوا قائلًا من البئر. وأبو أيوب مات في غزو القسطنطينية، ودُفن بأصل حصنها.</p><p class=\"nr-src\"><small>المصادر: الإصابة، ج3 ص507 · أسد الغابة، ج3 ص159 (الشاملة 1110/1416) · ابن سعد، الطبقات الكبرى، ج3 ص370 و463 (الشاملة 1686/1048 و1141).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:حمص\">حمص</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:دمشق\">دمشق</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:فلسطين\">فلسطين</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch4\" data-nrch=\"4\"><p class=\"nr-n\">الفصل 5 · ق2–9هـ</p><h4>الحرّة: الانكسار وأسئلة الرحيل</h4><p class=\"nr-lead\">في سنة 63هـ، فقدت المدينة أبناءها في معركة لم تكن معركتها.</p><p>خلع أهل المدينة بيعة يزيد، فجعلوا على الأنصار عبد الله بن حنظلة. وكان قد وفد على يزيد ومعه ثمانية من بنيه. فلما انكسر الناس قدّمهم للقتال واحدًا بعد واحد حتى أتى على آخرهم، ثم كسر جفن سيفه وقاتل حتى قُتل. وعدّ خليفة بن خياط قتلى الأنصار مائةً وثلاثةً وسبعين. ثم أباحها مسلم بن عقبة ثلاثًا، كما يذكر السمهودي.</p><p class=\"nr-read\"><b>قراءة:</b> المدينة بعد هذه الأيام لم تعد كما عرفها أهلها، والبقاء فيها صار أثقل على كثيرين. أما دوافع الراحلين ووجهاتهم فتتعدد، والنصوص لا تجمعها في سبب واحد.</p><p class=\"nr-read\"><b>قراءة:</b> هذه قراءة تجمع أطراف المشهد، لا نصّ منقول.</p><p class=\"nr-src\"><small>المصادر: خليفة بن خياط، ص237–250 · وفاء الوفاء، ج1 ص104–105 (الشاملة 23695/100–101) · ابن خلدون، ج2 ص353 (الشاملة 12320/1156).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">بطون الأنصار في سماء الصحابة</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch5\" data-nrch=\"5\"><p class=\"nr-n\">الفصل 6 · ق5–13هـ</p><h4>أوطان تتسع: من الأندلس إلى مجالس العلم</h4><p class=\"nr-lead\">قد يقلّ ظهور الجماعة في موطنها الأول، بينما تتجذر فروعها في مواطن أخرى.</p><p>قال ابن سعيد المغربي متعجبًا: «والعجب أنّك تعدم هذا النسب بالمدينة وتجده بالأندلس في أكثر بلدانها ما يشذّ عن العدد كثرة». وذكر أن من سأل عن النسب بالمدينة لم يجد إلا شيخًا من الخزرج وعجوزًا من الأوس. وقال ابن غالب: «وكان جزء الأنصار بناحية طليطلة، وهم أكثر القبائل بالأندلس في مشرقها ومغربها». وإلى قيس بن سعد بن عبادة ينتسب بنو الأحمر، سلاطين غرناطة، وعليهم انقرض ملك الأندلس من المسلمين.</p><p>وفي المواطن البعيدة بقيت أسر أنصارية حملت العلم والقضاء: خطيب ينبع من ذرية نجم الدين الخطيب، والقاضي عبد الجواد الكبير وذريته في جرجا، والقاضي حمد بن حمد القطري في فرشوط، والشيخ أمين بن عبد القادر وذريته في السلط. وبين حضورٍ يدخل تاريخ الحكم، ومجلسٍ تتوارثه الأجيال، تتضح المسافة بين الوصول والاستقرار.</p><p class=\"nr-src\"><small>المصادر: نفح الطيب للمقّري، ج1 ص294 (الشاملة 1002/313) · بطاقات الأسر في الأطلس: أنصار ينبع، بيت القاضي، القطري، آل أمين.</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:قرطبة\">قرطبة</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:إشبيلية\">إشبيلية</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch6\" data-nrch=\"6\"><p class=\"nr-n\">الفصل 7 · اليوم</p><h4>الملح الذي بقي</h4><p class=\"nr-lead\">في آخر أيام النبي ﷺ، صعد المنبر وقال: «أوصيكم بالأنصار، فإنهم كرشي وعيبتي».</p><p>ثم قال: «فاقبلوا من محسنهم وتجاوزوا عن مسيئهم». وقد أخبر ابن عباس أن النبي ﷺ قال: «إن الناس يكثرون، وتقل الأنصار حتى يكونوا كالملح في الطعام؛ فمن ولي منكم أمرًا يضر فيه أحدًا أو ينفعه، فليقبل من محسنهم، ويتجاوز عن مسيئهم».</p><p>وعند هذه الوصية تجتمع أطراف الحكاية: وصولٌ إلى يثرب، وحربٌ مزقت أهلها، وعهدٌ جمعهم، ودارٌ اتسعت للمهاجرين؛ ثم طرقٌ حملت أبناءها إلى الأمصار، ومحنٌ بدّلت مواطنهم، وبيوتٌ ومجالس حفظت امتدادهم. تبقى المدينة أول الحكاية، وتبقى النصرة المعنى الذي أعطاها اسمها.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3799 (الشاملة 1681/5760) · 3800 (1681/5761).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"fam:barakat\">بيت الأنصاري (الزرندي سابقًا)</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:المدينة المنورة\">الأسر في المدينة اليوم</button></div></section>";
+  const NARR8_HTML = "<nav class=\"nr-tl\" aria-label=\"فصول السردية\"><button type=\"button\" data-nrch=\"0\"><i></i><b>1</b><small>قبل الإسلام</small><span>يثرب</span></button><button type=\"button\" data-nrch=\"1\"><i></i><b>2</b><small>1هـ</small><span>العقبتان</span></button><button type=\"button\" data-nrch=\"2\"><i></i><b>3</b><small>15–52هـ</small><span>الأنصار</span></button><button type=\"button\" data-nrch=\"3\"><i></i><b>4</b><small>63هـ</small><span>الأمصار</span></button><button type=\"button\" data-nrch=\"4\"><i></i><b>5</b><small>ق2–9هـ</small><span>الحرّة</span></button><button type=\"button\" data-nrch=\"5\"><i></i><b>6</b><small>ق5–13هـ</small><span>الأوطان</span></button><button type=\"button\" data-nrch=\"6\"><i></i><b>7</b><small>اليوم</small><span>الملح</span></button></nav><div class=\"pd-sec nr-hero\"><p class=\"nr-kicker\">السردية</p><h4 class=\"nr-title\"><span class=\"nr-ta\">الأنصار:</span> من واحة النصرة إلى آفاق الأرض</h4><p class=\"nr-sub\">فتحوا مدينتهم للرسالة السماوية، ثم اتسعت بهم الأوطان.</p><p>من واحةٍ تتنازعها العصبيات، إلى مدينةٍ تحتضن الرسالة الربانية والرسول الأكرم ﷺ، إلى بيوتٍ ومجالس علم في أقاليم بعيدة؛ تتصل حكاية الأنصار بخيطٍ من الاختيار والمسؤولية والرحيل.</p></div><section class=\"pd-sec nr-ch\" id=\"nr-ch0\" data-nrch=\"0\"><p class=\"nr-n\">الفصل 1 · قبل الإسلام</p><h4>يثرب: من الاستقرار إلى الانقسام</h4><p class=\"nr-lead\">قبل أن يكونوا حاضنة الإسلام، كانت لهم حكاية وصول.</p><p>تصل روايات الأخبار قدوم الأوس والخزرج إلى يثرب بتفرّق الأزد من اليمن وسيل العرم. وكانوا حين نزلوا لا يملكون نعمًا ولا شاءً، وكانت الأموال في أيدي اليهود. ثم تدرّجوا في الاستقرار والقوة، حتى صاروا طرفًا يصنع موازين الواحة.</p><p>ثم جاء أبو جبيلة: أخبر أبناءُ قيلة الملكَ بأن اليهود علموا بقصده، فدعاهم إلى مأدبة فقتلهم، فعزّت الأوس والخزرج، وتفرّقوا في عالية يثرب وسافلتها. ثم انقسمت القوة على نفسها، فجاء بُعاث آخر حروبهم. وقالت عائشة رضي الله عنها فيه: «كان يوم بعاث يومًا قدّمه الله لرسوله».</p><p>هنا يتبدل اتجاه الحكاية: المدينة التي عجزت عن جمع قوتها ستجد في الرسالة النبوية رابطةً تعيد توجيهها؛ من التنازع على الواحة إلى الاجتماع على النصرة.</p><p class=\"nr-src\"><small>المصادر: ابن حزم، جمهرة أنساب العرب، ص332 (الشاملة 9793/329) · ابن خلدون، ج2 ص343–347 (الشاملة 12320/1146–1150).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"az\">القبيلتان وبطونهما</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch1\" data-nrch=\"1\"><p class=\"nr-n\">الفصل 2 · قبل الهجرة</p><h4>العقبتان: حين اختارت يثرب مستقبلها</h4><p class=\"nr-lead\">بين بيعتين، تحولت الدعوة من إيمان أفراد إلى مسؤولية جماعة.</p><p>في العقبة الأولى، بايع اثنا عشر رجلًا من أهل يثرب رسول الله ﷺ، ثم عادوا ومعهم مصعب بن عمير يعلّم القرآن ويدعو إلى الإسلام. أخذت الدعوة تدخل البيوت عبر التعليم والحوار وصلات الجوار والقرابة؛ فتهيأت المدينة من داخلها لاستقبال صاحب الرسالة.</p><p>وفي الموسم التالي اتسع اللقاء: ثلاثة وسبعون رجلًا وامرأتان، نسيبة بنت كعب وأسماء بنت عمرو. يروي كعب بن مالك أنهم تسللوا بعد ثلث الليل إلى العقبة، وهناك تعاهدوا على الإيواء والحماية، وعلى فتح بيوتهم ومدينتهم لدعوةٍ تعرف قريش قوتها.</p><p class=\"nr-read\"><b>قراءة:</b> قبل أن يهاجر النبي ﷺ، كانت يثرب قد اختارت موقعها في مستقبله.</p><p class=\"nr-src\"><small>المصادر: ابن هشام، السيرة النبوية، ج1 ص431 و441 و454 (الشاملة 23833/454 و464 و477).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">سماء الصحابة: شهود العقبتين وبدر</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch2\" data-nrch=\"2\"><p class=\"nr-n\">الفصل 3 · 1هـ</p><h4>الأنصار: حين صار الوعد دارًا</h4><p class=\"nr-lead\">انتظروا وصول نبيهم ﷺ على الطريق، وفتحوا للمهاجرين مكانًا في الحياة.</p><p>كان المسلمون يغدون كل صباح إلى الحرّة ينتظرون رسول الله ﷺ، حتى يردّهم حرّ الظهيرة. فلما انقلبوا يومًا بعد أن أطالوا الانتظار، رأى رجل من يهود النبيَّ وأصحابه مبيّضين يزول بهم السراب، فصاح: «يا معاشر العرب، هذا جدكم الذي تنتظرون»، فثار المسلمون إلى السلاح، فتلقوه.</p><p>ثم بدأت بعد فرحة اللقاء مسؤولية احتضان المهاجرين. فآخى النبي ﷺ بين عبد الرحمن بن عوف وسعد بن الربيع، فعرض سعد على أخيه نصف ماله، وأن ينظر أيّ زوجتيه أعجبته فيطلقها له. فأبى عبد الرحمن بعفّته، وسأل عن السوق ليعمل بيده.</p><p>وعرض الأنصار قسمة نخيلهم مع إخوانهم، فقال النبي ﷺ: «لا». فقالوا: «يكفونا المئونة، وتشركونا في التمر». فاستقر التعاون على المشاركة في الثمرة لقاء المؤونة، فكان الإيثار عملًا يُعاش في الحقل والسوق.</p><p>وحين سُئل أنس عن اسم الأنصار أكانوا يُسمّون به أم سمّاهم الله، قال: «بل سمّانا الله». بقي الأوس والخزرج في أنسابهم، لكن جمعتهم النصرة في اسمٍ يُقرأ به انتماؤهم الجديد: انتماءٌ تُصدّقه المسؤولية.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3906 (الشاملة 1681/5900) · 3780 (1681/5733) · 3782 (1681/5735) · 3776 (1681/5727).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"texts\">الأنصار في القرآن والحديث</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch3\" data-nrch=\"3\"><p class=\"nr-n\">الفصل 4 · 15–52هـ</p><h4>إلى الأمصار: اتساع المهمة</h4><p class=\"nr-lead\">احتاجت الأمصار المفتوحة إلى من يعلّم القرآن ويفقّه، فخرج الأنصار من المدينة يحملون ما تعلّموه.</p><p>كتب يزيد بن أبي سفيان إلى عمر أن أهل الشام يحتاجون من يعلّمهم القرآن ويفقّههم، فأرسل معاذ بن جبل وعبادة بن الصامت وأبا الدرداء. وعبادة نفسه أول من وُلّي قضاء فلسطين، كما قال الأوزاعي.</p><p>ومع التعليم والقضاء، تحوّلت بعض الرحلات إلى إقامة، ومن الإقامة تبدأ البيوت والأجيال. فسعد بن عبادة، سيد الخزرج، خرج إلى حوران ومات بها، ولم يعلم أهل المدينة بموته حتى سمعوا قائلًا من البئر. وأبو أيوب مات في غزو القسطنطينية، ودُفن بأصل حصنها.</p><p class=\"nr-src\"><small>المصادر: الإصابة، ج3 ص507 · أسد الغابة، ج3 ص159 (الشاملة 1110/1416) · ابن سعد، الطبقات الكبرى، ج3 ص370 و463 (الشاملة 1686/1048 و1141).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:حمص\">حمص</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:دمشق\">دمشق</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:فلسطين\">فلسطين</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch4\" data-nrch=\"4\"><p class=\"nr-n\">الفصل 5 · 63هـ</p><h4>الحرّة: الانكسار وأسئلة الرحيل</h4><p class=\"nr-lead\">في سنة 63هـ، فقدت المدينة أبناءها في معركة لم تكن معركتها.</p><p>خلع أهل المدينة بيعة يزيد، فجعلوا على الأنصار عبد الله بن حنظلة. وكان قد وفد على يزيد ومعه ثمانية من بنيه. فلما انكسر الناس قدّمهم للقتال واحدًا بعد واحد حتى أتى على آخرهم، ثم كسر جفن سيفه وقاتل حتى قُتل. وعدّ خليفة بن خياط قتلى الأنصار مائةً وثلاثةً وسبعين. ثم أباحها مسلم بن عقبة ثلاثًا، كما يذكر السمهودي.</p><p class=\"nr-read\"><b>قراءة:</b> المدينة بعد هذه الأيام لم تعد كما عرفها أهلها، والبقاء فيها صار أثقل على كثيرين. أما دوافع الراحلين ووجهاتهم فتتعدد، والنصوص لا تجمعها في سبب واحد.</p><p class=\"nr-read\"><b>قراءة:</b> هذه قراءة تجمع أطراف المشهد، لا نصّ منقول.</p><p class=\"nr-src\"><small>المصادر: خليفة بن خياط، ص237–250 · وفاء الوفاء، ج1 ص104–105 (الشاملة 23695/100–101) · ابن خلدون، ج2 ص353 (الشاملة 12320/1156).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">بطون الأنصار في سماء الصحابة</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch5\" data-nrch=\"5\"><p class=\"nr-n\">الفصل 6 · ق2–13هـ</p><h4>أوطان تتسع: من الأندلس إلى مجالس العلم</h4><p class=\"nr-lead\">قد يقلّ ظهور الجماعة في موطنها الأول، بينما تتجذر فروعها في مواطن أخرى.</p><p>قال ابن سعيد المغربي متعجبًا: «والعجب أنّك تعدم هذا النسب بالمدينة وتجده بالأندلس في أكثر بلدانها ما يشذّ عن العدد كثرة». وذكر أن من سأل عن النسب بالمدينة لم يجد إلا شيخًا من الخزرج وعجوزًا من الأوس. وقال ابن غالب: «وكان جزء الأنصار بناحية طليطلة، وهم أكثر القبائل بالأندلس في مشرقها ومغربها». وإلى قيس بن سعد بن عبادة ينتسب بنو الأحمر، سلاطين غرناطة، وعليهم انقرض ملك الأندلس من المسلمين.</p><p>وفي المواطن البعيدة بقيت أسر أنصارية حملت العلم والقضاء: خطيب ينبع من ذرية نجم الدين الخطيب، والقاضي عبد الجواد الكبير وذريته في جرجا، والقاضي حمد بن حمد القطري في فرشوط، والشيخ أمين بن عبد القادر وذريته في السلط. وبين حضورٍ يدخل تاريخ الحكم، ومجلسٍ تتوارثه الأجيال، تتضح المسافة بين الوصول والاستقرار.</p><p class=\"nr-src\"><small>المصادر: نفح الطيب للمقّري، ج1 ص294 (الشاملة 1002/313) · بطاقات الأسر في الأطلس: أنصار ينبع، بيت القاضي، القطري، آل أمين.</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:قرطبة\">قرطبة</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:إشبيلية\">إشبيلية</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch6\" data-nrch=\"6\"><p class=\"nr-n\">الفصل 7 · اليوم</p><h4>الملح الذي بقي</h4><p class=\"nr-lead\">في آخر أيام النبي ﷺ، صعد المنبر وقال: «أوصيكم بالأنصار، فإنهم كرشي وعيبتي».</p><p>ثم قال: «فاقبلوا من محسنهم وتجاوزوا عن مسيئهم». وقد أخبر ابن عباس أن النبي ﷺ قال: «إن الناس يكثرون، وتقل الأنصار حتى يكونوا كالملح في الطعام؛ فمن ولي منكم أمرًا يضر فيه أحدًا أو ينفعه، فليقبل من محسنهم، ويتجاوز عن مسيئهم».</p><p>وعند هذه الوصية تجتمع أطراف الحكاية: وصولٌ إلى يثرب، وحربٌ مزقت أهلها، وعهدٌ جمعهم، ودارٌ اتسعت للمهاجرين؛ ثم طرقٌ حملت أبناءها إلى الأمصار، ومحنٌ بدّلت مواطنهم، وبيوتٌ ومجالس حفظت امتدادهم. تبقى المدينة أول الحكاية، وتبقى النصرة المعنى الذي أعطاها اسمها.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3799 (الشاملة 1681/5760) · 3800 (1681/5761).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"fam:barakat\">بيت الأنصاري (الزرندي سابقًا)</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:المدينة المنورة\">الأسر في المدينة اليوم</button></div></section>";
   const ENTRY = {
     about: ['نبذة عن الأطلس', () => `
       <div class="pd-sec"><p>الأنصار أهل المدينة من الأوس والخزرج، الذين آووا رسول الله ﷺ وأصحابه المهاجرين ونصروهم، فسُمّوا بهذا الاسم. قال تعالى: «وَالَّذِينَ تَبَوَّءُوا الدَّارَ وَالْإِيمَانَ مِن قَبْلِهِمْ»، وقال: «وَالسَّابِقُونَ الْأَوَّلُونَ مِنَ الْمُهَاجِرِينَ وَالْأَنصَارِ».</p>
@@ -2110,17 +2150,17 @@ function landHas(mask, x, y, dpr) {
   const STAGE_PL8 = [
     [{ n: 'المدينة المنورة' }],
     [],
+    [{ n: 'المدينة المنورة' }],
     [{ n: 'حمص' }, { n: 'دمشق' }, { n: 'فلسطين' }, { n: 'بيت المقدس' }],
     [],
-    [{ n: 'قرطبة' }, { n: 'إشبيلية' }],
-    [{ n: 'الأحساء' }, { n: 'جلاجل' }, { n: 'مسيد ود عيسى' }, { n: 'المحلة' }],
+    [{ n: 'قرطبة' }, { n: 'إشبيلية' }, { n: 'الأحساء' }, { n: 'جلاجل' }, { n: 'مسيد ود عيسى' }, { n: 'المحلة' }],
     [{ n: 'المدينة المنورة' }],
   ];
   /* اسم المكان كما هو في السجل: قد يحمل الاسم قوسًا، مثل «الأحساء (المبرز)» */
   function placeKey8(name) {
     const cnt = {};
     D.pts.forEach(p => {
-      if ((p.l === 'L6' || p.l === 'L4') && p.pp && (p.pp === name || p.pp.startsWith(name + ' ') || p.pp.startsWith(name + ' ('))) cnt[p.pp] = (cnt[p.pp] || 0) + 1;
+      if ((p.l === 'L6' || p.l === 'L4' || p.l === 'L5') && p.pp && (p.pp === name || p.pp.startsWith(name + ' ') || p.pp.startsWith(name + ' ('))) cnt[p.pp] = (cnt[p.pp] || 0) + 1;
     });
     const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
     return best ? best[0] : null;
@@ -2699,15 +2739,15 @@ function landHas(mask, x, y, dpr) {
     "نفح الطيب، ج1 ص294 (الشاملة 1002/313)",
     "صحيح البخاري: 3799 · 3800",
   ];
-  const OP_ERA = ['قبل الإسلام', '1هـ', '15–52هـ', '63هـ', 'ق2–9هـ', 'ق5–13هـ', 'اليوم'];
+  const OP_ERA = ['قبل الإسلام', 'قبل الهجرة', '1هـ', '15–52هـ', '63هـ', 'ق2–13هـ', 'اليوم'];
   const SL8 = (c, t) => `<span><i style="color:${c};background:${c}"></i>${t}</span>`;
   const SALT_LEG = [
     SL8('#e4bb62', 'الأوس') + SL8('#5fd3b8', 'الخزرج') + SL8('#f7f1e4', 'كل برج أُطُم'),
+    SL8('#e4bb62', 'الأوس') + SL8('#5fd3b8', 'الخزرج') + SL8('#f7f1e4', 'من المدينة إلى العقبة في منى'),
     SL8('#f7f1e4', 'حبيبات الحيّين صارت اسمًا واحدًا'),
     SL8('#f7f1e4', 'كل خيط رحلة من المدينة إلى حيث أقام صاحبها'),
     SL8('#f7f1e4', 'عدد قتلى الأنصار عند خليفة بن خياط') + SL8('#f0a078', 'وعند غيره أكثر'),
-    SL8('#f7f1e4', 'أغزر الخيوط إلى الأندلس، حيث كانوا أكثر القبائل'),
-    SL8('#f7f1e4', 'خيوط أرفع: أفراد خرجوا بالعلم'),
+    SL8('#f7f1e4', 'أغزر الخيوط إلى الأندلس، حيث كانوا من أكثر القبائل'),
     SL8('#5fd3b8', 'سجلّ في الأطلس') + SL8('#f7f1e4', 'الأسر الحاضرة في المدينة'),
   ];
   function opPoint(kind, name) {
@@ -3146,11 +3186,7 @@ function landHas(mask, x, y, dpr) {
   (function doorsInit() {
     let seen = false;
     try { seen = localStorage.getItem('atlas:seen') === '1'; } catch (e) { /* تخزين محجوب */ }
-    if (seen) {
-      $('#doors').classList.add('ret');
-      $('#heroStart').classList.remove('main'); $('#heroFams').classList.add('main');
-      $('#heroQ').textContent = 'أهلًا بعودتك. بماذا نبدأ؟';
-    }
+    if (seen) $('#heroQ').textContent = 'أهلًا بعودتك. بماذا نبدأ؟';
     $('#heroStart').addEventListener('click', () => storyOpen(0));
     $('#heroFams').addEventListener('click', () => VW.go('fams'));
     $('#heroMap').addEventListener('click', () => VW.go('research'));
@@ -3332,7 +3368,7 @@ function landHas(mask, x, y, dpr) {
   function EVOf(bs) {
     bs = bs || '';
     if (/وثيقة/.test(bs)) return { c: 'ev-doc', l: 'ثابتة بوثيقة', r: 0, d: 'نسبها ثابت بوثيقة أسرية مؤرخة.' };
-    if (/مصدر مدوّن|مصادر قديمة/.test(bs)) return { c: 'ev-book', l: 'مذكورة في كتاب', r: 1, d: 'نسبها مذكور في مصدر مدوّن.' };
+    if (/مصدر مدوّن|مصادر قديمة/.test(bs)) return { c: 'ev-book', l: 'ثابتة بمصدر مدوّن', r: 1, d: 'نسبها ثابت بمصدر مدوّن.' };
     if (/رواية الأسرة/.test(bs)) return { c: 'ev-oral', l: 'بحسب رواية الأسرة', r: 2, d: 'تذكر الأسرة جدًّا مسمّى من الأنصار، ونسبها قائم على روايتها.' };
     if (/فرع من/.test(bs)) return { c: 'ev-oral', l: 'فرع من أسرة في الأطلس', r: 3, d: 'هي فرع من أسرة أنصارية مذكورة في الأطلس.' };
     if (/رواية/.test(bs)) return { c: 'ev-oral', l: 'رواية منقولة', r: 4, d: 'نسبها قائم على رواية منقولة.' };
@@ -3344,7 +3380,7 @@ function landHas(mask, x, y, dpr) {
   function EVF(f) {
     const v = EVOf(f.bs); if (v.r !== 3) return v;
     const m = rootFam8(f), r = EVOf(m.bs).r;
-    return r <= 1 ? { ...v, k: 'doc', l: 'فرع من أسرة موثّقة', d: `هي فرع من «${m.n}»، ونسب الأسرة الأم ${r ? 'مذكور في مصدر مدوّن' : 'ثابت بوثيقة أسرية مؤرخة'}.` }
+    return r <= 1 ? { ...v, k: 'doc', l: 'فرع من أسرة موثّقة', d: `هي فرع من «${m.n}»، ونسب الأسرة الأم ${r ? 'ثابت بمصدر مدوّن' : 'ثابت بوثيقة أسرية مؤرخة'}.` }
       : { ...v, k: 'oral', l: 'فرع من أسرة على روايتها', d: `هي فرع من «${m.n}»، ونسب الأسرة الأم قائم على روايتها.` };
   }
   const evBadge = f => { const v = EVF(f); return `<span class="evb ${v.c}"><i></i>${esc(v.l)}</span>`; };
@@ -3497,6 +3533,8 @@ function landHas(mask, x, y, dpr) {
   const THR_C = {"سعد بن عبادة": ["U0186", "U0033", "خرج مهاجرا إلى الشام في أول خلافة عمر", "ابن سعد، ص274"], "عبد الله بن عبد الله بن أبي بن سلول": ["U0167", "U0167", "من فضلاء الصحابة بدرى، قتل-رضى الله عنه-يوم اليمامة", "ابن حزم، ص355"], "أبو أيوب خالد بن زيد": ["U0152", "U0152", "بدرىّ، ضيّف النبىّ -صلّى الله عليه وسلّم-", "ابن حزم، ص348"], "أبو طلحة زيد بن سهل": ["U0239", "U0239", "بدرىّ عقبى", "ابن حزم، ص347"], "أنس بن مالك": ["U0048", "U0048", "أنس بن مالك مات بالبصرة سنة اثنتين وتسعين", "ابن سعد، ص19"], "عبادة بن الصامت": ["U0164", "U0032", "ومات بالرملة من أرض الشام سنة أربع وثلاثين في خلافة عثمان بن عفان", "ابن سعد، ص271"], "معاذ بن جبل": ["U0342", "U0030", "وبعثه رسول الله -صلى الله عليه وسلم- إلى اليمن عاملا ومعلما", "ابن سعد، ص272"], "أبي بن كعب": ["U0151", "U0151", "بدرىّ، أحد القراء", "ابن حزم، ص348"], "النعمان بن بشير": ["U0063", "U0063", "وكان ولي الكوفة لمعاوية بن أبي سفيان وأقام بها", "ابن سعد، ص122"], "زياد بن لبيد البياضي": ["c:زياد بن لبيد البياضي", "U0054", "وعامله على حضرموت زياد بن لبيد", "ابن سعد، ص448"], "عباد بن بشر": ["U0275", "U0275", "", "ابن هشام، ص686"], "جابر بن عبد الله بن عمرو بن حرام": ["c:جابر بن عبد الله بن عمرو بن حرام", "", "", ""], "حسان بن ثابت": ["c:حسان بن ثابت", "", "", ""], "رافع بن خديج": ["c:رافع بن خديج", "", "", ""], "سعد بن معاذ": ["c:سعد بن معاذ", "", "", ""], "رفاعة بن رافع بن مالك الزرقي": ["c:رفاعه بن رافع بن مالك الزرقي", "", "", ""], "أبو حميد الساعدي": ["c:ابو حميد الساعدي", "", "", ""], "عمرو بن حزم": ["c:عمرو بن حزم", "", "", ""]};
   /* من لم يُذكر لها جدّ: صحابي من بطنها */
   const THR_B = {"بنو ساعدة": ["U0327", "U0327", "", "ابن هشام، ص695"], "بنو النجار": ["U0152", "U0152", "بدرىّ، ضيّف النبىّ -صلّى الله عليه وسلّم-", "ابن حزم، ص348"], "بنو سلمة": ["U0134", "U0134", "", "ابن هشام، ص697"], "بنو زريق": ["U0173", "U0173", "بدرىّ، عقبىّ، من شهداء أحد", "ابن حزم، ص357"]};
+  /* حديث عن الجدّ لمن لا حديث باسم بطنها: [الاقتباس، الشرح، المصدر والدرجة، النص كاملًا] */
+  const THR_A = {"عبد الله بن عبد الله بن أبي بن سلول": ["جَاءَ ابْنُهُ إِلَى النَّبِيِّ ﷺ فَقَالَ: يَا رَسُولَ اللهِ، أَعْطِنِي قَمِيصَكَ أُكَفِّنْهُ فِيهِ … فَأَعْطَاهُ النَّبِيُّ ﷺ قَمِيصَهُ", "لما توفي عبد الله بن أبيّ، طلب ابنه عبد الله قميص النبي ﷺ ليكفّن فيه أباه، فأعطاه إياه. وسمّى مسلم الابن في روايته (2774).", "صحيح البخاري، رقم 1269 · صحيح", "حَدَّثَنَا مُسَدَّدٌ قَالَ: حَدَّثَنَا يَحْيَى بْنُ سَعِيدٍ، عَنْ عُبَيْدِ اللهِ قَالَ: حَدَّثَنِي نَافِعٌ، عَنِ ابْنِ عُمَرَ رضي الله عنهما: «أَنَّ عَبْدَ اللهِ بْنَ أُبَيٍّ لَمَّا تُوُفِّيَ جَاءَ ابْنُهُ إِلَى النَّبِيِّ ﷺ فَقَالَ: يَا رَسُولَ اللهِ، أَعْطِنِي قَمِيصَكَ أُكَفِّنْهُ فِيهِ، وَصَلِّ عَلَيْهِ، وَاسْتَغْفِرْ لَهُ، فَأَعْطَاهُ النَّبِيُّ ﷺ قَمِيصَهُ فَقَالَ: آذِنِّي أُصَلِّي عَلَيْهِ. فَآذَنَهُ، فَلَمَّا أَرَادَ أَنْ يُصَلِّيَ عَلَيْهِ جَذَبَهُ عُمَرُ رضي الله عنه فَقَالَ: أَلَيْسَ اللهُ نَهَاكَ أَنْ تُصَلِّيَ عَلَى الْمُنَافِقِينَ؟ فَقَالَ: أَنَا بَيْنَ خِيَرَتَيْنِ؛ قَالَ: ﴿اسْتَغْفِرْ لَهُمْ أَوْ لا تَسْتَغْفِرْ لَهُمْ إِنْ تَسْتَغْفِرْ لَهُمْ سَبْعِينَ مَرَّةً فَلَنْ يَغْفِرَ اللهُ لَهُمْ﴾ فَصَلَّى عَلَيْهِ، فَنَزَلَتْ: ﴿وَلا تُصَلِّ عَلَى أَحَدٍ مِنْهُمْ مَاتَ أَبَدًا﴾.»"]};
   /* مواضع أجداد ليس لهم سجل موضع في الأطلس: [الموضع، أهو مشهد؟، لفظ المصدر، المصدر، بيان] */
   const THR_P = {"أبو حميد الساعدي": ["تبوك", 1, "غَزَوْنَا مَعَ النَّبِيِّ صلى الله عليه وسلم غَزْوَةَ تَبُوكَ", "صحيح البخاري، رقم 1481", ""], "جابر بن عبد الله بن عمرو بن حرام": ["حمراء الأسد", 1, "فَأَذِنَ لَهُ رَسُولُ اللَّهِ صَلَّى اللهُ عَلَيْهِ وَسَلَّمَ، فَخَرَجَ مَعَهُ", "ابن هشام، ج2 ص101 و102", "خرج مع النبي ﷺ في اليوم التالي لأُحد، وكان أبوه قد خلّفه على أخواته."], "حسان بن ثابت": ["حصن فارع (المدينة)", 0, "فَارِعٍ، حِصْنُ حَسَّانِ بْنِ ثَابِتٍ", "ابن هشام، ج2 ص228", ""], "سعد بن معاذ": ["بدر", 1, "بدرىّ، من شهداء يوم الخندق", "ابن حزم، ص339", ""], "رافع بن خديج": ["أُحد", 1, "إنَّ رَافِعًا رَامٍ، فَأَجَازَهُ", "ابن هشام، ج2 ص66", "أجازه النبي ﷺ يوم أُحد وهو ابن خمس عشرة سنة."], "رفاعة بن رافع بن مالك الزرقي": ["بدر", 1, "وشهدها ابناه رفاعة وخلاد", "ابن سعد، ج3 ص447", "الكلام عن غزوة بدر، شهدها رفاعة وأخوه خلاد."], "عمرو بن حزم": ["نجران", 0, "بَعَثَ إلَيْهِمْ بَعْدَ أَنْ وَلَّى وَفْدُهُمْ عَمْرَو ابْن حَزْمٍ، لِيُفَقِّهَهُمْ فِي الدِّينِ", "ابن هشام، ج2 ص594؛ والاستيعاب، ج3 ص1173", "بعثه النبي ﷺ إلى بني الحارث بن كعب، أهل نجران."]};
   /* موضع الجدّ أو الصحابي: من سجلّه، وإلا فمما وُثّق هنا */
@@ -3514,6 +3552,7 @@ function landHas(mask, x, y, dpr) {
       N.push(`<li><small>بطنها</small><b>${esc(f.b)}</b><p>${n > 1 ? `في الأطلس ${AR(n)} ${n <= 10 ? 'أسر' : 'أسرة'} من هذا البطن.` : 'هي الأسرة الوحيدة من هذا البطن في الأطلس.'}</p>${n > 1 ? '<button type="button" data-th="belly">أسر البطن</button>' : ''}</li>`);
       const H = THR_H[f.b], h = H && D.bellies.bellies.find(x => x.name === f.b).hadith.find(x => x.c + ':' + x.no === H[0]);
       N.push(h ? `<li><small>حديث ورد فيه ذكر ${esc(gen8(f.b))}</small><q>${esc(H[1])}</q><p>${esc((D.bexpl || {})[H[0]] || '')}</p><p class="thr-s">${esc(h.cn)}، رقم ${esc(String(h.no))} · ${esc(h.status.replace('الدرجة: ', '').replace(/ \(من [^)]*\)$/, ''))}</p><details data-th="had"><summary>النص كاملًا</summary><p></p></details></li>`
+        : THR_A[f.c] ? `<li><small>حديث ورد فيه ذكر الجدّ</small><q>${esc(THR_A[f.c][0])}</q><p>${esc(THR_A[f.c][1])}</p><p class="thr-s">${esc(THR_A[f.c][2])}</p><details><summary>النص كاملًا</summary><p>${esc(THR_A[f.c][3])}</p></details></li>`
         : `<li class="thr-x"><small>الحديث</small><p>لا نص باسم ${esc(gen8(f.b))} في أحاديث الكتب الستة في الأطلس.</p></li>`);
     }
     if (per) {
@@ -3522,7 +3561,7 @@ function landHas(mask, x, y, dpr) {
       N.push(r ? `<li><small>${r.met ? 'مشهده' : 'موضعه'}</small><b>${esc(r.p)}</b>${r.q ? `<q>${esc(r.q)}</q>` : ''}${r.n ? `<p>${esc(r.n)}</p>` : ''}<p class="thr-s">${esc(r.s)}</p></li>`
         : '<li class="thr-x"><small>موضعه</small><p>لم يُسجَّل له موضع في الأطلس بعد.</p></li>');
     }
-    const r = thrPlace(f, per), way = [f.b, f.b && THR_H[f.b] && 'حديث', per && (anc ? f.c : PEO[per[0]].name.split(' (')[0]), r && r.p].filter(Boolean);
+    const r = thrPlace(f, per), way = [f.b, f.b && (THR_H[f.b] || THR_A[f.c]) && 'حديث', per && (anc ? f.c : PEO[per[0]].name.split(' (')[0]), r && r.p].filter(Boolean);
     return `<details class="thr"><summary><b>خيط الأسرة إلى زمن النبي ﷺ</b><span>${way.map(esc).join(' ← ')}</span><i aria-hidden="true"></i></summary><ol>${N.join('')}</ol></details>`;
   }
   function threadBind(f) {
@@ -3535,6 +3574,47 @@ function landHas(mask, x, y, dpr) {
     });
     const d = t.querySelector('details[data-th]');
     if (d) d.addEventListener('toggle', () => { const k = THR_H[f.b][0]; d.querySelector('p').textContent = htext(D.bellies.bellies.find(x => x.name === f.b).hadith.find(x => x.c + ':' + x.no === k)); });
+  }
+  /* --- شاركنا ما لديك: لمن لا بطن لها أو لا جدّ مسمّى. وجهة الردود هنا: رقم واتساب دوليًّا بلا +، أو بريد، ويختفي القسم إن خلت الاثنتان --- */
+  const ASK_TO = { wa: '', mail: 'info@alansar-atlas.com' };
+  const askNeeds = f => {
+    if (f.b) return [];
+    if (!f.c) return ['اسم الجدّ من الأنصار الذي تنتسب إليه الأسرة.', f.t ? `البطن الذي تنتسب إليه من ${f.t}.` : 'القبيلة: الأوس أم الخزرج؟ والبطن الذي تنتسب إليه منها.'];
+    return THR_C[f.c] ? [`سلسلة النسب التي تصل الأسرة بجدّها المذكور ${f.c}.`] : [`من هو جدّها المذكور «${f.c.split(' (')[0]}»؟ اسمه كاملًا، وبطنه${f.t ? ` من ${f.t}` : ''}.`];
+  };
+  const ASK_HAVE = ['وثيقة مؤرخة', 'مشجّرة نسب', 'كتاب يذكر الأسرة', 'رواية كبار الأسرة'];
+  function famAsk(f) {
+    const N = askNeeds(f); if (!N.length || !(ASK_TO.wa || ASK_TO.mail)) return '';
+    const par = f.par && byId[f.par];
+    return `<section class="fas8" aria-labelledby="fasT"><h4 id="fasT">ما الذي ينقص توثيق هذه الأسرة؟</h4>
+      <ul>${N.map(n => `<li>${esc(n)}</li>`).join('')}</ul>${par ? `<p class="fas-p">هي فرع من ${esc(par.n)}، وما يصلنا يفيد الأصل وفروعه.</p>` : ''}
+      <details><summary>شاركونا ما لديكم</summary>
+        <p class="fas-q" id="fasQ">اختاروا ما لديكم:</p>
+        <div class="fas-h" role="group" aria-labelledby="fasQ">${ASK_HAVE.map(h => `<button type="button" aria-pressed="false" data-have="${esc(h)}">${esc(h)}</button>`).join('')}</div>
+        <p class="fas-q">رسالتكم جاهزة، وتكملونها بعد فتحها:</p><p class="fas-m" id="fasM"></p>
+        <div class="fas-b">${ASK_TO.wa ? '<a data-fas="wa" target="_blank" rel="noopener">أرسلها بواتساب</a>' : ''}${ASK_TO.mail ? '<a data-fas="mail">أرسلها بالبريد</a>' : ''}<button type="button" data-fas="copy">انسخ الرسالة</button></div>
+        <p class="fas-n" id="fasN" role="status"></p>
+        ${ASK_TO.mail ? `<p>أرفقوا صور الوثائق بالرسالة. وإن لم يُفتح البريد، فانسخوا الرسالة وأرسلوها إلى:<br><bdi class="fas-to" dir="ltr">${esc(ASK_TO.mail)}</bdi></p>` : ''}
+        <p class="fas-w">غطّوا أرقام الهويات وبيانات الأحياء قبل الإرسال. ونراجع كل ما يصل قبل إضافته إلى الأطلس.</p>
+      </details></section>`;
+  }
+  const askMsg = (f, have) => ['السلام عليكم،', `لديّ معلومة عن أسرة «${f.n}» في أطلس الأنصار.`, 'ما ينقص توثيقها: ' + askNeeds(f).join(' '), have.length ? 'لدينا: ' + have.join('، ') + '.' : '', famURL(f), 'التفاصيل: '].filter(Boolean).join('\n');
+  function askBind(f) {
+    const a = $('#fshCard .fas8'); if (!a) return;
+    const have = () => [...a.querySelectorAll('[aria-pressed="true"]')].map(b => b.dataset.have);
+    const paint = () => {
+      const m = askMsg(f, have()), w = a.querySelector('[data-fas="wa"]'), l = a.querySelector('[data-fas="mail"]'); $('#fasM').textContent = m;
+      if (w) w.href = 'https://wa.me/' + ASK_TO.wa + '?text=' + encodeURIComponent(m);
+      if (l) l.href = 'mailto:' + ASK_TO.mail + '?subject=' + encodeURIComponent('معلومة عن أسرة ' + f.n) + '&body=' + encodeURIComponent(m.replace(/\n/g, '\r\n'));
+    };
+    paint();
+    a.addEventListener('click', e => {
+      const h = e.target.closest('[data-have]'), n = $('#fasN');
+      if (h) { h.setAttribute('aria-pressed', h.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); paint(); return; }
+      if (!e.target.closest('[data-fas="copy"]')) return;
+      const no = () => { n.textContent = 'تعذّر النسخ. حدّد الرسالة أعلاه وانسخها.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(askMsg(f, have())).then(() => { n.textContent = 'نُسخت الرسالة.'; }, no); else no();
+    });
   }
   function fshCard(fid) {
     const f = byId[fid]; if (!f) return;
@@ -3557,13 +3637,14 @@ function landHas(mask, x, y, dpr) {
       <div class="fk-share"><button type="button" id="fkShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>شاركها مع العائلة</button><button type="button" class="sec" id="fkCopy">انسخ الرابط</button></div>
       <p class="fk-note" id="fkNote" aria-live="polite"></p>
       ${famThread(f)}
+      ${famAsk(f)}
       <div class="fk-next">
         <button type="button" id="fkMap">رحلتها على الخريطة <span>افتح ‹</span></button>
         <button type="button" id="fkFull">الملف الكامل: النسب والمواضع والأعلام <span>افتح ‹</span></button>
         ${parent ? `<div class="fk-br"><h4>فرع من</h4><div class="li"><button type="button" data-fk="${esc(parent.id)}">${esc(parent.n)}</button></div></div>` : ''}
         ${kids.length || subsTxt.length ? `<div class="fk-br"><h4>فروعها (${AR(kids.length + subsTxt.length)})</h4><div class="li">${kids.map(k => `<button type="button" data-fk="${esc(k.id)}">${esc(k.n)}</button>`).join('')}${subsTxt.map(n => `<span>${esc(n)}</span>`).join('')}</div></div>` : ''}
       </div>`;
-    threadBind(f);
+    threadBind(f); askBind(f);
     $('#fshFind').hidden = true; $('#fshCard').hidden = false;
     stepsSync('card');
     $('#fshBody').scrollTop = 0;
@@ -3737,6 +3818,12 @@ function landHas(mask, x, y, dpr) {
     ['roots', 'الأصل في اليمن', 'L1 L2', 'sel'],
     ['all', 'الكل', D.layers.map(l => l.key).join(' '), 'sel'],
   ].map(([k, l, lay, r]) => `<button type="button" data-pre="${k}" data-lay="${lay}" data-route="${r}" aria-pressed="false">${l}</button>`).join('');
+  /* الزر المختار في وسط الصف. القياس بالمواضع لا بالشاشة، فلا تؤثر فيه حركة فتح اللوحة */
+  function preCenter8() {
+    const row = $('#lpre'), on = $('#lpre [aria-pressed="true"]'), first = row.firstElementChild;
+    if (!on || !row.clientWidth) return;
+    row.scrollLeft = (on.offsetLeft + on.offsetWidth / 2) - (first.offsetLeft + first.offsetWidth) + row.clientWidth / 2;
+  }
   function presetApply(k) {
     const b = $(`#lpre [data-pre="${k}"]`); if (!b) return;
     tlStop();
@@ -3745,6 +3832,17 @@ function landHas(mask, x, y, dpr) {
     $$('#srcmode button').forEach(x => x.classList.toggle('on', x.dataset.s === 'all'));
     LS3.route = b.dataset.route; $$('#routemode button').forEach(x => x.classList.toggle('on', x.dataset.r === LS3.route));
     resetView6(); drawLayerChips(); drawEraChips(); drawMaps();
+    preCenter8();
+  }
+  /* إذا تغيّر حجم الخريطة بعد رسمها (تدوير الجوال أو تبديل الوضع) أُعيد رسمها بحجمها الجديد */
+  if ('ResizeObserver' in window) {
+    const big = $('#bigSvg'); let was = '';
+    new ResizeObserver(() => {
+      const now = big.clientWidth + '×' + big.clientHeight;
+      if ($('#sheet').hidden || !big.clientWidth || now === was) return;
+      was = now; drawMaps();
+      preCenter8();
+    }).observe(big);
   }
   $('#lpre').addEventListener('click', e => { const b = e.target.closest('[data-pre]'); if (b) presetApply(b.dataset.pre); });
   const TERMS = {
@@ -3835,7 +3933,7 @@ function landHas(mask, x, y, dpr) {
     const W = {};
     const where = (id, label) => (W[id] = W[id] || { id: 'w:' + id, ty: 'where', label, cs: null, ks: null, hn: new Set() });
     /* الأماكن التاريخية في السجل (الطبقات القديمة) */
-    const HB = new Set(D.pts.filter(r => r.l === 'L1' || r.l === 'L4').map(r => akBase(r.pp || r.p)).filter(Boolean));
+    const HB = new Set(D.pts.filter(r => r.l === 'L1' || r.l === 'L4' || r.l === 'L5').map(r => akBase(r.pp || r.p)).filter(Boolean));
     ['الأوس', 'الخزرج'].forEach(t => {
       const e = { id: 't:' + t, ty: 'tribe', v: t, label: t };
       [t, t + 'ي', t + 'يون'].forEach(p => add(p, e));
@@ -3947,7 +4045,7 @@ function landHas(mask, x, y, dpr) {
     if (!P.w.length || P.tm === 'now') return [];
     const hn = new Set(P.w.flatMap(w => [...w.hn]));
     if (!hn.size) return [];
-    return D.pts.filter(r => (r.l === 'L1' || r.l === 'L4') && r.k !== 'fam' && hn.has(akBase(r.pp || r.p))).filter(r => {
+    return D.pts.filter(r => (r.l === 'L1' || r.l === 'L4' || r.l === 'L5') && r.k !== 'fam' && hn.has(akBase(r.pp || r.p))).filter(r => {
       const p = PEO[r.id];
       if (P.t.length && !(p && P.t.some(e => p.tribe === e.v))) return false;
       if (P.b.length && !(p && P.b.some(e => p.belly === e.v || p.bc === e.v))) return false;
@@ -4404,6 +4502,8 @@ function landHas(mask, x, y, dpr) {
       });
       if (s.ring) { const g = (el % 2.2) / 2.2; ctx.globalAlpha = (1 - g) * 0.8; ctx.strokeStyle = s.col; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(ox0, oy0, 8 + 34 * g, 0, 6.2832); ctx.stroke(); }
       glowAt(ox0, oy0, s.go === 'scatter' ? '#f0a078' : '#fff6df', 4, 1);
+      /* لا يُكتب اسم محطة فوق نقطة محطة أخرى */
+      P.forEach(p => placed.push([p.xy[0] - 4, p.xy[1] - 4, 8, 8]));
       ctx.globalAlpha = 1; ctx.font = '700 14px ThmDisplay, Reem Kufi, Amiri, sans-serif';
       storyLabel(s.med || 'المدينة', ox0, oy0, placed, '#e4bb62');
       ctx.font = '700 13px ThmDisplay, Reem Kufi, Amiri, sans-serif';
@@ -4709,23 +4809,23 @@ function landHas(mask, x, y, dpr) {
   });
   /* البند الثاني للخريطة: عجلة وسحب، وتلميح عند المرور، وأسماء العناقيد، وإخفاء فروع الطبقة */
   const LS8 = { br: new Set(), drag: null, moved: false, lastVB: null, baseVB: null };
-  function clusterName8(list) {
-    const c = {};
-    list.forEach(([p]) => { const n = nz(p.pp) || nz(p.p) || p.n; c[n] = (c[n] || 0) + 1; });
-    const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
-    return top ? (top[0].length > 22 ? top[0].slice(0, 21) + '…' : top[0]) : '';
+  function clusterName8(list, at = 1) {
+    const p = list[0][0], raw = nz(p.pp) || (p.l === 'L2' ? 'يثرب' : nz(p.p) || p.n);
+    let t = raw.split(/\s*[(·،؛:]/)[0].trim() || raw;
+    if (t.length > 22) t = t.slice(0, 21) + '…';
+    return at > 3 && t.length < 15 ? t + ' وما حولها' : t;
   }
   let PSORT8 = 'root', PLACE8 = null;
   function topCities8() {
     const m = {};
     D.pts.forEach(p => {
-      if (!p.pp || !(p.l === 'L6' || p.l === 'L4') || !LS.lay.has(p.l) || p.pp.includes('على مستوى الدولة')) return;
+      if (!p.pp || !(p.l === 'L6' || p.l === 'L4' || p.l === 'L5') || !LS.lay.has(p.l) || p.pp.includes('على مستوى الدولة')) return;
       (m[p.pp] = m[p.pp] || []).push(p);
     });
     return Object.entries(m).filter(([, l]) => l.length > 1).sort((a, b) => b[1].length - a[1].length).slice(0, 12);
   }
   function placeRecs8(name) {
-    return D.pts.filter(p => p.pp === name && (p.l === 'L6' || p.l === 'L4'));
+    return D.pts.filter(p => p.pp === name && (p.l === 'L6' || p.l === 'L4' || p.l === 'L5'));
   }
   function drawTopCities8() {
     const top = topCities8();
@@ -5000,7 +5100,7 @@ function landHas(mask, x, y, dpr) {
   });
   function spiderSVG8(k) {
     if (!SPIDER6 || !SPIDER6.on || LS5.clus) return '';
-    return '<g id="spider">' + SPIDER6.list.map(i => `<line x1="${SPIDER6.x}" y1="${SPIDER6.y}" x2="${D.pts[i].x}" y2="${D.pts[i].y2}" stroke="var(--muted)" stroke-width="${.7 * k}" opacity=".6"/>`).join('') + '</g>';
+    return '<g id="spider">' + SPIDER6.list.map(i => `<line x1="${SPIDER6.x}" y1="${SPIDER6.y}" x2="${D.pts[i].rx ?? D.pts[i].x}" y2="${D.pts[i].ry ?? D.pts[i].y2}" stroke="var(--muted)" stroke-width="${.7 * k}" opacity=".6"/>`).join('') + '</g>';
   }
   function markHot8() {
     HOTF = new Set();
@@ -5202,7 +5302,7 @@ function landHas(mask, x, y, dpr) {
       }
       return s;
     }
-    /* الفصل الثاني: حبيبات الحيّين تصير اسمًا واحدًا */
+    /* الفصل الثالث: حبيبات الحيّين تصير اسمًا واحدًا */
     function name() {
       const s = mk(), o = perm();
       const P = textPts('الأنصار', V.w * 0.94, Math.min(V.h * 0.62, V.w * 0.44), V.x + V.w / 2, V.y + V.h / 2, W >= 720 ? 3 : 2);
@@ -5243,7 +5343,7 @@ function landHas(mask, x, y, dpr) {
       s.labs.push({ t: 'المدينة المنورة', x: med[0], y: med[1], o: true, dy: 14 });
       return s;
     }
-    /* الفصل الرابع: العدد الذي ذكره خليفة، وحوله غبار يتساقط */
+    /* الفصل الخامس: العدد الذي ذكره خليفة، وحوله غبار يتساقط */
     function harra() {
       const s = mk(), o = perm(); let k = 0;
       const bh = Math.min(V.h * 0.6, V.w * 0.48), cy = V.y + V.h * 0.45;
@@ -5258,7 +5358,7 @@ function landHas(mask, x, y, dpr) {
     function today(F, gap, key) {
       const s = mk(), o = perm(); let k = 0;
       const bg = landBg(F, key); s.bg = bg.cv;
-      const recs = D.pts.filter(z => (z.l === 'L6' || z.l === 'L4') && z.x != null && z.y2 != null);
+      const recs = D.pts.filter(z => (z.l === 'L6' || z.l === 'L4' || z.l === 'L5') && z.x != null && z.y2 != null);
       const per = Math.max(1, Math.min(3, Math.floor(N * 0.55 / Math.max(1, recs.length))));
       recs.forEach(z => {
         const [x, y] = F.to({ x: z.x, y: z.y2 }), cl = z.root && z.root.clan, c = cl === 'الأوس' ? 0 : cl === 'الخزرج' ? 1 : 2;
@@ -5287,9 +5387,10 @@ function landHas(mask, x, y, dpr) {
       DLY = new Float32Array(N); SW = new Float32Array(N);
       for (let i = 0; i < N; i++) { DLY[i] = rnd(); SW[i] = (rnd() < .5 ? -1 : 1) * (0.25 + rnd() * 0.75); }
       const gap = wide ? 5 : 4;
-      const FA = frame(392, 52, 640, 290), FB = frame(92, 60, 650, 350), FC = frame(420, 110, 612, 350);
+      const FA = frame(392, 52, 640, 290), FB = frame(92, 60, 650, 350), FD = frame(455, 205, 565, 290);
       ST = [
         oasis(),
+        map(FD, gap, 0.6, [{ q: { x: 509.1, y: 265.9 }, lab: 'العقبة، منى', w: 1 }], null, 'D'),
         name(),
         map(FA, gap, 0.5, [
           { q: pt('حمص'), lab: 'حمص', w: 1 }, { q: pt('دمشق'), lab: 'دمشق', w: 1 }, { q: pt('الشام (حوران)'), lab: 'حوران', w: 0.7, dy: 10 },
@@ -5297,12 +5398,8 @@ function landHas(mask, x, y, dpr) {
         harra(),
         map(FB, gap, 0.42, [
           { q: pt('قرطبة'), lab: 'الأندلس', w: 3.2, dy: -14 }, { q: pt('إشبيلية'), lab: 'إشبيلية', w: 1.6, dy: 12 }, { q: pt('المغرب'), lab: 'المغرب', w: 1.4 },
-          { q: pt('مصر'), lab: 'مصر', w: 1 }, { q: pt('دمشق'), lab: 'الشام', w: 1 }, { q: pt('العراق'), lab: 'العراق', w: 1 }], null, 'B'),
-        map(FC, gap, 0.62, [
-          { q: pt('الأحساء'), lab: 'الأحساء', w: 1 }, { q: pt('جلاجل'), lab: 'جلاجل', w: 1, dy: -10 },
-          { q: pt('مسيد ود عيسى'), lab: 'كترانج', w: 1 }, { q: pt('المحلة'), lab: 'المخلاف السليماني', w: 1 },
-          { q: pt('ينبع البحر'), lab: 'ينبع · خطيب ينبع', w: 1, dy: 22 }, { q: pt('جرجا'), lab: 'جرجا · بيت القاضي', w: 1, dy: -16 },
-          { q: pt('فرشوط'), lab: 'فرشوط · القطري', w: 1, dy: 16 }, { q: pt('السلط ووادي السير'), lab: 'السلط · آل أمين', w: 1, dy: -8 }], 2, 'C'),
+          { q: pt('مصر'), lab: 'مصر', w: 1 }, { q: pt('دمشق'), lab: 'الشام', w: 1 }, { q: pt('العراق'), lab: 'العراق', w: 1 },
+          { q: pt('الأحساء'), lab: 'الأحساء', w: .5 }, { q: pt('مسيد ود عيسى'), lab: 'كترانج', w: .5 }, { q: pt('المحلة'), lab: 'المخلاف السليماني', w: .5 }], null, 'B'),
         today(FB, gap, 'B'),
       ];
       const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.75);
@@ -5330,9 +5427,16 @@ function landHas(mask, x, y, dpr) {
       s.labs.forEach(L => {
         const fs = L.c ? Math.max(14, Math.min(19, V.w / 36)) : (W >= 720 ? 13.5 : 12);
         ctx.font = `600 ${fs}px ${FONT}`;
-        const left = !L.c && L.x < V.x + V.w * 0.22;
-        ctx.textAlign = L.c ? 'center' : left ? 'left' : 'right';
-        const x = L.c ? L.x : left ? L.x + 9 : L.x - 9, y = L.y + (L.dy || 0);
+        if (!L.at) {
+          const w = ctx.measureText(L.t).width, dy = L.dy || 0, box = (x, y, al) => { const x0 = al === 'left' ? x : al === 'right' ? x - w : x - w / 2; return [x0 - 3, y - fs * .7, x0 + w + 3, y + fs * .7]; };
+          const near = L.x < V.x + V.w * 0.22, sides = near ? ['left', 'right'] : ['right', 'left'], c = [];
+          if (L.c) c.push([L.x, L.y + dy, 'center']); else [dy, 0, 14, -14, 26, -26].forEach(d => sides.forEach(al => c.push([al === 'left' ? L.x + 9 : L.x - 9, L.y + d, al])));
+          const used = s.labs.filter(q => q.at && q !== L).map(q => q.box), pts = s.labs.filter(q => !q.c && q !== L).map(q => [q.x - 4, q.y - 4, q.x + 4, q.y + 4]);
+          L.at = c.find(([x, y, al]) => { const b = box(x, y, al); return b[0] > 2 && b[2] < W - 2 && !hit8(b, used) && !hit8(b, pts); }) || c[0];
+          L.box = box(...L.at);
+        }
+        ctx.textAlign = L.at[2];
+        const x = L.at[0], y = L.at[1];
         ctx.globalAlpha = a;
         ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(4,10,8,.88)'; ctx.strokeText(L.t, x, y);
         ctx.fillStyle = L.o ? '#f1d48c' : L.c ? 'rgba(247,241,228,.8)' : '#e8f2ee'; ctx.fillText(L.t, x, y);

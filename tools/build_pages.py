@@ -74,7 +74,7 @@ def EVOf(bs):
     if 'وثيقة' in bs:
         return ('ev-doc', 'ثابتة بوثيقة', 'نسبها ثابت بوثيقة أسرية مؤرخة.')
     if re.search('مصدر مدوّن|مصادر قديمة', bs):
-        return ('ev-book', 'مذكورة في كتاب', 'نسبها مذكور في مصدر مدوّن.')
+        return ('ev-book', 'ثابتة بمصدر مدوّن', 'نسبها ثابت بمصدر مدوّن.')
     if 'رواية الأسرة' in bs:
         return ('ev-oral', 'بحسب رواية الأسرة', 'تذكر الأسرة جدًّا مسمّى من الأنصار، ونسبها قائم على روايتها.')
     if 'فرع من' in bs:
@@ -98,7 +98,7 @@ def EVF(f, fams):
     c = EVOf(m['bs'])[0]
     if c == 'ev-oral':
         return (v[0], 'فرع من أسرة على روايتها', f'هي فرع من «{m["n"]}»، ونسب الأسرة الأم قائم على روايتها.')
-    by = 'ثابت بوثيقة أسرية مؤرخة' if c == 'ev-doc' else 'مذكور في مصدر مدوّن'
+    by = 'ثابت بوثيقة أسرية مؤرخة' if c == 'ev-doc' else 'ثابت بمصدر مدوّن'
     return (v[0], 'فرع من أسرة موثّقة', f'هي فرع من «{m["n"]}»، ونسب الأسرة الأم {by}.')
 
 
@@ -506,7 +506,7 @@ def index_page(ctx):
 <h1>أسر الأنصار</h1>
 <p>{AR(total)} أسرة في الأطلس، مرتبة حسب القبيلة ثم البطن. لكل أسرة صفحة فيها نسبها ومواضعها ودليل نسبها.</p>
 <label class="find"><span class="sr">ابحث عن أسرة</span><input id="ff" type="search" placeholder="ابحث باسم الأسرة أو الموضع" autocomplete="off"></label>
-<p class="legend"><span><i class="evb ev-doc"></i>ثابتة بوثيقة</span><span><i class="evb ev-book"></i>مذكورة في كتاب</span><span><i class="evb ev-oral"></i>رواية أو فرع</span></p>
+<p class="legend"><span><i class="evb ev-doc"></i>ثابتة بوثيقة</span><span><i class="evb ev-book"></i>ثابتة بمصدر مدوّن</span><span><i class="evb ev-oral"></i>رواية أو فرع</span></p>
 </section>
 {''.join(blocks)}
 <p class="none" id="fnone" hidden>لا أسرة بهذا الاسم في الأطلس بعد. جرّب <a href="/#ask">اسأل الأطلس</a>.</p>
