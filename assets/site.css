@@ -1120,10 +1120,10 @@ body.in-salt .minimap { opacity: 0; pointer-events: none; }
 .door small { font: 500 13px/1 var(--f-body); color: #9fe0cf; white-space: nowrap; }
 .door:hover { border-color: #5fd3b8; transform: translateY(-1px); }
 .door:focus-visible { outline: 2px solid #e4bb62; outline-offset: 3px; }
-.door.main { background: #5fd3b8; border-color: #5fd3b8; color: #06231c; }
-.door.main i { background: rgba(6,35,28,.12); color: #06231c; }
-.door.main small { color: #0d3d32; background: rgba(6,35,28,.1); padding: 5px 9px; border-radius: 99px; }
-.door.main:hover { filter: brightness(1.06); }
+.door.main { background: linear-gradient(105deg, #0d3b31, #17685a); border-color: rgba(228,187,98,.62); color: #fff; box-shadow: 0 10px 28px -12px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.1); }
+.door.main i { background: #e4bb62; color: #10231d; }
+.door.main small { color: #f1d798; background: rgba(228,187,98,.14); padding: 5px 9px; border-radius: 99px; }
+.door.main:hover { border-color: #e4bb62; filter: brightness(1.08); }
 @media (max-width: 719px) {
   .doors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .door { padding: 9px 10px; border-radius: 16px; gap: 8px; min-height: 44px; }
@@ -1135,8 +1135,7 @@ body.in-salt .minimap { opacity: 0; pointer-events: none; }
   .door small { margin-inline-start: auto; }
   .door:not(.main) small { font-size: 12.5px; }
 }
-@media (max-width: 359px) { .door:not(.main) small { display: none; } }
-.doors.ret .door[data-door="fams"] { order: -1; }
+@media (max-width: 366px) { .door:not(.main) small { display: none; } }
 @media (prefers-reduced-motion: reduce) { .hero-q, .doors, .door { animation: none; transition: none; } }
 
 /* ===== القصة على الخريطة المضيئة: سبع محطات ===== */
