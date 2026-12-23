@@ -589,10 +589,6 @@ p.mini, .note { color: var(--muted); font-size: 15px; line-height: 1.7; margin: 
 .cg .gg-h { touch-action: manipulation; }
 /* ===== الأسر داخل الخريطة: بطاقات مرتبطة بالخريطة الشاملة ===== */
 .fam-dock { padding: 6px max(16px, env(safe-area-inset-left, 0px)) 8px; border-top: 1px solid var(--line); }
-.fam-dock .fd-head { margin-bottom: 4px; }
-.fam-dock .fd-t { font-size: 15px; font-weight: 600; }
-.fam-dock .stage { height: 250px; margin-top: 4px; }
-.fam-dock .counter { font-size: 13.5px; }
 /* ===== الافتتاحية: الأسئلة الثلاثة والحديث قبل القصة ===== */
 .op-intro { display: grid; gap: 14px; padding: 8px 0 22px; }
 .op-it { font-size: clamp(22px, 3vw, 30px); line-height: 1.35; }
@@ -1419,8 +1415,8 @@ html[data-wait]::after { content: attr(data-wait); position: fixed; z-index: 999
 .az-rest { margin-top: 12px; color: var(--muted); font-size: 15px; }
 .az-rest summary { cursor: pointer; min-height: 32px; }
 .az-rest .li { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.az-rest .li button { min-height: 40px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; }
-.az-rest .li button:hover { border-color: var(--accent); color: var(--accent); }
+.az-rest .li button, .azp-b .li button { min-height: 40px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; }
+.az-rest .li button:hover, .azp-b .li button:hover { border-color: var(--accent); color: var(--accent); }
 
 /* ===== حقول الكتابة على الجوال بمقاس 16، فلا يكبّر المتصفح الصفحة عند الكتابة ===== */
 @media (max-width: 719px) { input[type], select { font-size: 16px !important; } }
@@ -1562,7 +1558,10 @@ body[data-room="tree"] .wrap > [data-room]:not([data-room="tree"]), body[data-ro
 .tbars.few { display: block; height: auto; }
 .tbars.few p { margin: 2px 0 4px; font-size: 14px; color: var(--muted); }
 /* قبل اختيار مدينة لا شيء تحت الخريطة، فتأخذ المساحة كلها */
-#sheet .panel.lone { height: auto; max-height: min(92vh, 900px); grid-template-rows: auto minmax(200px, min(calc(92vh - 150px), 700px, 112vw)) auto; }
+@media (min-width: 900px) { #sheet .panel:not([data-mode="layers"]) { --mh: clamp(260px, 58vh, 620px); } }
+#bigSvg:focus:not(:focus-visible) { outline: none; }
+#bigSvg:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#sheet .panel.lone { grid-template-rows: auto minmax(0, 1fr) auto; }
 .sheet #mapleg { display: contents; }
 .orb-nm { fill: var(--ink); font-family: var(--f-body); font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; pointer-events: none; }
 .orb-nm.on { fill: var(--accent); }
@@ -1579,3 +1578,22 @@ body[data-room="tree"] .wrap > [data-room]:not([data-room="tree"]), body[data-ro
 .addf small { color: var(--muted); font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
 .mtip b, .mtip small { display: block; }
 .mtip small { color: var(--muted); font-size: 13px; margin-top: 2px; }
+/* أسر الموضع تحت الخريطة: قائمة، والمضغوطة تُظهر موطنها وزر بطاقتها */
+.fam-dock .fd-t { margin: 6px 0 10px; font-size: 14.5px; font-weight: 400; line-height: 1.6; }
+.fam-dock .fd-t b { color: var(--ink); font: 700 18px var(--f-display); }
+.famlist { display: grid; gap: 8px; }
+.mf { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
+.mf.on { border-color: var(--accent); }
+.mf-b { display: grid; gap: 2px; width: 100%; min-height: 56px; padding: 10px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.mf-b b { font: 700 16px/1.6 var(--f-display); }
+.mf-b small { color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+.mf-b:hover b { color: var(--accent); }
+.mf-b:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 16px; }
+.mf-x { padding: 0 14px 14px; }
+.mf-x p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.8; }
+.mf-go { min-height: 44px; padding: 6px 20px; border: 0; border-radius: 99px; background: var(--btn); color: #fff; font: 700 15px var(--f-body); cursor: pointer; }
+@media (min-width: 900px) { .famlist { grid-template-columns: 1fr 1fr; align-items: start; } }
+/* البطون */
+.az-def { margin: 0 0 12px; font-size: 15px; line-height: 1.8; color: var(--muted); }
+.az-def b { color: var(--ink); }
+.azp-b .li { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
