@@ -47,6 +47,7 @@ small { font-size: 13.5px; }
 .bar-in { max-width: 1120px; margin: 0 auto; display: flex; gap: 10px; align-items: center; }
 .brand { font-family: var(--f-display); font-size: 20px; font-weight: 700; white-space: nowrap; }
 .brand span { color: var(--accent); }
+a.brand { color: inherit; text-decoration: none; }
 .search { position: relative; flex: 1; min-width: 0; }
 .search input { width: 100%; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 38px 8px 14px; font: inherit; color: var(--ink); }
 .search svg { position: absolute; right: 12px; top: 50%; translate: 0 -50%; width: 16px; height: 16px; color: var(--muted); }
@@ -193,7 +194,7 @@ footer { color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--lin
 
 .border { fill: none; stroke: var(--line); stroke-linejoin: round; }
 .gl { font-weight: 700; opacity: .75; }
-.mtip { position: absolute; z-index: 6; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 13.5px; box-shadow: var(--shadow); max-width: 280px; }
+.mtip { position: absolute; z-index: 6; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 13.5px; box-shadow: var(--shadow); max-width: min(280px, calc(100vw - 16px)); }
 .brs { display: grid; gap: 6px; font-size: 14px; }
 .brs summary { cursor: pointer; color: var(--muted); }
 .brs summary i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-inline-end: 6px; vertical-align: -1px; }
@@ -1566,3 +1567,15 @@ body[data-room="tree"] .wrap > [data-room]:not([data-room="tree"]), body[data-ro
 .orb-nm { fill: var(--ink); font-family: var(--f-body); font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; pointer-events: none; }
 .orb-nm.on { fill: var(--accent); }
 .orb-ln { stroke: var(--muted); stroke-width: 1.5; opacity: .7; fill: none; }
+
+/* شارات النسب: الشارة الطويلة تلتفّ داخل حدّها ولا تنقسم على سطرين */
+#pdBody span.chipb { display: inline-block; max-width: 100%; border-radius: 18px; margin-block: 3px; }
+/* إرشاد لوحة المفاتيح لا يعني من يلمس الشاشة */
+@media (hover: none) { .cmdk-foot { display: none; } }
+/* لمن لم يجد أسرته */
+.addf { margin: 10px 0 4px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; display: grid; gap: 10px; justify-items: start; }
+.addf b { font-size: 16px; }
+.addf a { display: inline-flex; align-items: center; min-height: 46px; padding: 6px 20px; border-radius: 99px; background: var(--btn); color: #fff; font: 700 15px var(--f-body); text-decoration: none; }
+.addf small { color: var(--muted); font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
+.mtip b, .mtip small { display: block; }
+.mtip small { color: var(--muted); font-size: 13px; margin-top: 2px; }
