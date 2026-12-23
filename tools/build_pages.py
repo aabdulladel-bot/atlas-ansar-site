@@ -89,6 +89,8 @@ def EVOf(bs):
 def EVF(f, fams):
     """الفرع يتبع دليل أسرته الأم، فيُقال على ماذا تقوم (كما في app.js)."""
     v = EVOf(f['bs'])
+    if v[0] == 'ev-book' and f.get('dis'):
+        return (v[0], 'مذكورة في مصدر مدوّن، واختُلف في نسبها', 'نسبها مذكور في مصدر مدوّن.')
     if 'فرع من' not in (f['bs'] or ''):
         return v
     m, seen = f, set()
