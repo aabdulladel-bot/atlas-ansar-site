@@ -24,7 +24,7 @@ import shutil
 import sys
 import urllib.parse
 
-from bellies import BELLY, K, SKIP_MEN
+from bellies import BELLY, K
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = 'https://alansar-atlas.com'
@@ -603,7 +603,7 @@ def bel_men(b, ctx):
     seen, out = set(), []
     for p in ctx['bel_men'].get(b, []):
         nm = man_name(p)
-        if p['item'] in SKIP_MEN or nm in seen:
+        if nm in seen:
             continue
         seen.add(nm)
         out.append((nm, p['cat']))
@@ -706,7 +706,7 @@ def belly_page(b, ctx):
     if B['nasab'] or B['home']:
         rows = []
         if B['nasab']:
-            s = uniq([src_of(T['rec'][i])[1] for i in B['nasab'][1]])
+            s = uniq([src_of(T['rec'][i])[1] if i in T['rec'] else i for i in B['nasab'][1]])
             rows.append('<div><dt>النسب</dt><dd>' + esc(B['nasab'][0]) + (f'<br><small>{esc(B["nasab_note"])}</small>' if B.get('nasab_note') else '')
                         + f'<br><small>{esc(" · ".join(s))}</small></dd></div>')
         if B['home']:
