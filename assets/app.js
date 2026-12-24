@@ -39,6 +39,7 @@ function landHas(mask, x, y, dpr) {
     'سجل': ['سجل واحد', 'سجلّان', 'سجلّين', 'سجلات', 'سجلًّا'], 'شخص': ['شخص واحد', 'شخصان', 'شخصين', 'أشخاص', 'شخصًا'], 'بطن': ['بطن واحد', 'بطنان', 'بطنين', 'بطون', 'بطنًا'], 'فرع': ['فرع واحد', 'فرعان', 'فرعين', 'فروع', 'فرعًا']
   };
   const CNT = (n, w, gen) => { const F = CNTW[w], m = n % 100; return n === 0 ? 'لا ' + F[3] : n === 1 ? F[0] : n === 2 ? F[gen ? 2 : 1] : `${Number(n).toLocaleString('en-US')} ${m >= 3 && m <= 10 ? F[3] : m >= 11 ? F[4] : w}`; };
+  const PPL = n => (n === 1 ? 'واحد' : n === 2 ? 'اثنان' : Number(n).toLocaleString('en-US')) + ' من الصحابة والأعلام';
   /* لمن بحث عن أسرته ولم يجدها: رسالة جاهزة إلى بريد الأطلس */
   const ADD_TO = 'info@alansar-atlas.com';
   const addFamHTML = q => {
@@ -828,7 +829,7 @@ function landHas(mask, x, y, dpr) {
     const roots = D.fams.filter(f => !f.par);
     const rootOpen = !!TR.q || !!GF.g || TR.open.has('root');
     const allCount = roots.reduce((n, f) => n + 1 + countDesc(f.id), 0);
-    let html = `<div class="tgp tg-root"><button class="tg tgl" type="button" data-tg="root" aria-expanded="${rootOpen}">${rootOpen ? 'إخفاء' : 'عرض'}</button><b>الأنصار</b> <span>${CNT(roots.length, 'أسرة')} جذر · ${CNT(allCount, 'أسرة')} في المجموع</span></div>`;
+    let html = `<div class="tgp tg-root"><button class="tg tgl" type="button" data-tg="root" aria-expanded="${rootOpen}">${rootOpen ? 'إخفاء' : 'عرض'}</button><b>الأنصار</b> <span>${CNT(roots.length, 'أسرة')} رئيسة · ${CNT(allCount, 'أسرة')} في المجموع</span></div>`;
     let shown = 0;
     if (rootOpen) {
       const rk = t => { const i = TRIBE_RANK8.indexOf(t); return i < 0 ? 9 : i; };
@@ -837,7 +838,7 @@ function landHas(mask, x, y, dpr) {
         if (GF.g && GF.g.split(' · ')[0] !== t) return;
         const tf = roots.filter(f => tribeOfF(f) === t);
         const tOpen = !!TR.q || !!GF.g || TR.open.has('t:' + t);
-        html += `<div class="tgp tg-tribe"><button class="tg tgl" type="button" data-tg="t:${esc(t)}" aria-expanded="${tOpen}">${tOpen ? 'إخفاء' : 'عرض'}</button><b>${esc(t)}</b> <span>${CNT(tf.length, 'أسرة')} جذر</span></div>`;
+        html += `<div class="tgp tg-tribe"><button class="tg tgl" type="button" data-tg="t:${esc(t)}" aria-expanded="${tOpen}">${tOpen ? 'إخفاء' : 'عرض'}</button><b>${esc(t)}</b> <span>${CNT(tf.length, 'أسرة')} رئيسة</span></div>`;
         if (!tOpen) return;
         const groups = {};
         tf.forEach(f => { const k = TR.mode === 'root' ? rootKey(f) : gkey(f); (groups[k] = groups[k] || []).push(f); });
@@ -848,7 +849,7 @@ function landHas(mask, x, y, dpr) {
           const open = !!TR.q || TR.open.has('g:' + k);
           const count = list.reduce((n, f) => n + 1 + countDesc(f.id), 0);
           shown += count;
-          html += `<div class="tgp tg-group"><button class="tg tgl" type="button" data-tg="g:${esc(k)}" aria-expanded="${open}">${open ? 'إخفاء النتائج' : 'عرض النتائج'}</button>${TR.mode === 'root' ? (PID_BY_NAME[k] ? '⚑ ' : '') + '<small>الجد الصحابي</small> ' : ''}${esc(k)} <span>${CNT(list.length, 'أسرة')} جذر · ${CNT(count, 'أسرة')} في المجموع</span></div>`;
+          html += `<div class="tgp tg-group"><button class="tg tgl" type="button" data-tg="g:${esc(k)}" aria-expanded="${open}">${open ? 'إخفاء النتائج' : 'عرض النتائج'}</button>${TR.mode === 'root' ? (PID_BY_NAME[k] ? '⚑ ' : '') + '<small>الجد الصحابي</small> ' : ''}${esc(k)} <span>${CNT(list.length, 'أسرة')} رئيسة · ${CNT(count, 'أسرة')} في المجموع</span></div>`;
           if (open) html += list.map(f => treeNode(f, 0)).join('');
         });
       });
@@ -857,7 +858,7 @@ function landHas(mask, x, y, dpr) {
     $('#treeNote').textContent = `${rootOpen ? shown : allCount} أسرة تظهر من أصل ${D.fams.length}${TR.mode === 'root' ? ` · ${D.fams.filter(f => f.c).length} أسرة لها جد صحابي مسمّى` : ''} · الألوان تدل على ثبوت النسب كما في البطاقات`;
   }
   function countDesc(id) { return (kidsOf[id] || []).reduce((n, c) => n + 1 + countDesc(c), 0); }
-  $('#treeBasis').innerHTML = '<option value="">كل درجات الثبوت</option>' + [...new Set(D.fams.map(f => f.bs).filter(Boolean))].sort().map(b => `<option value="${esc(b)}">${esc(BSN(b))}</option>`).join('');
+  $('#treeBasis').innerHTML = '<option value="">كل أنواع الدليل</option>' + [...new Set(D.fams.map(f => f.bs).filter(Boolean))].sort().map(b => `<option value="${esc(b)}">${esc(BSN(b))}</option>`).join('');
   $('#treeBasis').addEventListener('change', e => { TR.bs = e.target.value; drawTree(); });
   $('#treeQ').addEventListener('input', e => { TR.q = norm(e.target.value.trim()); drawTree(); });
   $('#treeOpen').addEventListener('click', () => { TR.open.add('root'); D.fams.forEach(f => TR.open.add('t:' + tribeOfF(f))); D.fams.forEach(f => { if (kidsOf[f.id]) TR.open.add(f.id); }); D.fams.forEach(f => TR.open.add('g:' + gkey(f))); drawTree(); });
@@ -897,7 +898,7 @@ function landHas(mask, x, y, dpr) {
   const AQ2_8 = new Set(["U0232", "U0200", "U0233", "U0324", "U0198", "U0223", "U0152", "U0903", "U0902", "U0153", "U0901", "U0292", "U0239", "U0253", "U0184", "U0181", "U0183", "U0270", "U0069", "U0322", "U0171", "U0168", "U0220", "U0173", "U0172", "U0138", "U0313", "U0333", "U0332", "U0140", "U0314", "U0265", "U0334", "U0139", "U0339", "U0315", "U0341", "U0273", "U0143", "U0267", "U0134", "c:جابر بن عبد الله بن عمرو بن حرام", "U0136", "U0133", "U0330", "U0342", "U0164", "U0117", "U0905", "U0255", "U0186", "U0271"]);
   /* شهود العقبة الأولى (الاثنا عشر، بيعة النساء) كما في الطبقات الكبرى لابن سعد؛ الموجود منهم في الموسوعة */
   const AQ1_8 = new Set(['U0135', 'U0164', 'U0173', 'U0200', 'U0220', 'U0315', 'U0117', 'U0901', 'U0902', 'U0903', 'U0223', 'U0905']);
-  const TRN8 = { kh: 'الخزرج', aw: 'الأوس', unk: 'قبيلة غير مذكورة في السجل', ally: 'حليف' };
+  const TRN8 = { kh: 'الخزرج', aw: 'الأوس', unk: 'قبيلته لم تُذكر', ally: 'حليف' };
   const EVL8 = { b: 'شهد بدرًا', a2: 'شهد العقبة الثانية', a1: 'شهد العقبة الأولى', gen: 'شهد العقبة (دون تعيين)', none: '' };
   function pInfo8(id) {
     const p = D.people[id]; if (!p) return null;
@@ -940,9 +941,9 @@ function landHas(mask, x, y, dpr) {
         <div>القبيلة: ${p.tribe ? esc(p.tribe) : /^(حليف|مولى)/.test(p.tribe_src || '') ? esc(p.tribe_src) : '<small>لم يُذكر في المصادر بعد</small>'}${p.tribe_src && (p.tribe || !/^(حليف|مولى)/.test(p.tribe_src)) ? ` <small>— ${esc(p.tribe_src)}</small>` : ''}</div>
         <div>البطن: ${p.belly ? esc(p.belly) : '<small>لم يُذكر في المصادر بعد</small>'}${p.belly_src ? ` <small>— ${esc(p.belly_src)}</small>` : ''}</div>
         ${p.src ? `<div><small>${esc(p.src)}</small></div>` : ''}${p.desc_gap ? `<div><small>من ذرية ${esc(PEO[p.father] ? PEO[p.father].name.split(' (')[0] : '')} (لا ابنه مباشرة)</small></div>` : ''}</div>
-      <div class="pd-sec"><h4>آباؤه في السجل</h4>${ups.length ? `<div class="li">${ups.map(pBtn).join('<span class="muted">←</span>')}</div>` : '<small>لا أب له في السجل</small>'}</div>
-      <div class="pd-sec"><h4>أبناؤه${kids.length ? ` (${kids.length})` : ''}</h4>${kids.length ? `<div class="li">${kids.map(pBtn).join('')}</div>` : '<small>لا أبناء له في السجل</small>'}</div>
-      <div class="pd-sec"><h4>أحفاده</h4>${grand.length ? `<div class="li">${grand.map(pBtn).join('')}</div>` : '<small>لا أحفاد له في السجل</small>'}</div>
+      <div class="pd-sec"><h4>آباؤه</h4>${ups.length ? `<div class="li">${ups.map(pBtn).join('<span class="muted">←</span>')}</div>` : '<small>لم يُذكر أبوه في الأطلس</small>'}</div>
+      <div class="pd-sec"><h4>أبناؤه${kids.length ? ` (${kids.length})` : ''}</h4>${kids.length ? `<div class="li">${kids.map(pBtn).join('')}</div>` : '<small>لم يُذكر له أبناء في الأطلس</small>'}</div>
+      <div class="pd-sec"><h4>أحفاده</h4>${grand.length ? `<div class="li">${grand.map(pBtn).join('')}</div>` : '<small>لم يُذكر له أحفاد في الأطلس</small>'}</div>
       ${desc.length ? `<div class="pd-sec"><h4>ذريته في المصادر (${desc.length})</h4><div class="li">${desc.map(u => `<span>${esc(pname(u))}</span>`).join('')}</div></div>` : ''}
       ${fams.length ? `<div class="pd-sec"><h4>الأسر المنتسبة إليه اليوم</h4><div class="li">${fams.map(id => `<button type="button" data-fam="${esc(id)}">${esc(byId[id].n)}</button>`).join('')}</div></div>` : ''}
       ${recs.length ? `<div class="pd-sec"><h4>سجلاته في المكتبة</h4><div class="li">${recs.map(u => { const r = ALLREC[u]; return `<button type="button" data-rid="${esc(u)}">${esc((r && r.n) || u)}${r && r.l ? ` <small>· ${esc(LNAME[r.l] || '')}</small>` : ''}</button>`; }).join('')}</div></div>` : ''}`;
@@ -960,8 +961,8 @@ function landHas(mask, x, y, dpr) {
     const kids = D.fams.filter(x => x.par === fid);
     const parent = f.par ? byId[f.par] : null;
     const sec = (h, body) => body ? `<div class="pd-sec"><h4>${h}</h4>${body}</div>` : '';
-    const chips = `<div class="pd-sec">${f.t ? `<span class="chipb" style="border-color:${TRIBE_C8(f.t)}">${esc(f.t)}</span> ` : ''}${f.b ? `<span class="chipb">${esc(f.b)}${f.sub ? ' › ' + esc(f.sub) : ''}</span> ` : '<span class="chipb nob">البطن: غير منسوب في السجل</span> '}${f.c ? `<span class="chipb">الجدّ المذكور: ${esc(f.c)}</span>` : ''}</div>`;
-    const basis = `<p>${esc(bsTxt(f) || 'لم يُذكر نوع الثبوت')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<p><small>المصدر: كتاب «تاريخ قبائل الأنصار في سائر البلدان والأقطار»، السطر ${esc(String(f.ln))} من نسخته الرقمية.</small></p>` : ''}${f.bn ? `<p><small>${esc(f.bn)}</small></p>` : ''}${f.dis ? '<p><small>اختُلف في نسبها بين المصادر.</small></p>' : ''}${f.via ? `<p><small>تُنقل عبر: ${esc(f.via)}</small></p>` : ''}${f.subs && f.subs.length ? `<p><small>من بيوتها: ${esc(f.subs.join('، '))}</small></p>` : ''}`;
+    const chips = `<div class="pd-sec">${f.t ? `<span class="chipb" style="border-color:${TRIBE_C8(f.t)}">${esc(f.t)}</span> ` : ''}${f.b ? `<span class="chipb">${esc(f.b)}${f.sub ? ' › ' + esc(f.sub) : ''}</span> ` : '<span class="chipb nob">البطن لم يُذكر</span> '}${f.c ? `<span class="chipb">الجدّ المذكور: ${esc(f.c)}</span>` : ''}</div>`;
+    const basis = `<p>${esc(bsTxt(f) || 'لم يُذكر دليل النسب')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<p><small>المصدر: كتاب «تاريخ قبائل الأنصار في سائر البلدان والأقطار»، السطر ${esc(String(f.ln))} من نسخته الرقمية.</small></p>` : ''}${f.bn ? `<p><small>${esc(f.bn)}</small></p>` : ''}${f.dis ? '<p><small>اختُلف في نسبها بين المصادر.</small></p>' : ''}${f.via ? `<p><small>تُنقل عبر: ${esc(f.via)}</small></p>` : ''}${f.subs && f.subs.length ? `<p><small>من بيوتها: ${esc(f.subs.join('، '))}</small></p>` : ''}`;
     const places = (f.s || []).map(x => `<li>${esc(x.p || '')}${x.c ? '، ' + esc(x.c) : ''}${x.k ? ` <small>· ${esc(x.k)}</small>` : ''}</li>`).join('');
     beginLayer(f.n);
     $('#pdBody').innerHTML = chips +
@@ -970,7 +971,7 @@ function landHas(mask, x, y, dpr) {
       sec('فروعها', kids.length ? `<div class="li">${kids.map(k => `<button type="button" data-fam="${esc(k.id)}">${esc(k.n)}</button>`).join('')}</div>` : '') +
       sec('مواضعها', places ? `<ul class="famplaces">${places}</ul>` : '') +
       actsHTML(f.id) +
-      sec(`الأعلام المنسوبون إليها (${people.length})`, people.length ? `<div class="li">${people.map(pBtn).join('')}</div>` : '<small>لا أعلام منسوبون إليها في السجل</small>') +
+      sec(`الأعلام المنسوبون إليها (${people.length})`, people.length ? `<div class="li">${people.map(pBtn).join('')}</div>` : '<small>لم يُذكر لها أعلام في الأطلس</small>') +
       `<div class="pd-sec"><div class="li"><button type="button" class="pri" data-fmap="${esc(fid)}">أرِها على الخريطة والقائمة</button></div></div>`;
     showLayer();
   }
@@ -1029,7 +1030,7 @@ function landHas(mask, x, y, dpr) {
         .sort((a, b) => (b[1].kids.length + b[1].desc.length + famIdsOf(b[1]).length) - (a[1].kids.length + a[1].desc.length + famIdsOf(a[1]).length) || a[1].name.localeCompare(b[1].name, 'ar'));
       n = L.length;
       const pH = ([id, p]) => {
-        const c = [p.kids.length ? `أبناء ${p.kids.length}` : '', p.desc.length ? `ذرية ${p.desc.length}` : '', famIdsOf(p).length ? `أسر ${famIdsOf(p).length}` : ''].filter(Boolean).join(' · ') || 'بلا ذرية في السجل';
+        const c = [p.kids.length ? `أبناء ${p.kids.length}` : '', p.desc.length ? `ذرية ${p.desc.length}` : '', famIdsOf(p).length ? `أسر ${famIdsOf(p).length}` : ''].filter(Boolean).join(' · ') || 'لم تُذكر ذريته';
         return `<button class="ec" type="button" data-pp="${esc(id)}" style="--c:${(pInfo8(id) || {}).col || 'var(--line)'}"><span class="et">${esc(p.name.split(' (')[0])}</span><span class="em">${esc(CATL[p.cat] || '')} · ${esc(p.tribe || 'قبيلة غير مذكورة')}</span><span class="en">${esc(c)}</span></button>`;
       };
       html = ENC.cat === 'all' ? encGroups(L, pH) : L.map(pH).join('');
@@ -1041,11 +1042,11 @@ function landHas(mask, x, y, dpr) {
       const G = D.groups.filter(g => (ENC.tribe === 'all' || (ENC.tribe === '?' ? g.t === 'غير مذكور' : g.t === ENC.tribe))
         && (!q || norm(g.b || g.t).includes(q)));
       n = G.length;
-      html = G.map(g => { const bs = bellyPeople4(g.t, g.b); const badr = bs.filter(([, x]) => x.cat === 'badr').length; return `<button class="ec" type="button" data-gk="${esc(gkey({ t: g.t, b: g.b }))}"><span class="et">${esc(g.b || 'بلا بطن مسمّى')}</span><span class="em">${esc(g.t)}</span><span class="en">${[bs.length ? `${bs.length} من الصحابة والأعلام` : '', badr ? `${badr} من أهل بدر` : '', `${CNT(g.n, 'أسرة')}`].filter(Boolean).join(' · ')}</span></button>`; }).join('');
+      html = G.map(g => { const bs = bellyPeople4(g.t, g.b); const badr = bs.filter(([, x]) => x.cat === 'badr').length; return `<button class="ec" type="button" data-gk="${esc(gkey({ t: g.t, b: g.b }))}"><span class="et">${esc(g.b || 'بلا بطن مسمّى')}</span><span class="em">${esc(g.t)}</span><span class="en">${[bs.length ? `${PPL(bs.length)}` : '', badr ? `${badr} من أهل بدر` : '', `${CNT(g.n, 'أسرة')}`].filter(Boolean).join(' · ')}</span></button>`; }).join('');
     } else if (ENC.sec === 'families') {
       const Fs = famSort8(D.fams.filter(f => (ENC.tribe === 'all' || (ENC.tribe === '?' ? !f.t : f.t === ENC.tribe)) && (!q || norm(f.n).includes(q))));
       n = Fs.length;
-      html = degLegend8() + Fs.map(f => `<button class="ec" type="button" data-fid="${esc(f.id)}"><i class="deg" style="--dc:${esc(degColor8(f))}" title="${esc(bsTxt(f) || 'لم تُعرف درجة الإثبات')}"></i><span class="et">${esc(f.n)}</span><span class="em">${f.pa ? 'فرع من ' + esc(f.pa) : esc(f.t || 'قبيلة غير مذكورة')}</span><span class="en">${esc([famKidsLine4(f), f.c ? 'الجد: ' + f.c.split(' ').slice(0, 4).join(' ') : ''].filter(Boolean).join(' · '))}</span></button>`).join('');
+      html = degLegend8() + Fs.map(f => `<button class="ec" type="button" data-fid="${esc(f.id)}"><i class="deg" style="--dc:${esc(degColor8(f))}" title="${esc(bsTxt(f) || 'لم يُذكر دليل النسب')}"></i><span class="et">${esc(f.n)}</span><span class="em">${f.pa ? 'فرع من ' + esc(f.pa) : esc(f.t || 'قبيلة غير مذكورة')}</span><span class="en">${esc([famKidsLine4(f), f.c ? 'الجد: ' + f.c.split(' ').slice(0, 4).join(' ') : ''].filter(Boolean).join(' · '))}</span></button>`).join('');
     } else if (ENC.sec === 'acts') {
       const rows = Object.entries(D.acts || {}).flatMap(([fid, L]) => L.map(a => Object.assign({ fid, fn: (byId[fid] || {}).n || fid }, a)))
         .filter(a => !q || norm(a.t).includes(q) || norm(a.fn).includes(q));
@@ -1615,7 +1616,7 @@ function landHas(mask, x, y, dpr) {
   }
   function sub4(n) {
     if (n.kind === 'person') { const p = PEO[n.pid]; return [CATL[p.cat] || '', p.kids.length ? `أبناء ${p.kids.length}` : '', p.desc.length ? `ذرية ${p.desc.length}` : '', famIdsOf(p).length ? `أسر ${famIdsOf(p).length}` : ''].filter(Boolean).join(' · '); }
-    if (n.kind === 'tribe' || n.kind === 'belly' || n.kind === 'root') return [n.nPers ? `${n.nPers} من الصحابة والأعلام` : '', n.nBadr ? `★${n.nBadr} من أهل بدر` : '', n.nFam ? `${CNT(n.nFam, 'أسرة')}` : ''].filter(Boolean).join(' · ');
+    if (n.kind === 'tribe' || n.kind === 'belly' || n.kind === 'root') return [n.nPers ? `${PPL(n.nPers)}` : '', n.nBadr ? `★${n.nBadr} من أهل بدر` : '', n.nFam ? `${CNT(n.nFam, 'أسرة')}` : ''].filter(Boolean).join(' · ');
     if (n.kind === 'family') { const c = n.kids.filter(k => k.kind === 'family').length; return [c ? `${c} فرع` : '', (byId[n.fid] && byId[n.fid].gs) || ''].filter(Boolean).join(' · '); }
     if (n.kind === 'branch') return n.sub;
     if (n.kind === 'desc') return 'سجل ذرية في المكتبة';
@@ -1714,7 +1715,7 @@ function landHas(mask, x, y, dpr) {
       }); }
     svg.innerHTML = html;
     const cap = $('#torbCap');
-    if (!ORB.sel) { cap.innerHTML = '<small class="muted">اضغط بطنًا لتدور أسره على المدار الخارجي. البطون الباهتة لا أسر لها في السجل بعد.</small>'; return; }
+    if (!ORB.sel) { cap.innerHTML = '<small class="muted">اضغط بطنًا لتدور أسره على المدار الخارجي. البطون الباهتة لم تصلنا منها أسر بعد.</small>'; return; }
     const bl = BB.find(b => b.name === ORB.sel) || { tribe: '', people: 0 };
     const counts = {};
     all.forEach(f => { const k = f.bs || 'لم يُذكر الأساس'; counts[k] = (counts[k] || 0) + 1; });
@@ -1722,7 +1723,7 @@ function landHas(mask, x, y, dpr) {
       `<button type="button" class="ob${ORB.basis === k ? ' on' : ''}" data-ob="${esc(k)}" aria-pressed="${ORB.basis === k}"><i style="background:${esc(BCOL[k] || '#a8977a')}"></i>${esc(k)} <small>${counts[k]}</small></button>`).join('');
     cap.innerHTML = `<b>${esc(ORB.sel)}</b> <small class="muted">${esc(bl.tribe)} · ${CNT(all.length, 'أسرة')}</small>`
       + (all.length ? `<div class="obar"><button type="button" class="ob${ORB.basis ? '' : ' on'}" data-ob="" aria-pressed="${!ORB.basis}">كل الأسس <small>${all.length}</small></button>${bars}</div>` : '')
-      + (fams.length ? `<div class="li">${fams.map(f => `<button type="button" data-fam="${esc(f.id)}">${esc(f.n)}${f.sub ? ` <small class="muted">· ${esc(f.sub)}</small>` : ''}</button>`).join('')}</div>` : '<small class="muted">لا أسر منسوبة إلى هذا البطن في السجل بعد.</small>');
+      + (fams.length ? `<div class="li">${fams.map(f => `<button type="button" data-fam="${esc(f.id)}">${esc(f.n)}${f.sub ? ` <small class="muted">· ${esc(f.sub)}</small>` : ''}</button>`).join('')}</div>` : '<small class="muted">لم تصل إلى الأطلس أسرة من هذا البطن بعد.</small>');
   }
   $('#torb').addEventListener('click', e => {
     const f = e.target.closest('[data-fam]'); if (f) { openFamLayer(f.dataset.fam); return; }
@@ -1745,7 +1746,7 @@ function landHas(mask, x, y, dpr) {
   $('#orbGap').addEventListener('click', e => {
     if (!e.target.closest('[data-gap]')) return;
     const list = orbGapRender8();
-    $('#torbCap').innerHTML = `<b>أسر بلا بطن في السجل</b> <small class="muted">${CNT(list.length, 'أسرة')}</small><div class="li">${list.map(f => `<button type="button" class="nob" data-fam="${esc(f.id)}">${esc(f.n)}</button>`).join('')}</div>`;
+    $('#torbCap').innerHTML = `<b>أسر لم يُذكر بطنها</b> <small class="muted">${CNT(list.length, 'أسرة')}</small><div class="li">${list.map(f => `<button type="button" class="nob" data-fam="${esc(f.id)}">${esc(f.n)}</button>`).join('')}</div>`;
   });
   function showTreeMode(m) {
     $$('#treeview button').forEach(b => b.classList.toggle('on', b.dataset.v === m));
@@ -2069,21 +2070,21 @@ function landHas(mask, x, y, dpr) {
     const b = b0 === 'بلا بطن مسمّى' ? '' : b0;
     const list = famSort8(D.fams.filter(f => gkey(f) === key));
     const ps = bellyPeople4(t, b, b0 === undefined);
-    openDialog(b0 || t, `<div class="pd-sec"><small>${esc(t)} · ${CNT(list.length, 'أسرة')} · ${ps.length} من الصحابة والأعلام</small></div>` +
+    openDialog(b0 || t, `<div class="pd-sec"><small>${esc(t)} · ${CNT(list.length, 'أسرة')} · ${PPL(ps.length)}</small></div>` +
       (ps.length ? `<div class="pd-sec"><h4>الصحابة والأعلام</h4><div class="li">${ps.map(([id, x]) => `<button type="button" data-pp="${esc(id)}">${esc(x.name.split(' (')[0])}</button>`).join('')}</div></div>` : '') +
       `<div class="pd-sec"><h4>الأسر</h4><div class="li">${list.map(f => `<button type="button" data-fam="${esc(f.id)}">${esc(f.n)}</button>`).join('')}</div></div>` +
       `<div class="pd-sec"><div class="li"><button type="button" data-gk2="${esc(key)}">إظهار البطن في الشجرة</button></div></div>`);
   }
   /* السردية: سبعة فصول، والنص المنقول بلفظه في إطار مع رابطه */
-  const NARR8_HTML = "<nav class=\"nr-tl\" aria-label=\"فصول السردية\"><button type=\"button\" data-nrch=\"0\"><i></i><b>1</b><small>قبل الإسلام</small><span>يثرب</span></button><button type=\"button\" data-nrch=\"1\"><i></i><b>2</b><small>1هـ</small><span>العقبتان</span></button><button type=\"button\" data-nrch=\"2\"><i></i><b>3</b><small>15–52هـ</small><span>الأنصار</span></button><button type=\"button\" data-nrch=\"3\"><i></i><b>4</b><small>63هـ</small><span>الأمصار</span></button><button type=\"button\" data-nrch=\"4\"><i></i><b>5</b><small>ق2–9هـ</small><span>الحرّة</span></button><button type=\"button\" data-nrch=\"5\"><i></i><b>6</b><small>ق5–13هـ</small><span>الأوطان</span></button><button type=\"button\" data-nrch=\"6\"><i></i><b>7</b><small>اليوم</small><span>الملح</span></button></nav><div class=\"pd-sec nr-hero\"><p class=\"nr-kicker\">السردية</p><h4 class=\"nr-title\"><span class=\"nr-ta\">الأنصار:</span> من واحة النصرة إلى آفاق الأرض</h4><p class=\"nr-sub\">فتحوا مدينتهم للرسالة السماوية، ثم اتسعت بهم الأوطان.</p><p>من واحةٍ تتنازعها العصبيات، إلى مدينةٍ تحتضن الرسالة الربانية والرسول الأكرم ﷺ، إلى بيوتٍ ومجالس علم في أقاليم بعيدة؛ تتصل حكاية الأنصار بخيطٍ من الاختيار والمسؤولية والرحيل.</p></div><section class=\"pd-sec nr-ch\" id=\"nr-ch0\" data-nrch=\"0\"><p class=\"nr-n\">الفصل 1 · قبل الإسلام</p><h4>يثرب: من الاستقرار إلى الانقسام</h4><p class=\"nr-lead\">قبل أن يكونوا حاضنة الإسلام، كانت لهم حكاية وصول.</p><p>تصل روايات الأخبار قدوم الأوس والخزرج إلى يثرب بتفرّق الأزد من اليمن وسيل العرم. وكانوا حين نزلوا لا يملكون نعمًا ولا شاءً، وكانت الأموال في أيدي اليهود. ثم تدرّجوا في الاستقرار والقوة، حتى صاروا طرفًا يصنع موازين الواحة.</p><p>ثم جاء أبو جبيلة: أخبر أبناءُ قيلة الملكَ بأن اليهود علموا بقصده، فدعاهم إلى مأدبة فقتلهم، فعزّت الأوس والخزرج، وتفرّقوا في عالية يثرب وسافلتها. ثم انقسمت القوة على نفسها، فجاء بُعاث آخر حروبهم. وقالت عائشة رضي الله عنها فيه: «كان يوم بعاث يومًا قدّمه الله لرسوله».</p><p>هنا يتبدل اتجاه الحكاية: المدينة التي عجزت عن جمع قوتها ستجد في الرسالة النبوية رابطةً تعيد توجيهها؛ من التنازع على الواحة إلى الاجتماع على النصرة.</p><p class=\"nr-src\"><small>المصادر: ابن حزم، جمهرة أنساب العرب، ص332 (الشاملة 9793/329) · ابن خلدون، ج2 ص343–347 (الشاملة 12320/1146–1150).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"az\">القبيلتان وبطونهما</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch1\" data-nrch=\"1\"><p class=\"nr-n\">الفصل 2 · قبل الهجرة</p><h4>العقبتان: حين اختارت يثرب مستقبلها</h4><p class=\"nr-lead\">بين بيعتين، تحولت الدعوة من إيمان أفراد إلى مسؤولية جماعة.</p><p>في العقبة الأولى، بايع اثنا عشر رجلًا من أهل يثرب رسول الله ﷺ، ثم عادوا ومعهم مصعب بن عمير يعلّم القرآن ويدعو إلى الإسلام. أخذت الدعوة تدخل البيوت عبر التعليم والحوار وصلات الجوار والقرابة؛ فتهيأت المدينة من داخلها لاستقبال صاحب الرسالة.</p><p>وفي الموسم التالي اتسع اللقاء: ثلاثة وسبعون رجلًا وامرأتان، نسيبة بنت كعب وأسماء بنت عمرو. يروي كعب بن مالك أنهم تسللوا بعد ثلث الليل إلى العقبة، وهناك تعاهدوا على الإيواء والحماية، وعلى فتح بيوتهم ومدينتهم لدعوةٍ تعرف قريش قوتها.</p><p class=\"nr-read\"><b>قراءة:</b> قبل أن يهاجر النبي ﷺ، كانت يثرب قد اختارت موقعها في مستقبله.</p><p class=\"nr-src\"><small>المصادر: ابن هشام، السيرة النبوية، ج1 ص431 و441 و454 (الشاملة 23833/454 و464 و477).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">سماء الصحابة: شهود العقبتين وبدر</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch2\" data-nrch=\"2\"><p class=\"nr-n\">الفصل 3 · 1هـ</p><h4>الأنصار: حين صار الوعد دارًا</h4><p class=\"nr-lead\">انتظروا وصول نبيهم ﷺ على الطريق، وفتحوا للمهاجرين مكانًا في الحياة.</p><p>كان المسلمون يغدون كل صباح إلى الحرّة ينتظرون رسول الله ﷺ، حتى يردّهم حرّ الظهيرة. فلما انقلبوا يومًا بعد أن أطالوا الانتظار، رأى رجل من يهود النبيَّ وأصحابه مبيّضين يزول بهم السراب، فصاح: «يا معاشر العرب، هذا جدكم الذي تنتظرون»، فثار المسلمون إلى السلاح، فتلقوه.</p><p>ثم بدأت بعد فرحة اللقاء مسؤولية احتضان المهاجرين. فآخى النبي ﷺ بين عبد الرحمن بن عوف وسعد بن الربيع، فعرض سعد على أخيه نصف ماله، وأن ينظر أيّ زوجتيه أعجبته فيطلقها له. فأبى عبد الرحمن بعفّته، وسأل عن السوق ليعمل بيده.</p><p>وعرض الأنصار قسمة نخيلهم مع إخوانهم، فقال النبي ﷺ: «لا». فقالوا: «يكفونا المئونة، وتشركونا في التمر». فاستقر التعاون على المشاركة في الثمرة لقاء المؤونة، فكان الإيثار عملًا يُعاش في الحقل والسوق.</p><p>وحين سُئل أنس عن اسم الأنصار أكانوا يُسمّون به أم سمّاهم الله، قال: «بل سمّانا الله». بقي الأوس والخزرج في أنسابهم، لكن جمعتهم النصرة في اسمٍ يُقرأ به انتماؤهم الجديد: انتماءٌ تُصدّقه المسؤولية.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3906 (الشاملة 1681/5900) · 3780 (1681/5733) · 3782 (1681/5735) · 3776 (1681/5727).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"texts\">الأنصار في القرآن والحديث</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch3\" data-nrch=\"3\"><p class=\"nr-n\">الفصل 4 · 15–52هـ</p><h4>إلى الأمصار: اتساع المهمة</h4><p class=\"nr-lead\">احتاجت الأمصار المفتوحة إلى من يعلّم القرآن ويفقّه، فخرج الأنصار من المدينة يحملون ما تعلّموه.</p><p>كتب يزيد بن أبي سفيان إلى عمر أن أهل الشام يحتاجون من يعلّمهم القرآن ويفقّههم، فأرسل معاذ بن جبل وعبادة بن الصامت وأبا الدرداء. وعبادة نفسه أول من وُلّي قضاء فلسطين، كما قال الأوزاعي.</p><p>ومع التعليم والقضاء، تحوّلت بعض الرحلات إلى إقامة، ومن الإقامة تبدأ البيوت والأجيال. فسعد بن عبادة، سيد الخزرج، خرج إلى حوران ومات بها، ولم يعلم أهل المدينة بموته حتى سمعوا قائلًا من البئر. وأبو أيوب مات في غزو القسطنطينية، ودُفن بأصل حصنها.</p><p class=\"nr-src\"><small>المصادر: الإصابة، ج3 ص507 · أسد الغابة، ج3 ص159 (الشاملة 1110/1416) · ابن سعد، الطبقات الكبرى، ج3 ص370 و463 (الشاملة 1686/1048 و1141).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:حمص\">حمص</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:دمشق\">دمشق</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:فلسطين\">فلسطين</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch4\" data-nrch=\"4\"><p class=\"nr-n\">الفصل 5 · 63هـ</p><h4>الحرّة: الانكسار وأسئلة الرحيل</h4><p class=\"nr-lead\">في سنة 63هـ، فقدت المدينة أبناءها في معركة لم تكن معركتها.</p><p>خلع أهل المدينة بيعة يزيد، فجعلوا على الأنصار عبد الله بن حنظلة. وكان قد وفد على يزيد ومعه ثمانية من بنيه. فلما انكسر الناس قدّمهم للقتال واحدًا بعد واحد حتى أتى على آخرهم، ثم كسر جفن سيفه وقاتل حتى قُتل. وعدّ خليفة بن خياط قتلى الأنصار مائةً وثلاثةً وسبعين. ثم أباحها مسلم بن عقبة ثلاثًا، كما يذكر السمهودي.</p><p class=\"nr-read\"><b>قراءة:</b> المدينة بعد هذه الأيام لم تعد كما عرفها أهلها، والبقاء فيها صار أثقل على كثيرين. أما دوافع الراحلين ووجهاتهم فتتعدد، والنصوص لا تجمعها في سبب واحد.</p><p class=\"nr-read\"><b>قراءة:</b> هذه قراءة تجمع أطراف المشهد، لا نصّ منقول.</p><p class=\"nr-src\"><small>المصادر: خليفة بن خياط، ص237–250 · وفاء الوفاء، ج1 ص104–105 (الشاملة 23695/100–101) · ابن خلدون، ج2 ص353 (الشاملة 12320/1156).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">بطون الأنصار في سماء الصحابة</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch5\" data-nrch=\"5\"><p class=\"nr-n\">الفصل 6 · ق2–13هـ</p><h4>أوطان تتسع: من الأندلس إلى مجالس العلم</h4><p class=\"nr-lead\">قد يقلّ ظهور الجماعة في موطنها الأول، بينما تتجذر فروعها في مواطن أخرى.</p><p>قال ابن سعيد المغربي متعجبًا: «والعجب أنّك تعدم هذا النسب بالمدينة وتجده بالأندلس في أكثر بلدانها ما يشذّ عن العدد كثرة». وذكر أن من سأل عن النسب بالمدينة لم يجد إلا شيخًا من الخزرج وعجوزًا من الأوس. وقال ابن غالب: «وكان جزء الأنصار بناحية طليطلة، وهم أكثر القبائل بالأندلس في مشرقها ومغربها». وإلى قيس بن سعد بن عبادة ينتسب بنو الأحمر، سلاطين غرناطة، وعليهم انقرض ملك الأندلس من المسلمين.</p><p>وفي المواطن البعيدة بقيت أسر أنصارية حملت العلم والقضاء: خطيب ينبع من ذرية نجم الدين الخطيب، والقاضي عبد الجواد الكبير وذريته في جرجا، والقاضي حمد بن حمد القطري في فرشوط، والشيخ أمين بن عبد القادر وذريته في السلط. وبين حضورٍ يدخل تاريخ الحكم، ومجلسٍ تتوارثه الأجيال، تتضح المسافة بين الوصول والاستقرار.</p><p class=\"nr-src\"><small>المصادر: نفح الطيب للمقّري، ج1 ص294 (الشاملة 1002/313) · بطاقات الأسر في الأطلس: أنصار ينبع، بيت القاضي، القطري، آل أمين.</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:قرطبة\">قرطبة</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:إشبيلية\">إشبيلية</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch6\" data-nrch=\"6\"><p class=\"nr-n\">الفصل 7 · اليوم</p><h4>الملح الذي بقي</h4><p class=\"nr-lead\">في آخر أيام النبي ﷺ، صعد المنبر وقال: «أوصيكم بالأنصار، فإنهم كرشي وعيبتي».</p><p>ثم قال: «فاقبلوا من محسنهم وتجاوزوا عن مسيئهم». وقد أخبر ابن عباس أن النبي ﷺ قال: «إن الناس يكثرون، وتقل الأنصار حتى يكونوا كالملح في الطعام؛ فمن ولي منكم أمرًا يضر فيه أحدًا أو ينفعه، فليقبل من محسنهم، ويتجاوز عن مسيئهم».</p><p>وعند هذه الوصية تجتمع أطراف الحكاية: وصولٌ إلى يثرب، وحربٌ مزقت أهلها، وعهدٌ جمعهم، ودارٌ اتسعت للمهاجرين؛ ثم طرقٌ حملت أبناءها إلى الأمصار، ومحنٌ بدّلت مواطنهم، وبيوتٌ ومجالس حفظت امتدادهم. تبقى المدينة أول الحكاية، وتبقى النصرة المعنى الذي أعطاها اسمها.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3799 (الشاملة 1681/5760) · 3800 (1681/5761).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"fam:barakat\">بيت الأنصاري (الزرندي سابقًا)</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:المدينة المنورة\">الأسر في المدينة اليوم</button></div></section>";
+  const NARR8_HTML = "<nav class=\"nr-tl\" aria-label=\"فصول القصة\"><button type=\"button\" data-nrch=\"0\"><i></i><b>1</b><small>قبل الإسلام</small><span>يثرب</span></button><button type=\"button\" data-nrch=\"1\"><i></i><b>2</b><small>قبل الهجرة</small><span>العقبتان</span></button><button type=\"button\" data-nrch=\"2\"><i></i><b>3</b><small>1هـ</small><span>الأنصار</span></button><button type=\"button\" data-nrch=\"3\"><i></i><b>4</b><small>15–52هـ</small><span>الأمصار</span></button><button type=\"button\" data-nrch=\"4\"><i></i><b>5</b><small>63هـ</small><span>الحرّة</span></button><button type=\"button\" data-nrch=\"5\"><i></i><b>6</b><small>ق2–13هـ</small><span>الأوطان</span></button><button type=\"button\" data-nrch=\"6\"><i></i><b>7</b><small>اليوم</small><span>الملح</span></button></nav><div class=\"pd-sec nr-hero\"><p class=\"nr-kicker\">القصة كاملة</p><h4 class=\"nr-title\"><span class=\"nr-ta\">الأنصار:</span> من واحة النصرة إلى آفاق الأرض</h4><p class=\"nr-sub\">فتحوا مدينتهم للرسالة السماوية، ثم اتسعت بهم الأوطان.</p><p>من واحةٍ تتنازعها العصبيات، إلى مدينةٍ تحتضن الرسالة الربانية والرسول الأكرم ﷺ، إلى بيوتٍ ومجالس علم في أقاليم بعيدة؛ تتصل حكاية الأنصار بخيطٍ من الاختيار والمسؤولية والرحيل.</p></div><section class=\"pd-sec nr-ch\" id=\"nr-ch0\" data-nrch=\"0\"><p class=\"nr-n\">الفصل 1 · قبل الإسلام</p><h4>يثرب: من الاستقرار إلى الانقسام</h4><p class=\"nr-lead\">قبل أن يكونوا حاضنة الإسلام، كانت لهم حكاية وصول.</p><p>تصل روايات الأخبار قدوم الأوس والخزرج إلى يثرب بتفرّق الأزد من اليمن وسيل العرم. وكانوا حين نزلوا لا يملكون نعمًا ولا شاءً، وكانت الأموال في أيدي اليهود. ثم تدرّجوا في الاستقرار والقوة، حتى صاروا طرفًا يصنع موازين الواحة.</p><p>ثم جاء أبو جبيلة: أخبر أبناءُ قيلة الملكَ بأن اليهود علموا بقصده، فدعاهم إلى مأدبة فقتلهم، فعزّت الأوس والخزرج، وتفرّقوا في عالية يثرب وسافلتها. ثم انقسمت القوة على نفسها، فجاء بُعاث آخر حروبهم. وقالت عائشة رضي الله عنها فيه: «كان يوم بعاث يومًا قدّمه الله لرسوله».</p><p>هنا يتبدل اتجاه الحكاية: المدينة التي عجزت عن جمع قوتها ستجد في الرسالة النبوية رابطةً تعيد توجيهها؛ من التنازع على الواحة إلى الاجتماع على النصرة.</p><p class=\"nr-src\"><small>المصادر: ابن حزم، جمهرة أنساب العرب، ص332 (الشاملة 9793/329) · ابن خلدون، ج2 ص343–347 (الشاملة 12320/1146–1150).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"az\">القبيلتان وبطونهما</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch1\" data-nrch=\"1\"><p class=\"nr-n\">الفصل 2 · قبل الهجرة</p><h4>العقبتان: حين اختارت يثرب مستقبلها</h4><p class=\"nr-lead\">بين بيعتين، تحولت الدعوة من إيمان أفراد إلى مسؤولية جماعة.</p><p>في العقبة الأولى، بايع اثنا عشر رجلًا من أهل يثرب رسول الله ﷺ، ثم عادوا ومعهم مصعب بن عمير يعلّم القرآن ويدعو إلى الإسلام. أخذت الدعوة تدخل البيوت عبر التعليم والحوار وصلات الجوار والقرابة؛ فتهيأت المدينة من داخلها لاستقبال صاحب الرسالة.</p><p>وفي الموسم التالي اتسع اللقاء: ثلاثة وسبعون رجلًا وامرأتان، نسيبة بنت كعب وأسماء بنت عمرو. يروي كعب بن مالك أنهم تسللوا بعد ثلث الليل إلى العقبة، وهناك تعاهدوا على الإيواء والحماية، وعلى فتح بيوتهم ومدينتهم لدعوةٍ تعرف قريش قوتها.</p><p class=\"nr-read\"><b>قراءة:</b> قبل أن يهاجر النبي ﷺ، كانت يثرب قد اختارت موقعها في مستقبله.</p><p class=\"nr-src\"><small>المصادر: ابن هشام، السيرة النبوية، ج1 ص431 و441 و454 (الشاملة 23833/454 و464 و477).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">سماء الصحابة: شهود العقبتين وبدر</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch2\" data-nrch=\"2\"><p class=\"nr-n\">الفصل 3 · 1هـ</p><h4>الأنصار: حين صار الوعد دارًا</h4><p class=\"nr-lead\">انتظروا وصول نبيهم ﷺ على الطريق، وفتحوا للمهاجرين مكانًا في الحياة.</p><p>كان المسلمون يغدون كل صباح إلى الحرّة ينتظرون رسول الله ﷺ، حتى يردّهم حرّ الظهيرة. فلما انقلبوا يومًا بعد أن أطالوا الانتظار، رأى رجل من يهود النبيَّ وأصحابه مبيّضين يزول بهم السراب، فصاح: «يا معاشر العرب، هذا جدكم الذي تنتظرون»، فثار المسلمون إلى السلاح، فتلقوه.</p><p>ثم بدأت بعد فرحة اللقاء مسؤولية احتضان المهاجرين. فآخى النبي ﷺ بين عبد الرحمن بن عوف وسعد بن الربيع، فعرض سعد على أخيه نصف ماله، وأن ينظر أيّ زوجتيه أعجبته فيطلقها له. فأبى عبد الرحمن بعفّته، وسأل عن السوق ليعمل بيده.</p><p>وعرض الأنصار قسمة نخيلهم مع إخوانهم، فقال النبي ﷺ: «لا». فقالوا: «يكفونا المئونة، وتشركونا في التمر». فاستقر التعاون على المشاركة في الثمرة لقاء المؤونة، فكان الإيثار عملًا يُعاش في الحقل والسوق.</p><p>وحين سُئل أنس عن اسم الأنصار أكانوا يُسمّون به أم سمّاهم الله، قال: «بل سمّانا الله». بقي الأوس والخزرج في أنسابهم، لكن جمعتهم النصرة في اسمٍ يُقرأ به انتماؤهم الجديد: انتماءٌ تُصدّقه المسؤولية.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3906 (الشاملة 1681/5900) · 3780 (1681/5733) · 3782 (1681/5735) · 3776 (1681/5727).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"texts\">الأنصار في القرآن والحديث</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch3\" data-nrch=\"3\"><p class=\"nr-n\">الفصل 4 · 15–52هـ</p><h4>إلى الأمصار: اتساع المهمة</h4><p class=\"nr-lead\">احتاجت الأمصار المفتوحة إلى من يعلّم القرآن ويفقّه، فخرج الأنصار من المدينة يحملون ما تعلّموه.</p><p>كتب يزيد بن أبي سفيان إلى عمر أن أهل الشام يحتاجون من يعلّمهم القرآن ويفقّههم، فأرسل معاذ بن جبل وعبادة بن الصامت وأبا الدرداء. وعبادة نفسه أول من وُلّي قضاء فلسطين، كما قال الأوزاعي.</p><p>ومع التعليم والقضاء، تحوّلت بعض الرحلات إلى إقامة، ومن الإقامة تبدأ البيوت والأجيال. فسعد بن عبادة، سيد الخزرج، خرج إلى حوران ومات بها، ولم يعلم أهل المدينة بموته حتى سمعوا قائلًا من البئر. وأبو أيوب مات في غزو القسطنطينية، ودُفن بأصل حصنها.</p><p class=\"nr-src\"><small>المصادر: الإصابة، ج3 ص507 · أسد الغابة، ج3 ص159 (الشاملة 1110/1416) · ابن سعد، الطبقات الكبرى، ج3 ص370 و463 (الشاملة 1686/1048 و1141).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:حمص\">حمص</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:دمشق\">دمشق</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:فلسطين\">فلسطين</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch4\" data-nrch=\"4\"><p class=\"nr-n\">الفصل 5 · 63هـ</p><h4>الحرّة: الانكسار وأسئلة الرحيل</h4><p class=\"nr-lead\">في سنة 63هـ، فقدت المدينة أبناءها في معركة لم تكن معركتها.</p><p>خلع أهل المدينة بيعة يزيد، فجعلوا على الأنصار عبد الله بن حنظلة. وكان قد وفد على يزيد ومعه ثمانية من بنيه. فلما انكسر الناس قدّمهم للقتال واحدًا بعد واحد حتى أتى على آخرهم، ثم كسر جفن سيفه وقاتل حتى قُتل. وعدّ خليفة بن خياط قتلى الأنصار مائةً وثلاثةً وسبعين. ثم أباحها مسلم بن عقبة ثلاثًا، كما يذكر السمهودي.</p><p class=\"nr-read\"><b>قراءة:</b> المدينة بعد هذه الأيام لم تعد كما عرفها أهلها، والبقاء فيها صار أثقل على كثيرين. أما دوافع الراحلين ووجهاتهم فتتعدد، والنصوص لا تجمعها في سبب واحد.</p><p class=\"nr-read\"><b>قراءة:</b> هذه قراءة تجمع أطراف المشهد، لا نصّ منقول.</p><p class=\"nr-src\"><small>المصادر: خليفة بن خياط، ص237–250 · وفاء الوفاء، ج1 ص104–105 (الشاملة 23695/100–101) · ابن خلدون، ج2 ص353 (الشاملة 12320/1156).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">بطون الأنصار في سماء الصحابة</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch5\" data-nrch=\"5\"><p class=\"nr-n\">الفصل 6 · ق2–13هـ</p><h4>أوطان تتسع: من الأندلس إلى مجالس العلم</h4><p class=\"nr-lead\">قد يقلّ ظهور الجماعة في موطنها الأول، بينما تتجذر فروعها في مواطن أخرى.</p><p>قال ابن سعيد المغربي متعجبًا: «والعجب أنّك تعدم هذا النسب بالمدينة وتجده بالأندلس في أكثر بلدانها ما يشذّ عن العدد كثرة». وذكر أن من سأل عن النسب بالمدينة لم يجد إلا شيخًا من الخزرج وعجوزًا من الأوس. وقال ابن غالب: «وكان جزء الأنصار بناحية طليطلة، وهم أكثر القبائل بالأندلس في مشرقها ومغربها». وإلى قيس بن سعد بن عبادة ينتسب بنو الأحمر، سلاطين غرناطة، وعليهم انقرض ملك الأندلس من المسلمين.</p><p>وفي المواطن البعيدة بقيت أسر أنصارية حملت العلم والقضاء: خطيب ينبع من ذرية نجم الدين الخطيب، والقاضي عبد الجواد الكبير وذريته في جرجا، والقاضي حمد بن حمد القطري في فرشوط، والشيخ أمين بن عبد القادر وذريته في السلط. وبين حضورٍ يدخل تاريخ الحكم، ومجلسٍ تتوارثه الأجيال، تتضح المسافة بين الوصول والاستقرار.</p><p class=\"nr-src\"><small>المصادر: نفح الطيب للمقّري، ج1 ص294 (الشاملة 1002/313) · بطاقات الأسر في الأطلس: أنصار ينبع، بيت القاضي، القطري، آل أمين.</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:قرطبة\">قرطبة</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:إشبيلية\">إشبيلية</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch6\" data-nrch=\"6\"><p class=\"nr-n\">الفصل 7 · اليوم</p><h4>الملح الذي بقي</h4><p class=\"nr-lead\">في آخر أيام النبي ﷺ، صعد المنبر وقال: «أوصيكم بالأنصار، فإنهم كرشي وعيبتي».</p><p>ثم قال: «فاقبلوا من محسنهم وتجاوزوا عن مسيئهم». وقد أخبر ابن عباس أن النبي ﷺ قال: «إن الناس يكثرون، وتقل الأنصار حتى يكونوا كالملح في الطعام؛ فمن ولي منكم أمرًا يضر فيه أحدًا أو ينفعه، فليقبل من محسنهم، ويتجاوز عن مسيئهم».</p><p>وعند هذه الوصية تجتمع أطراف الحكاية: وصولٌ إلى يثرب، وحربٌ مزقت أهلها، وعهدٌ جمعهم، ودارٌ اتسعت للمهاجرين؛ ثم طرقٌ حملت أبناءها إلى الأمصار، ومحنٌ بدّلت مواطنهم، وبيوتٌ ومجالس حفظت امتدادهم. تبقى المدينة أول الحكاية، وتبقى النصرة المعنى الذي أعطاها اسمها.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3799 (الشاملة 1681/5760) · 3800 (1681/5761).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"fam:barakat\">بيت الأنصاري (الزرندي سابقًا)</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:المدينة المنورة\">الأسر في المدينة اليوم</button></div></section>";
   const ENTRY = {
     about: ['نبذة عن الأطلس', () => `
       <div class="pd-sec"><p>الأنصار أهل المدينة من الأوس والخزرج، الذين آووا رسول الله ﷺ وأصحابه المهاجرين ونصروهم، فسُمّوا بهذا الاسم. قال تعالى: «وَالَّذِينَ تَبَوَّءُوا الدَّارَ وَالْإِيمَانَ مِن قَبْلِهِمْ»، وقال: «وَالسَّابِقُونَ الْأَوَّلُونَ مِنَ الْمُهَاجِرِينَ وَالْأَنصَارِ».</p>
       <p>وفي السنة قال ﷺ: «آيَةُ الإِيمَانِ حُبُّ الأَنْصَارِ، وَآيَةُ النِّفَاقِ بُغْضُ الأَنْصَارِ» (صحيح البخاري، رقم 17). ويُروى عنه: «الأَنْصَارُ شِعَارٌ، وَالنَّاسُ دِثَارٌ» (صحيح البخاري، رقم 4330).</p>
-      <p>هذا الأطلس يتتبعهم بعد المدينة: كيف تفرّقت بطونهم، وأين استقرت أسرهم، وبأي أصول تُنسب. ولكل أسرة إثباتها المذكور في بطاقتها، وتفاوت الإثبات يُقرأ هناك.</p>
+      <p>هذا الأطلس يتتبعهم بعد المدينة: كيف تفرّقت بطونهم، وأين استقرت أسرهم، وإلى من تنتسب. وفي بطاقة كل أسرة دليل نسبها ونوعه.</p>
       <p>نسأل الله أن يجعل هذا العمل سببًا لصلة الرحم ومعرفة الأنساب على وجهها.</p></div>
       <div class="pd-sec"><small>أرقام الأطلس: ${D.stats.fams} أسرة، و${D.stats.places} موضعًا، و${D.stats.studies} كتابًا ودراسة.</small></div>`],
-    narrative: ['السردية: من واحة النصرة إلى آفاق الأرض', () => NARR8_HTML],
+    narrative: ['القصة كاملة: من واحة النصرة إلى آفاق الأرض', () => NARR8_HTML],
     texts: ['الأنصار في الوحيين', () => {
       const W = D.wahy;
       const ayah = a => `﴿${esc(a.text)}﴾ <small>(${a.s}:${a.a})</small>`;
@@ -2186,7 +2187,7 @@ function landHas(mask, x, y, dpr) {
         const key = placeKey8(pl.n);
         return key ? `<button type="button" class="dchip" data-place="${esc(key)}">${esc(pl.n)}</button>` : '';
       }).join('');
-      return `<article class="dcard" data-i="${i}" data-n="${(i + 1).toLocaleString('en-US')}"><span class="dn">المرحلة ${i + 1} من ${N}</span><h3>${esc(t)}</h3><p>${esc(s)}</p><div class="dcard-foot">${chips ? `<div class="dcard-pl">${chips}</div>` : ''}<div class="dcard-act"><button type="button" class="dact" data-narr="${i}">السردية عند هذه المرحلة ←</button><button type="button" class="dact" data-map="${i}">أرِها على الخريطة</button></div></div></article>`;
+      return `<article class="dcard" data-i="${i}" data-n="${(i + 1).toLocaleString('en-US')}"><span class="dn">المرحلة ${i + 1} من ${N}</span><h3>${esc(t)}</h3><p>${esc(s)}</p><div class="dcard-foot">${chips ? `<div class="dcard-pl">${chips}</div>` : ''}<div class="dcard-act"><button type="button" class="dact" data-narr="${i}">اقرأ القصة عند هذه المرحلة ←</button><button type="button" class="dact" data-map="${i}">أرِها على الخريطة</button></div></div></article>`;
     }).join('');
     const dots = $('#ddots');
     dots.innerHTML = STAGES8.map(([t], i) => `<button type="button" data-i="${i}" aria-label="${esc(t)}"></button>`).join('');
@@ -2253,7 +2254,7 @@ function landHas(mask, x, y, dpr) {
     BR8.n = list.length;
     BR8.step = 360 / list.length;
     BR8.R = Math.round((95 + 16) / Math.tan(Math.PI / list.length));
-    $('#bringRing').innerHTML = list.map((b, i) => `<button type="button" class="bc2" data-i="${i}" style="--tc:${TRIBE_C8(b.tribe)}"><span class="tr">${esc(b.tribe)}</span><span class="nm">${esc(b.name)}</span><span class="mt">${b.people} من الصحابة والأعلام · ${CNT(b.hadith.length, 'نص')} في الكتب الستة</span></button>`).join('');
+    $('#bringRing').innerHTML = list.map((b, i) => `<button type="button" class="bc2" data-i="${i}" style="--tc:${TRIBE_C8(b.tribe)}"><span class="tr">${esc(b.tribe)}</span><span class="nm">${esc(b.name)}</span><span class="mt">${PPL(b.people)} · ${CNT(b.hadith.length, 'نص')} في الكتب الستة</span></button>`).join('');
     $$('#bringRing .bc2').forEach((el, i) => { el.style.transform = `rotateY(${i * BR8.step}deg) translateZ(${BR8.R}px)`; });
     bLayout8();
   }
@@ -2309,7 +2310,7 @@ function landHas(mask, x, y, dpr) {
       const all = Object.values(D.people).filter(p => p.tribe === t).length;
       return { name: t, bl, color: TRIBE_C8(t), people: all, inBelly: bl.reduce((s, x) => s + x.b.people, 0), fams: D.fams.filter(f => f.t === t).length };
     });
-    cv.innerHTML = AZ.tribes.map((t, ti) => `<div class="azr" data-t="${ti}" style="--tc:${t.color}" role="button" tabindex="0" aria-label="${esc(t.name)}، ${CNT(t.bl.length, 'بطن')}"><div class="azh"><b>${esc(t.name)}</b><small>${CNT(t.bl.length, 'بطن')} · ${CNT(t.fams, 'أسرة')} · ${t.people} من الصحابة والأعلام${t.people > t.inBelly ? ` (منهم ${t.people - t.inBelly} بلا بطن مذكور)` : ''}</small></div><span class="azbig" aria-hidden="true">${t.fams}</span><span class="azhint" aria-hidden="true">اضغط لتتسع</span><div class="azb">${t.bl.map(x => `<button type="button" class="azc" data-bi="${x.i}"><span class="azl"><b>${esc(x.b.name)}</b><small>${x.b.people} من الصحابة والأعلام ${x.b.hadith.length ? ' · ' + CNT(x.b.hadith.length, 'نص') : ''}</small></span></button>`).join('')}</div></div>`).join('') +
+    cv.innerHTML = AZ.tribes.map((t, ti) => `<div class="azr" data-t="${ti}" style="--tc:${t.color}" role="button" tabindex="0" aria-label="${esc(t.name)}، ${CNT(t.bl.length, 'بطن')}"><div class="azh"><b>${esc(t.name)}</b><small>${CNT(t.bl.length, 'بطن')} · ${CNT(t.fams, 'أسرة')} · ${PPL(t.people)}${t.people > t.inBelly ? ` (منهم ${t.people - t.inBelly} بلا بطن مذكور)` : ''}</small></div><span class="azbig" aria-hidden="true">${t.fams}</span><span class="azhint" aria-hidden="true">اضغط لترى بطونها</span><div class="azb">${t.bl.map(x => `<button type="button" class="azc" data-bi="${x.i}"><span class="azl"><b>${esc(x.b.name)}</b><small>${PPL(x.b.people)} ${x.b.hadith.length ? ' · ' + CNT(x.b.hadith.length, 'نص') : ''}</small></span></button>`).join('')}</div></div>`).join('') +
       '<div class="azp" id="azPanel" aria-live="polite"></div>';
     cv.addEventListener('click', azClick);
     cv.addEventListener('keydown', e => {
@@ -2397,7 +2398,7 @@ function landHas(mask, x, y, dpr) {
     const fams = famSort8(D.fams.filter(f => gkey(f) === `${bel.tribe} · ${bel.name}`));
     const ps = bellyPeople4(bel.tribe, bel.name, false);
     $('#azPanel').innerHTML = `
-      <div class="azp-h"><button type="button" class="azp-back" id="azPBack">البطون</button><div class="azp-t"><b>${esc(bel.name)}</b><small>${esc(bel.tribe)} · ${[fams.length ? CNT(fams.length, 'أسرة') : '', `${ps.length} من الصحابة والأعلام`, bel.hadith.length ? CNT(bel.hadith.length, 'نص') : ''].filter(Boolean).join(' · ')}</small></div><button type="button" class="azp-tx" data-tx="${bi}">نصوص البطن</button></div>
+      <div class="azp-h"><button type="button" class="azp-back" id="azPBack">البطون</button><div class="azp-t"><b>${esc(bel.name)}</b><small>${esc(bel.tribe)} · ${[fams.length ? CNT(fams.length, 'أسرة') : '', `${PPL(ps.length)}`, bel.hadith.length ? CNT(bel.hadith.length, 'نص') : ''].filter(Boolean).join(' · ')}</small></div><button type="button" class="azp-tx" data-tx="${bi}">نصوص البطن</button></div>
       <div class="azp-b">
         ${BATN[bel.name] ? `<a class="azp-go" href="/batn/${BATN[bel.name]}/">صفحة ${esc(gen8(bel.name))}: النسب والحديث والرجال والأسر</a>` : ''}
         ${fams.length ? `<h4>الأسر</h4><div class="azp-g">${fams.map(f => {
@@ -2445,7 +2446,7 @@ function landHas(mask, x, y, dpr) {
   function cmBuild() {
     if (CM.items) return;
     const tribes = AZ.tribes.map((t, ti) => ({ k: 'قبيلة', sub: `${CNT(t.bl.length, 'بطن')} · ${CNT(t.fams, 'أسرة')}`, label: t.name, act: () => cmGo('tribe', ti) }));
-    const bellies = D.bellies.bellies.map((b, bi) => ({ k: 'بطن', sub: `${b.tribe} · ${b.people} من الصحابة والأعلام`, label: b.name, act: () => cmGo('belly', bi) }));
+    const bellies = D.bellies.bellies.map((b, bi) => ({ k: 'بطن', sub: `${b.tribe} · ${PPL(b.people)}`, label: b.name, act: () => cmGo('belly', bi) }));
     const fams = D.fams.map(f => ({ k: 'أسرة', sub: [f.t, f.b].filter(Boolean).join(' · '), label: f.n, act: () => openFamLayer(f.id) }));
     const ppl = Object.entries(PEO).filter(([, p]) => p.cat !== 'group').map(([id, p]) => ({ k: 'شخص', sub: p.tribe || '', label: p.name, act: () => openPerson(id) }));
     const cities = [...new Set(D.places.map(p => p.p))].filter(n => placeRecs8(n).length).map(n => {
@@ -2570,7 +2571,7 @@ function landHas(mask, x, y, dpr) {
     let DL = null;
     try { if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { DL = x || null; }, () => {}); } catch (e) {}
     const withRoute = FAMS.filter(f => journeyOf(f).length >= 2).length;
-    cnt.textContent = `رحلة مرسومة لـ${withRoute.toLocaleString('en-US')} أسرة من ${FAMS.length.toLocaleString('en-US')}`;
+    cnt.textContent = `${CNT(withRoute, 'أسرة')} من ${FAMS.length.toLocaleString('en-US')} لها رحلة مرسومة على الخريطة`;
     dl.innerHTML = FAMS.map(f => `<option value="${esc(f.n)}"></option>`).join('');
 
     /* رسم الأرض والطريق والمواضع داخل مستطيل بعينه */
@@ -2848,7 +2849,7 @@ function landHas(mask, x, y, dpr) {
       d.appendChild(sm);
       d.appendChild(sec);
     });
-    $('#entNarrB').innerHTML = `<p><b>كالملح في الطعام:</b> سبعة فصول من واحة يثرب إلى اليوم، بنصوص المصادر بألفاظها، وكل فصل يفتح ما يقابله في الأطلس. والافتتاحية أدناه تمر بالفصول نفسها على الخريطة.</p><div class="op-acts" style="margin-top:8px"><button type="button" data-open-entry="narrative">فتح السردية كاملة</button></div>`;
+    $('#entNarrB').innerHTML = `<p><b>كالملح في الطعام:</b> سبعة فصول من واحة يثرب إلى اليوم، بنصوص المصادر بألفاظها، وكل فصل يفتح ما يقابله في الأطلس. والافتتاحية أدناه تمر بالفصول نفسها على الخريطة.</p><div class="op-acts" style="margin-top:8px"><button type="button" data-open-entry="narrative">اقرأ القصة كاملة</button></div>`;
     const ayat = D.wahy.quran.lexical.slice(0, 3).map(a => `<p class="qr">﴿${esc(a.text)}﴾ <small>(${a.s}:${a.a})</small></p>`).join('');
     $('#entTextsB').innerHTML = `<p class="muted" style="margin:0">من القرآن:</p>${ayat}<p class="muted" style="margin:6px 0 0">من الحديث: حديثان في فضلهم، ونصّاهما ودرجتاهما في قسم «أحاديث الأنصار».</p><div class="op-acts" style="margin-top:8px"><button type="button" data-open-entry="texts">فتح النصوص كاملة</button></div>`;
   }
@@ -3012,7 +3013,7 @@ function landHas(mask, x, y, dpr) {
         const restRefs = b.hadith.filter(h => !curatedRefs.has(`${h.cn} · رقم ${h.no}`));
         const restHad = restRefs.length ? `<div class="refl"><p class="mini">نصوص أخرى لهذا البطن في الكتب الستة، بلا نصّها هنا؛ «كل النصوص» تعرضها:</p>` + restRefs.map(h => `<div class="refr"><b>${esc(h.cn)}</b> · رقم ${esc(String(h.no))}${h.status ? ` <small class="grade">${esc(h.status)}</small>` : ''}</div>`).join('') + '</div>' : '';
         const body = quranCur + hadCur + restHad || '<p class="mini">لا نص في الكتب الستة بهذا الاسم.</p>';
-        return `<details class="bnode"><summary><b>${esc(b.name)}</b> <small>${b.people} من الصحابة والأعلام ${b.hadith.length ? ' · ' + CNT(b.hadith.length, 'نص') + ' في الكتب الستة' : ''}</small></summary>${body}<button type="button" class="chipb" data-open-belly="${esc(b.name)}">كل النصوص (${b.hadith.length})</button></details>`;
+        return `<details class="bnode"><summary><b>${esc(b.name)}</b> <small>${PPL(b.people)} ${b.hadith.length ? ' · ' + CNT(b.hadith.length, 'نص') + ' في الكتب الستة' : ''}</small></summary>${body}<button type="button" class="chipb" data-open-belly="${esc(b.name)}">كل النصوص (${b.hadith.length})</button></details>`;
       }).join('') + '</details>';
     }).join('');
   }
@@ -3151,13 +3152,13 @@ function landHas(mask, x, y, dpr) {
   const HL = { refresh() {}, kick() {}, vis: () => true };
   /* المحطات السبع: كل محطة بجملة واحدة، ومواضعها على الخريطة المضيئة (خط الطول، خط العرض، الاسم) */
   const STORY7 = [
-    { era: 'قبل الإسلام', t: 'الوصول', p: 'قبيلتان من الأزد، الأوس والخزرج، تخرجان من اليمن وتستقران في يثرب.', go: 'in', pts: [[45.32, 15.46, 'مأرب']], col: '#e4bb62', med: 'يثرب', map: 'roots' },
-    { era: 'قبل الهجرة', t: 'البيعة', p: 'يلقون النبي ﷺ في العقبة، فيبايعونه ويدعونه إلى مدينتهم.', go: 'link', pts: [[39.89, 21.41, 'العقبة']], col: '#e4bb62', med: 'يثرب', map: 'prophet' },
-    { era: 'السنة الأولى للهجرة', t: 'النصرة', p: 'يؤوون المهاجرين في بيوتهم ويُشركونهم في ثمر نخلهم، فسمّاهم الله «الأنصار».', go: 'in', pts: [[39.83, 21.42, 'مكة']], col: '#5fd3b8', ring: true, map: 'prophet' },
-    { era: '15–52هـ', t: 'الخروج', p: 'يخرجون مع الفتوح معلّمين وقضاة إلى الشام والعراق ومصر.', go: 'out', pts: [[36.3, 33.51, 'الشام'], [44.4, 32.0, 'الكوفة'], [47.8, 30.5, 'البصرة'], [31.23, 30.0, 'مصر']], col: '#5fd3b8', map: 'out' },
-    { era: '63هـ', t: 'الحرّة', p: 'تفقد المدينة كثيرًا من أبنائها في وقعة الحرّة، ويتفرّق كثير منهم.', go: 'scatter', col: '#f0a078', map: 'out' },
-    { era: 'ق2–13هـ', t: 'الانتشار', p: 'تتجذّر أسرهم في الأندلس والمغرب واليمن ونجد.', go: 'out', pts: [[-4.78, 37.88, 'الأندلس'], [-5.0, 34.03, 'المغرب'], [10.1, 35.68, 'القيروان'], [43.3, 14.2, 'اليمن'], [46.7, 24.7, 'نجد']], col: '#5fd3b8', map: 'out' },
-    { era: 'اليوم', t: 'الأثر', p: `${AR(D.fams.length)} أسرة في ${AR(NOW_C.size)} دولة تُنسب إليهم، ولكل أسرة دليلها.`, go: 'today', col: '#e4bb62', map: 'today' },
+    { era: 'قبل الإسلام', t: 'الوصول', p: 'الأوس والخزرج، قبيلتان من الأزد، خرجتا من اليمن واستقرتا في يثرب.', go: 'in', pts: [[45.32, 15.46, 'مأرب']], col: '#e4bb62', med: 'يثرب', map: 'roots' },
+    { era: 'قبل الهجرة', t: 'البيعة', p: 'يبايعون النبي صلى الله عليه وسلم في العقبة الأولى والعقبة الثانية، ويدعونه للهجرة إليهم.', go: 'link', pts: [[39.89, 21.41, 'العقبة']], col: '#e4bb62', med: 'يثرب', map: 'prophet' },
+    { era: 'سنة 1 هـ', t: 'النصرة', p: 'احتفوا بهجرة رسول الله صلى الله عليه وسلم، وآووا المهاجرين في بيوتهم وأشركوهم في ثمر نخلهم، ونصروا الله ورسوله، فسمّاهم الله «الأنصار».', go: 'in', pts: [[39.83, 21.42, 'مكة']], col: '#5fd3b8', ring: true, map: 'prophet' },
+    { era: 'سنة 15 - 52 هـ', t: 'الخروج من المدينة', p: 'خرج كثير منهم مع الفتوحات الإسلامية للجهاد والتعليم والقضاء والولاية، واستقروا في الشام والعراق ومصر.', go: 'out', pts: [[36.3, 33.51, 'الشام'], [44.4, 32.0, 'الكوفة'], [47.8, 30.5, 'البصرة'], [31.23, 30.0, 'مصر']], col: '#5fd3b8', map: 'out' },
+    { era: 'سنة 63 هـ', t: 'وقعة الحرّة', p: 'قاتلوا جيش يزيد بن معاوية وانهزموا، ثم خرج كثير منهم بعد انكسار المدينة وتفرقوا.', go: 'scatter', col: '#f0a078', map: 'out' },
+    { era: 'القرن 2 - 13 للهجرة', t: 'الانتشار', p: 'خرجت معظم أسرهم من المدينة وتفرقوا بين الأندلس والمغرب ومصر والشام والعراق وفارس والسودان واليمن ونجد.', go: 'out', pts: [[-4.78, 37.88, 'الأندلس'], [-5.0, 34.03, 'المغرب'], [31.23, 30.0, 'مصر'], [36.3, 33.51, 'الشام'], [44.4, 33.3, 'العراق'], [52.5, 29.6, 'فارس'], [32.5, 15.6, 'السودان'], [43.3, 14.2, 'اليمن'], [46.7, 24.7, 'نجد']], col: '#5fd3b8', map: 'out' },
+    { era: 'اليوم', t: 'الأثر', p: `${AR(D.fams.length)} أسرة في ${AR(NOW_C.size)} دولة ينتسبون إلى الأنصار، ولكل أسرة دليلها وتوثيقها من التراث.`, go: 'today', col: '#e4bb62', map: 'today' },
   ];
   const STAY = 22;
   const markSeen = () => { try { localStorage.setItem('atlas:seen', '1'); } catch (e) { /* تخزين محجوب */ } };
@@ -3247,8 +3248,8 @@ function landHas(mask, x, y, dpr) {
     $('#hsP').textContent = s.p;
     const say = $('#hsSay'); if (say) { say.hidden = !AU.ok; $('#hsSayP').textContent = SAY7[HS.i] || ''; }
     $('#hsActs').innerHTML = last
-      ? '<button type="button" class="pri" data-hs="fams">تعرّف على أُسر الأنصار</button><button type="button" data-hs="again">أعد القصة</button><button type="button" data-hs="map" aria-label="خذ الدفة: افتح الخريطة واستكشفها بنفسك">خذ الدفة</button>'
-      : `<button type="button" data-hs="prev"${HS.i ? '' : ' disabled'}>السابقة</button><button type="button" class="pri" data-hs="next">التالية ‹</button><button type="button" data-hs="map" aria-label="خذ الدفة: افتح الخريطة على هذه المحطة واستكشفها بنفسك">خذ الدفة</button>`;
+      ? '<button type="button" class="pri" data-hs="fams">تعرّف على أُسر الأنصار</button><button type="button" data-hs="again">أعد القصة</button><button type="button" data-hs="map" aria-label="استكشف الخريطة: افتحها كاملة">استكشف الخريطة</button>'
+      : `<button type="button" data-hs="prev"${HS.i ? '' : ' disabled'}>السابقة</button><button type="button" class="pri" data-hs="next">التالية ‹</button><button type="button" data-hs="map" aria-label="استكشف الخريطة: افتحها على هذه المحطة">استكشف الخريطة</button>`;
     progSync();
     const c = $('#hsCard'); c.classList.remove('swap'); void c.offsetWidth; c.classList.add('swap');
   }
@@ -3344,7 +3345,7 @@ function landHas(mask, x, y, dpr) {
     const sec = $('#h-open'); if (!sec) return;
     if (sec.classList.contains('fold')) {
       sec.classList.remove('fold');
-      const b = $('#s7full'); b.setAttribute('aria-expanded', 'true'); b.textContent = 'الرحلة الكاملة ↓';
+      const b = $('#s7full'); b.setAttribute('aria-expanded', 'true'); b.textContent = 'القصة الكاملة ↓';
       if (!saltReady) { saltReady = true; saltInit(); }
       dispatchEvent(new Event('resize'));
     }
@@ -3783,7 +3784,7 @@ function landHas(mask, x, y, dpr) {
       ['wv', 'أحاديث الأنصار', 'فضائلهم في الحديث، ومع كل حديث معناه.', `${EX.themes.length} موضوعات`, 'النصوص'],
       ['bt', 'بطون الأنصار في الوحيين', 'ما ورد في كل بطن من القرآن والسنة.', `${D.bellies.bellies.length} بطنًا`, 'النصوص'],
       ['gr', 'درجات الأحاديث ومصادرها', 'كل حديث بكتابه ورقمه ودرجته.', `${n.h} حديثًا`, 'النصوص'],
-      ['tree', 'شجرة الأنساب', 'من الجذر إلى الأسرة، بأربع طرق عرض.', `${D.fams.length} أسرة`, 'الأنساب'],
+      ['tree', 'شجرة الأنساب', 'من الجدّ الأول إلى الأسرة، بأربع طرق للعرض.', `${D.fams.length} أسرة`, 'الأنساب'],
       ['enc', 'الموسوعة', 'الصحابة والأعلام والأعمال والسجلات.', `${n.p} شخصًا`, 'الأنساب'],
       ['map', 'خريطة الطبقات والزمن', 'من اليمن قبل الإسلام إلى مواطن الأسر اليوم.', `${D.layers.length} طبقات`, 'المراجع'],
       ['lib', 'المكتبة', 'كتب ودراسات عن الأنصار.', `${D.studies.length} كتابًا ودراسة`, 'المراجع'],
