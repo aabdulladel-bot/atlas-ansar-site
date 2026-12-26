@@ -185,3 +185,17 @@ small { font-size: .85em; }
   .kv > div { grid-template-columns: 1fr; gap: 0; }
   .fk { padding: 16px; }
 }
+
+/* طريق الأسرة: المتصل انتقال مدوّن تاريخه، والمنقّط انتقال لم يُدوَّن تاريخه */
+.fk-map text { fill: #eef6f2; stroke: #14302a; paint-order: stroke; stroke-linejoin: round; font-weight: 700; }
+.fk-map tspan { fill: #e4bb62; font-weight: 400; }
+.fk-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; font-size: 13.5px; color: #cfe3dc; }
+.fk-key span span { display: inline-flex; align-items: center; gap: 7px; }
+.fk-key i i { width: 26px; border-top: 3px solid #e4bb62; }
+.fk-key .un .un { border-top: 3px dotted #d98a63; }
+.fk-key .now .now { width: 9px; height: 9px; border: 0; border-radius: 50%; background: #5fd3b8; }
+.fk-nt { margin: 6px 0 10px; font-size: 14.5px; line-height: 1.75; color: #f0c4ab; }
+.fk-route .ln.un { background: repeating-linear-gradient(90deg, #d98a63 0 3px, transparent 3px 8px); }
+.fk-nt.fk-cht { color: #e9dcc0; }
+.fk-map.way { aspect-ratio: 1.7; }
+.nw { white-space: nowrap; }

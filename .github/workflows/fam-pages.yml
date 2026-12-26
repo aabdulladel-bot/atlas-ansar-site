@@ -11,6 +11,7 @@ on:
       - tools/build_pages.py
       - tools/bellies.py
       - tools/build_og.py
+      - tools/build_routes.py
       - tools/split_data.py
       - tools/stamp_assets.py
   workflow_dispatch:
@@ -30,6 +31,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Work out each family's route
+        run: python3 tools/build_routes.py
       - name: Move deferred data out of the page
         run: python3 tools/split_data.py
       - name: Stamp the page's own copies of app.js and site.css
