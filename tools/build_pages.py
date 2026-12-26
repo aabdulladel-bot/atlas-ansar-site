@@ -86,7 +86,7 @@ def EVOf(bs):
     if 'رواية' in bs:
         return ('ev-oral', 'رواية منقولة', 'نسبها قائم على رواية منقولة.')
     if 'عامة' in bs:
-        return ('ev-oral', 'نسبة عامة تحتاج تفصيلًا', 'تُنسب إلى الأنصار نسبة عامة، بلا جدّ أو بطن محدد بعد.')
+        return ('ev-oral', 'نسبة عامة تحتاج تفصيلًا', 'تُنسب إلى الأنصار نسبة عامة، بلا جدّ مسمّى بعد.')
     return ('ev-oral', bs or 'لم يُذكر الدليل', '')
 
 
@@ -115,6 +115,11 @@ def uniq(L):
             seen.add(x)
             out.append(x)
     return out
+
+
+def anc_txt(f):
+    """الجدّ كما يُعرض، ومعه قيده إن وُجد: «على المشهور»."""
+    return (f.get('c') or '') + (f'، {f["cq"]}' if f.get('cq') else '')
 
 
 def now_places(f):
@@ -370,7 +375,7 @@ def fam_page(f, ctx):
 
     # الوصف للبحث والمشاركة
     d1 = f"{f['n']}: من أسر الأنصار" + (f'، من {gen(b)}' if b else '') + (f' من {t}' if t else '') + '.'
-    d2 = f" جدّها المذكور {f['c']}." if f.get('c') else ''
+    d2 = f" جدّها المذكور {anc_txt(f)}." if f.get('c') else ''
     d3 = f' تقيم اليوم في {join_ar(now[:3])}' + (f' وغيرها' if len(now) > 3 else '') + '.' if now else ''
     desc = (d1 + d2 + d3 + f' دليل النسب: {ev_l}.').strip()
 
@@ -381,13 +386,15 @@ def fam_page(f, ctx):
     if now:
         t1 = join_ar(now) if len(now) <= 3 else '، '.join(now[:2]) + f' و{AR(len(now) - 2)} غيرها'
         to_html = f'<b>{esc(t1)}</b>اليوم'
+    elif f.get('tl'):
+        to_html = f'<b>{esc(f["tl"][0])}</b>{esc(f["tl"][1])}'
     else:
         to_html = '<b>اليوم</b>بالتواصل مع الأسرة'
     card = f"""<article class="fk" aria-labelledby="fkName">
 <span class="fk-stamp">أطلس الأنصار</span>
 <span class="fk-tb">{esc(tb)}</span>
 <h1 id="fkName">{esc(f['n'])}</h1>
-{f'<span class="fk-anc">الجدّ المذكور: {esc(f["c"])}</span>' if f.get('c') else ''}
+{f'<span class="fk-anc">الجدّ المذكور: {esc(anc_txt(f))}</span>' if f.get('c') else ''}
 {map_svg(f, D, med)}
 <div class="fk-route"><span><b>{esc(o1)}</b>{esc(o2)}</span><span class="ln" aria-hidden="true"></span><span>{to_html}</span></div>
 <div class="fk-ev"><span class="evb {ev_c}"><i></i>{esc(ev_l)}</span><br><b>كيف عرفنا؟</b> {esc(why)}{' <b>تنبيه:</b> اختُلف في نسبها بين المصادر.' if f.get('dis') else ''}</div>
@@ -407,7 +414,7 @@ def fam_page(f, ctx):
     if b:
         rows.append(('البطن', f'<a href="{bel_url(ctx, t, b)}">{esc(b)}</a>' + (f' · {esc(sub)}' if sub else '')))
     if f.get('c'):
-        a_txt = esc(f['c'])
+        a_txt = esc(anc_txt(f))
         if anc:
             a_txt += f' <small>({esc(CAT.get(anc["cat"], ""))})</small>' if CAT.get(anc['cat']) else ''
         rows.append(('الجدّ المذكور', a_txt))
