@@ -85,7 +85,7 @@ def name_lines(s):
 def info(f, D, by_id, med):
     ev_c, ev_l, _ = P.EVF(f, by_id)
     now = P.now_places(f)
-    return dict(n=f['n'], tb=' · '.join(x for x in (f.get('t'), f.get('b')) if x), c=f.get('c') or '', ev=[ev_c, ev_l],
+    return dict(n=f['n'], tb=' · '.join(x for x in (f.get('t'), f.get('b')) if x), c=P.anc_txt(f), ev=[ev_c, ev_l],
                 a=f['o']['p'] if f.get('o') and f['o'].get('p') else 'المدينة', z=now[0] if len(now) == 1 else '',
                 pts=[[round(x, 1), round(y, 1)] for x, y in (P.route_pts(f, D, med) or [med])])
 
