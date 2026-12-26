@@ -984,11 +984,11 @@ details.e-det:not([open]):hover > summary::after { background: var(--btn); color
 
 /* ===== السردية: خط زمني، واقتباسات بلفظها، وأبواب إلى الأطلس ===== */
 .nr-tl { position: sticky; top: -4px; z-index: 3; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; margin: 0 -16px; padding: 10px 10px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
-.nr-tl button { position: relative; display: grid; justify-items: center; gap: 2px; border: 0; background: none; color: var(--muted); font: inherit; padding: 2px 1px; cursor: pointer; min-width: 0; }
+.nr-tl button { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; border: 0; background: none; color: var(--muted); font: inherit; padding: 2px 1px; cursor: pointer; min-width: 0; }
 .nr-tl button::before { content: ""; position: absolute; top: 9px; inset-inline-start: 50%; width: 100%; height: 2px; background: var(--line); z-index: -1; }
 .nr-tl button:last-child::before { display: none; }
 .nr-tl button.past::before { background: var(--accent); }
-.nr-tl i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); transition: transform .3s, background .3s, border-color .3s; }
+.nr-tl i { width: 12px; height: 12px; margin-bottom: 7px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); transition: transform .3s, background .3s, border-color .3s; }
 .nr-tl button.past i { border-color: var(--accent); background: var(--accent); }
 .nr-tl button.on i { border-color: var(--accent); background: var(--accent); transform: scale(1.35); box-shadow: 0 0 0 4px var(--accent-soft); }
 .nr-tl b { font-size: 13px; line-height: 1.1; }
@@ -996,7 +996,7 @@ details.e-det:not([open]):hover > summary::after { background: var(--btn); color
 .nr-tl span { display: none; font-size: 13px; line-height: 1.3; text-align: center; }
 .nr-tl button.on { color: var(--accent); }
 .nr-tl button.on span { display: block; }
-@media (min-width: 720px) { .nr-tl span { display: block; } .nr-tl small { font-size: 12.5px; } }
+@media (min-width: 720px) { .nr-tl br { display: none; } .nr-tl span { display: block; } .nr-tl small { font-size: 12.5px; } }
 .nr-hero { text-align: center; padding-top: 12px; }
 .nr-hero > p { text-align: start; }
 .nr-hero .nr-kicker { text-align: center; margin: 0; font-size: 13px; letter-spacing: .08em; color: var(--muted); }
