@@ -140,28 +140,44 @@ def join_ar(L):
     return '، '.join(L[:-1]) + ' و' + L[-1]
 
 
-# ---------- الخريطة الصغيرة، كما في app.js (routePts/fit/curve) ----------
-def route_pts(f, D, med):
-    pts = []
+# ---------- الخريطة الصغيرة، كما في app.js (routeParts/famRoute/fit/curve) ----------
+def origin_pt(f, D):
+    """موضع الأصل المذكور: من المواضع، ثم من مواضع الأسر بالاسم نفسه، ثم من البلدان."""
+    o = f['o'].get('p') if f.get('o') else None
+    if not o:
+        return None
+    op = next((p for p in D['places'] if p.get('x') is not None and (p['p'] == o or o.startswith(p['p']))), None)
+    if op:
+        return (op['x'], op['y'])
+    s = next((s for x in D['fams'] for s in x['s'] if s.get('x') is not None and s['p'] == o), None) \
+        or next((g for g in D['geo'] if g['name'] == o), None)
+    return (s['x'], s['y']) if s else None
 
-    def add(x, y):
-        if x is None:
-            return
-        if not pts or math.hypot(pts[-1][0] - x, pts[-1][1] - y) > 1:
-            pts.append((x, y))
-    if f.get('o'):
-        op = next((p for p in D['places'] if p.get('x') is not None and (p['p'] == f['o']['p'] or f['o']['p'].startswith(p['p']))), None)
-        if op:
-            add(op['x'], op['y'])
+
+def near(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1]) <= 1
+
+
+def route_parts(f, D, med):
+    """(الأصل ثم المحطات، مواضع اليوم): الأول وحده طريق، والثانية تتفرع من آخره ولا يصل بينها خط."""
+    # إن كان الأصل من مواضعها المرتّبة فله مكانه فيها، ولا يُقدَّم عليها
+    own = f.get('o') and any(s['k'] != 'معاصر' and s['p'] == f['o'].get('p') for s in f['s'])
+    way, now, o = [], [], None if own else origin_pt(f, D)
+    if o:
+        way.append(o)
     for s in f['s']:
+        if s.get('x') is None:
+            continue
+        p = (s['x'], s['y'])
         if s['k'] != 'معاصر':
-            add(s.get('x'), s.get('y'))
-    for s in f['s']:
-        if s['k'] == 'معاصر':
-            add(s.get('x'), s.get('y'))
-    if len(pts) < 2 and med:
-        pts.insert(0, med)
-    return pts if len(pts) >= 2 else []
+            if not way or not near(way[-1], p):
+                way.append(p)
+        elif not any(near(q, p) for q in now):
+            now.append(p)
+    # من لم يُذكر أصلها تبدأ من المدينة منطلق الأنصار، كما في سطر البطاقة
+    if med and not (f.get('o') and f['o'].get('p')) and (way or now) and not (way and near(way[0], med)):
+        way.insert(0, tuple(med))
+    return way, now
 
 
 def fit(pts, pad, minw, ratio):
@@ -190,18 +206,25 @@ def curve(pts):
 
 
 def map_svg(f, D, med):
-    pts = route_pts(f, D, med)
-    if not pts:
+    way, now = route_parts(f, D, med)
+    if not way + now:
         return ''
-    vb = fit(pts, 26, 110, 2.1)
-    k = vb[2] / 360
-    a, b = pts[0], pts[-1]
-    mid = ''.join(f'<circle cx="{n1(x)}" cy="{n1(y)}" r="{n1(2.4 * k)}" fill="#e4bb62" opacity=".8"/>' for x, y in pts[1:-1])
-    return (f'<svg class="fk-map" viewBox="{" ".join(n1(v) for v in vb)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="رحلة الأسرة على الخريطة">'
+    vb = fit(way + now, 26, 110, 2.1)
+    k, many = vb[2] / 360, len(now) > 1
+
+    def dot(p, r, col, op=''):
+        return f'<circle cx="{n1(p[0])}" cy="{n1(p[1])}" r="{n1(r * k)}" fill="{col}"{op}/>'
+
+    def line(pts, w):
+        return (f'<path d="{curve(pts)}" fill="none" stroke="#e4bb62" stroke-width="{n1(w * k)}" '
+                f'stroke-dasharray="{n1(5 * k)} {n1(4 * k)}" stroke-linecap="round"/>')
+    arms = ''.join(line([way[-1], q], 1.4 if many else 2.2) for q in now if way and not near(way[-1], q))
+    return (f'<svg class="fk-map" viewBox="{" ".join(n1(v) for v in vb)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="مواضع الأسرة على الخريطة">'
             f'<use href="/assets/land.svg#land" fill="rgba(159,216,198,.10)" stroke="rgba(159,216,198,.28)" stroke-width="{n1(0.6 * k)}"/>'
-            f'<path d="{curve(pts)}" fill="none" stroke="#e4bb62" stroke-width="{n1(2.2 * k)}" stroke-dasharray="{n1(5 * k)} {n1(4 * k)}" stroke-linecap="round"/>'
-            f'{mid}<circle cx="{n1(a[0])}" cy="{n1(a[1])}" r="{n1(10 * k)}" fill="#e4bb62" opacity=".2"/><circle cx="{n1(a[0])}" cy="{n1(a[1])}" r="{n1(3.6 * k)}" fill="#e4bb62"/>'
-            f'<circle cx="{n1(b[0])}" cy="{n1(b[1])}" r="{n1(11 * k)}" fill="#5fd3b8" opacity=".22"/><circle cx="{n1(b[0])}" cy="{n1(b[1])}" r="{n1(4 * k)}" fill="#5fd3b8"/></svg>')
+            + arms + (line(way, 2.2) if len(way) > 1 else '')
+            + ''.join(dot(p, 2.6, '#e4bb62') for p in way[1:])
+            + (dot(way[0], 10, '#e4bb62', ' opacity=".2"') + dot(way[0], 3.6, '#e4bb62') if way else '')
+            + ''.join(dot(p, 7 if many else 11, '#5fd3b8', ' opacity=".22"') + dot(p, 3.2 if many else 4, '#5fd3b8') for p in now) + '</svg>')
 
 
 # ---------- خيط الأسرة، كما في app.js (famThread) ----------

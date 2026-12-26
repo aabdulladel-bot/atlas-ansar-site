@@ -23,7 +23,7 @@ import build_pages as P  # noqa: E402
 ROOT = P.ROOT
 W, H, K = 1200, 630, 2          # يُرسم بضعف المقاس ثم يُصغَّر
 RIGHT, TEXTW = 1130, 640
-VER = '1'                       # يُرفع عند تغيير التصميم فتُعاد الصور كلها
+VER = '2'                       # يُرفع عند تغيير التصميم فتُعاد الصور كلها
 GOLD, TEAL, INK, SOFT = '#e4bb62', '#5fd3b8', '#ffffff', '#c9d9d3'
 EVC = {'ev-doc': TEAL, 'ev-book': GOLD, 'ev-oral': '#dfe9e5'}
 
@@ -83,11 +83,15 @@ def name_lines(s):
 
 
 def info(f, D, by_id, med):
+    way, today = P.route_parts(f, D, med)
+    if not way + today:
+        way = [med]
+    r1 = lambda L: [[round(x, 1), round(y, 1)] for x, y in L]
     ev_c, ev_l, _ = P.EVF(f, by_id)
     now = P.now_places(f)
     return dict(n=f['n'], tb=' · '.join(x for x in (f.get('t'), f.get('b')) if x), c=P.anc_txt(f), ev=[ev_c, ev_l],
                 a=f['o']['p'] if f.get('o') and f['o'].get('p') else 'المدينة', z=now[0] if len(now) == 1 else '',
-                pts=[[round(x, 1), round(y, 1)] for x, y in (P.route_pts(f, D, med) or [med])])
+                pts=r1(way), now=r1(today))
 
 
 def info_belly(b, D, med):
@@ -111,7 +115,8 @@ def draw(job):
     # الخريطة في النصف الأيسر
     box = (50, 70, 390, 490)
     star = d.get('star') or []
-    vb = P.fit([tuple(p) for p in d['pts'] + star], 14, 110, box[2] / box[3])
+    today = d.get('now') or []
+    vb = P.fit([tuple(p) for p in d['pts'] + today + star], 14, 110, box[2] / box[3])
     s = box[2] / vb[2]
     at = lambda x, y: ((box[0] + (x - vb[0]) * s) * K, (box[1] + (y - vb[1]) * s) * K)
     for ring in land:
@@ -127,26 +132,30 @@ def draw(job):
     g = ImageDraw.Draw(im, 'RGBA')
     dot = lambda x, y, r, c: g.ellipse([x - r * K, y - r * K, x + r * K, y + r * K], fill=c)
     P2 = [at(*p) for p in d['pts']]
-    line = []
-    for (ax, ay), (bx, by) in zip(P2, P2[1:]):
+    T2 = [at(*p) for p in today]
+    many = len(T2) > 1
+    # الطريق خط واحد، ومواضع اليوم تتفرع من آخره
+    segs = [(a, b, 4) for a, b in zip(P2, P2[1:])] + [(P2[-1], q, 2.6 if many else 4) for q in T2 if P2 and math.dist(P2[-1], q) > 2 * K]
+    for (ax, ay), (bx, by), lw in segs:
+        run = 0
         mx, my = (ax + bx) / 2, (ay + by) / 2 - math.hypot(bx - ax, by - ay) * .18
-        line += [((1 - t) ** 2 * ax + 2 * t * (1 - t) * mx + t * t * bx, (1 - t) ** 2 * ay + 2 * t * (1 - t) * my + t * t * by) for t in (i / 200 for i in range(201))]
-    run = 0
-    for a, b in zip(line, line[1:]):
-        if run % (22 * K) < 13 * K:
-            g.line([a, b], fill=GOLD, width=4 * K)
-        run += math.hypot(b[0] - a[0], b[1] - a[1])
-    for p in P2[1:-1]:
-        dot(*p, 5, GOLD)
+        line = [((1 - t) ** 2 * ax + 2 * t * (1 - t) * mx + t * t * bx, (1 - t) ** 2 * ay + 2 * t * (1 - t) * my + t * t * by) for t in (i / 200 for i in range(201))]
+        for a, b in zip(line, line[1:]):
+            if run % (22 * K) < 13 * K:
+                g.line([a, b], fill=GOLD, width=round(lw * K))
+            run += math.hypot(b[0] - a[0], b[1] - a[1])
+    for p in P2[1:]:
+        dot(*p, 6, GOLD)
     for p in star:
         (ax, ay), (bx, by) = P2[0], at(*p)
         mx, my = (ax + bx) / 2, (ay + by) / 2 - math.hypot(bx - ax, by - ay) * .18
         g.line([((1 - t) ** 2 * ax + 2 * t * (1 - t) * mx + t * t * bx, (1 - t) ** 2 * ay + 2 * t * (1 - t) * my + t * t * by) for t in (i / 60 for i in range(61))],
                fill=(95, 211, 184, 90), width=2 * K)
         dot(bx, by, 5, TEAL)
-    dot(*P2[0], 24, (228, 187, 98, 60)); dot(*P2[0], 10, GOLD)
-    if len(P2) > 1:
-        dot(*P2[-1], 24, (95, 211, 184, 60)); dot(*P2[-1], 10, TEAL)
+    if P2:
+        dot(*P2[0], 24, (228, 187, 98, 60)); dot(*P2[0], 10, GOLD)
+    for p in T2:
+        dot(*p, 15 if many else 24, (95, 211, 184, 60)); dot(*p, 7 if many else 10, TEAL)
     # النص
     nf, nz, NL = name_lines(d['n'])
     rows = [('b', ('من بطون الأنصار' if d.get('kind') else 'من أسر الأنصار') + (f' · {d["tb"]}' if d['tb'] else ''), TEAL, 30, 'thm-sans-700')]

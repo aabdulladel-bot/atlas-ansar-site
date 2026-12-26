@@ -464,14 +464,41 @@ function landHas(mask, x, y, dpr) {
     el.addEventListener('pointercancel', () => x0 = null);
   }
   /* maps: a docked mini-map and a full sheet; both follow the active family */
-  function routePts(f) {
-    if (!f) return [];
-    const pts = [];
-    const add = (x, y) => { if (x == null) return; const l = pts[pts.length - 1]; if (!l || Math.hypot(l[0] - x, l[1] - y) > 1) pts.push([x, y]); };
-    if (f.o) { const op = D.places.find(p => p.x != null && (p.p === f.o.p || f.o.p.indexOf(p.p) === 0)); if (op) add(op.x, op.y); }
-    f.s.filter(s => s.k !== 'معاصر').forEach(s => add(s.x, s.y));
-    f.s.filter(s => s.k === 'معاصر').forEach(s => add(s.x, s.y));
-    return pts;
+  /* موضع الأصل المذكور: من المواضع، ثم من مواضع الأسر بالاسم نفسه، ثم من البلدان. ما لا موضع له يعود فارغًا */
+  const LOCN = {};
+  D.fams.forEach(f => f.s.forEach(s => { if (s.x != null && !LOCN[s.p]) LOCN[s.p] = [s.x, s.y]; }));
+  D.geo.forEach(g => { if (g.x != null && !LOCN[g.name]) LOCN[g.name] = [g.x, g.y]; });
+  function originPt(f) {
+    const o = f.o && f.o.p; if (!o) return null;
+    const op = D.places.find(p => p.x != null && (p.p === o || o.indexOf(p.p) === 0));
+    return op ? [op.x, op.y] : LOCN[o] || null;
+  }
+  /* way: الأصل ثم المحطات بترتيبها، وهو وحده طريق. now: مواضع اليوم، تتفرع من آخر الطريق ولا يصل بينها خط */
+  function routeParts(f) {
+    /* إن كان الأصل من مواضعها المرتّبة فله مكانه فيها، ولا يُقدَّم عليها */
+    const way = [], now = [], o = f && !f.s.some(s => s.k !== 'معاصر' && s.p === (f.o && f.o.p)) && originPt(f);
+    if (!f) return { way, now };
+    const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= 1;
+    const step = p => { if (!way.length || !near(way[way.length - 1], p)) way.push(p); };
+    if (o) step(o);
+    f.s.forEach(s => {
+      if (s.x == null) return;
+      const p = [s.x, s.y];
+      if (s.k !== 'معاصر') step(p); else if (!now.some(q => near(q, p))) now.push(p);
+    });
+    return { way, now };
+  }
+  const routePts = f => { const r = routeParts(f); return [...r.way, ...r.now]; };
+  /* خطوط الأسرة ونقاطها على الخريطة الكبيرة */
+  function routeMarks(f, k) {
+    const { way, now } = routeParts(f), from = way[way.length - 1], sw = `stroke-width:${1.5 * k}px`;
+    let out = '';
+    if (from) now.forEach(q => { if (Math.hypot(q[0] - from[0], q[1] - from[1]) > 1) out += `<path class="direct" d="${curve([from, q])}" style="stroke-width:${1.8 * k}px"/>`; });
+    if (way.length > 1) out += `<path class="rt" d="${curve(way)}" style="stroke-width:${2.4 * k}px;stroke-dasharray:${6 * k} ${5 * k}"/>`;
+    way.forEach((q, i) => { out += `<circle class="rtdot" cx="${q[0]}" cy="${q[1]}" r="${(i ? 3.6 : 4.6) * k}" style="${sw}"/>`; });
+    now.forEach(q => { out += `<circle class="rtnow" cx="${q[0]}" cy="${q[1]}" r="${(now.length > 1 ? 4.4 : 5.5) * k}" style="${sw}"/>`; });
+    if (f.o && originPt(f) && routePts(f).length > 1) out += `<text class="plab" x="${way[0][0]}" y="${way[0][1] - 9 * k}" text-anchor="middle" font-size="${11 * k}" style="stroke-width:${3 * k}px;fill:var(--gold)">الأصل</text>`;
+    return out;
   }
   function fit(pts, pad, minW, ratio) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -516,23 +543,15 @@ function landHas(mask, x, y, dpr) {
     let html = '';
     const rOf = p => (wide && big ? 2.6 + Math.sqrt(p.f.length) * 1.1 : big ? 3.4 + Math.sqrt(p.f.length) * 1.6 : 3) * k;
     html += here.map(p => `<circle class="pin${!quiet && key(p.p, p.c) === st.place ? ' here' : ''}${big ? ' hit' : ''}" data-k="${esc(key(p.p, p.c))}" cx="${p.x}" cy="${p.y}" r="${rOf(p)}"><title>${esc(p.p)} · ${CNT(p.f.length, 'أسرة')}</title></circle>`).join('');
-    if (f && f.o && !quiet) {
-      const op = D.places.find(q => q.x != null && q.p === f.o.p);
-      if (op) f.s.filter(q => q.k === 'معاصر' && q.x != null).forEach(q => {
-        if (Math.hypot(q.x - op.x, q.y - op.y) < 1) return;
-        const mx = (op.x + q.x) / 2, my = (op.y + q.y) / 2 - Math.hypot(q.x - op.x, q.y - op.y) * .15;
-        html += `<path class="direct" d="M${op.x} ${op.y} Q${mx} ${my} ${q.x} ${q.y}" style="stroke-width:${2.6 * k}px"/>`;
-        if (big) html += `<text class="plab" x="${mx}" y="${my - 6 * k}" text-anchor="middle" font-size="${11 * k}" style="stroke-width:${3 * k}px;fill:var(--accent)">الأصل</text>`;
-      });
-    }
-    if (pts.length > 1) html += `<path class="rt" d="${curve(pts)}" style="stroke-width:${2.4 * k}px;stroke-dasharray:${6 * k} ${5 * k}"/>`;
-    pts.forEach((q, i) => { const last = i === pts.length - 1; html += `<circle class="${last ? 'rtnow' : 'rtdot'}" cx="${q[0]}" cy="${q[1]}" r="${(last ? 5.5 : 3.6) * k}" style="stroke-width:${1.5 * k}px"/>`; });
+    if (f && !quiet) html += routeMarks(f, k);
     if (big) {
       const vis = here.filter(p => p.x > vb[0] && p.x < vb[0] + vb[2] && p.y > vb[1] && p.y < vb[1] + vb[3]), placed = [], seen = new Set();
       const solid = vis.map(p => { const r = rOf(p) * .8; return [p.x - r, p.y - r, p.x + r, p.y + r]; });
+      /* ومواضع الأسرة المختارة لا يغطيها اسم */
+      if (!quiet) pts.forEach(([x, y]) => solid.push([x - 5 * k, y - 5 * k, x + 5 * k, y + 5 * k]));
       const names = vis.map(p => ({ x: p.x, y: p.y, r: rOf(p), t: p.p.split(/\s*[(·،؛:]/)[0].trim() || p.p, n: p.f.length }));
       const nm = clusterNames8(names, k, placed, seen, solid, vb, wide ? (vis.length > 90 ? 14 : 30) : 24);
-      html += geoLabels6(k, placed, solid, seen, vb) + nm;
+      html += geoLabels6(k, placed, solid, seen, vb, quiet ? [] : pts) + nm;
     }
     mapLayer(svg, html);
   }
@@ -555,7 +574,7 @@ function landHas(mask, x, y, dpr) {
     $('#miniCap').textContent = f ? f.n : 'خريطة الأطلس';
     const dock = document.querySelector('.fam-dock'); if (dock) dock.hidden = mapQuiet();
     if (!$('#sheet').hidden && LS.mode !== 'layers' && !mapQuiet()) famList8();
-    { $('#mapleg').innerHTML = f ? '<span><i style="background:var(--accent)"></i>موطن الأسرة اليوم</span><span><i style="background:var(--gold)"></i>مسارها من أصلها</span>' : '<span><i style="background:var(--accent)"></i>مدينة أو قرية فيها أسر، وكلما كبرت النقطة زادت الأسر</span>'; }
+    { $('#mapleg').innerHTML = f ? '<span><i style="background:var(--accent)"></i>موطن الأسرة اليوم</span>' + (routeParts(f).way.length ? '<span><i style="background:var(--gold)"></i>أصلها ومحطاتها</span>' : '') : '<span><i style="background:var(--accent)"></i>مدينة أو قرية فيها أسر، وكلما كبرت النقطة زادت الأسر</span>'; }
     if (!$('#sheet').hidden && LS.mode !== 'layers') { paint($('#bigSvg'), true); $('#sheetTitle').textContent = LS.all ? 'كل الأطلس: نقاط وجود الأسر' : mapQuiet() ? 'المدينة المختارة: اضغط أي مدينة لعرض أسرها' : f ? (f.o ? `${f.n}: من ${f.o.p} إلى اليوم` : `${f.n}: موطنها اليوم`) : `${(placeBy[st.place] || {}).p || 'هذا الموضع'}: ${CNT(st.list.length, 'أسرة')} · اضغط أسرة لترى مسارها`; }
   }
   /* عرض يدوي للمدن والكل: سحب للتحريك، وعجلة للتكبير، ونقرتان مزدوجتان للعودة */
@@ -1376,19 +1395,7 @@ function landHas(mask, x, y, dpr) {
   }
   function routeSVG3(f, k) {
     if (!f || LS3.route !== 'sel') return '';
-    let out = '';
-    const op = f.o ? D.places.find(q => q.x != null && q.p === f.o.p) : null;
-    const now = f.s.filter(q => q.k === 'معاصر' && q.x != null);
-    if (op) now.forEach(q => {
-      if (Math.hypot(q.x - op.x, q.y - op.y) < 1) return;
-      const mx = (op.x + q.x) / 2, my = (op.y + q.y) / 2 - Math.hypot(q.x - op.x, q.y - op.y) * .15;
-      out += `<path class="direct" d="M${op.x} ${op.y} Q${mx} ${my} ${q.x} ${q.y}" style="stroke-width:${2.6 * k}px"/>`;
-      out += `<text class="plab" x="${mx}" y="${my - 6 * k}" text-anchor="middle" font-size="${11 * k}" style="stroke-width:${3 * k}px;fill:var(--accent)">الأصل</text>`;
-    });
-    const pts = routePts(f);
-    if (pts.length > 1) out += `<path class="rt" d="${curve(pts)}" style="stroke-width:${2.4 * k}px;stroke-dasharray:${6 * k} ${5 * k}"/>`;
-    pts.forEach((q, i) => { const last = i === pts.length - 1; out += `<circle class="${last ? 'rtnow' : 'rtdot'}" cx="${q[0]}" cy="${q[1]}" r="${(last ? 5.5 : 3.6) * k}" style="stroke-width:${1.5 * k}px"/>`; });
-    return out;
+    return routeMarks(f, k);
   }
   /* الخريطة الموحّدة: تجميع المتقارب، ومسارات كل الأسر أو المختارة */
   const LS5 = { clus: true };
@@ -2006,9 +2013,14 @@ function landHas(mask, x, y, dpr) {
     return '<g id="clnames">' + out.join('') + '</g>';
   }
   /* أسماء الدول خلفية خافتة، ولا تُرسم فوق فقاعة أو اسم */
-  function geoLabels6(k, placed = [], solid = [], seen = new Set(), vb = null) {
+  function geoLabels6(k, placed = [], solid = [], seen = new Set(), vb = null, pts = []) {
     const fs = 12 * k, pad = 3 * k;
-    const out = D.geo.filter(g => {
+    /* البلد الذي تقع عليه نقطة من نقاط الأسرة يُرفع اسمه فوقها، فلا يغطيها ولا يختفي */
+    const up = g => {
+      const hw = g.name.length * fs * 0.3 + pad + 5 * k, q = pts.filter(p => Math.abs(p[0] - g.x) < hw && p[1] > g.y - fs - 5 * k && p[1] < g.y + fs * .35 + 5 * k).sort((a, b) => a[1] - b[1])[0];
+      return q ? { ...g, x: q[0], y: q[1] - 11 * k } : g;
+    };
+    const out = D.geo.map(up).filter(g => {
       const w = g.name.length * fs * 0.6, box = [g.x - w / 2 - pad, g.y - fs, g.x + w / 2 + pad, g.y + fs * .35];
       if (seen.has(g.name) || (vb && !(box[0] > vb[0] && box[2] < vb[0] + vb[2] && box[1] > vb[1] && box[3] < vb[1] + vb[3])) || hit8(box, placed) || hit8(box, solid)) return false;
       placed.push(box); return true;
@@ -2556,22 +2568,32 @@ function landHas(mask, x, y, dpr) {
     };
     const basisOf = f => DEGP[f.bs] || 'بلا درجة إثبات مذكورة';
     const KIND = { 'أصل': 'الأصل', 'محطة': 'محطة', 'معاصر': 'اليوم' };
+    /* from: النقطة التي يصل منها الخط. الأصل والمحطات متتابعة، ومواضع اليوم تتفرع من آخرها، فإن لم يُعلم أصل ولا محطة بقيت نقاطًا */
     const journeyOf = f => {
-      const pts = [];
-      const o = f.o && PLX(f.o.p);
-      if (o) pts.push({ k: 'أصل', n: f.o.p, x: o.x, y: o.y });
-      (f.s || []).forEach(s => {
-        const q = PLX(s.b); if (!q) return;
+      const pts = [], near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) < 6;
+      const S8 = (f.s || []).filter(s => s.x != null).map(s => ({ s, q: s }));
+      const o = !S8.some(z => z.s.k !== 'معاصر' && z.s.p === (f.o && f.o.p)) && originPt(f);
+      if (o) pts.push({ k: 'أصل', n: f.o.p, x: o[0], y: o[1], from: null });
+      S8.filter(z => z.s.k !== 'معاصر').forEach(({ s, q }) => {
         const last = pts[pts.length - 1];
         /* موضعان متلاصقان على الخريطة مكان واحد، فلا يُرسم بينهما خط */
-        if (last && Math.hypot(last.x - q.x, last.y - q.y) < 6) { if (s.k === 'معاصر') last.k = 'معاصر'; return; }
-        pts.push({ k: s.k === 'معاصر' ? 'معاصر' : s.k === 'أصل' ? 'أصل' : 'محطة', n: s.b, x: q.x, y: q.y });
+        if (last && near(last, q)) return;
+        pts.push({ k: s.k === 'أصل' ? 'أصل' : 'محطة', n: s.b, x: q.x, y: q.y, from: last ? pts.length - 1 : null });
+      });
+      const end = pts.length ? pts.length - 1 : null;
+      S8.filter(z => z.s.k === 'معاصر').forEach(({ s, q }) => {
+        const by = end != null && near(pts[end], q);
+        if (by && pts[end].n === s.b) { pts[end].k = 'معاصر'; return; }
+        if (pts.some(p => p.arm && near(p, q))) return;
+        pts.push({ k: 'معاصر', n: s.b, x: q.x, y: q.y, from: by ? null : end, arm: true });
       });
       return pts;
     };
+    const lined = pts => pts.some(p => p.from != null);
+    const phases = pts => pts.filter(p => p.from != null && !p.arm).length + (pts.some(p => p.arm && p.from != null) ? 1 : 0);
     let DL = null;
     try { if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { DL = x || null; }, () => {}); } catch (e) {}
-    const withRoute = FAMS.filter(f => journeyOf(f).length >= 2).length;
+    const withRoute = FAMS.filter(f => lined(journeyOf(f))).length;
     cnt.textContent = `${CNT(withRoute, 'أسرة')} من ${FAMS.length.toLocaleString('en-US')} لها رحلة مرسومة على الخريطة`;
     dl.innerHTML = FAMS.map(f => `<option value="${esc(f.n)}"></option>`).join('');
 
@@ -2586,14 +2608,17 @@ function landHas(mask, x, y, dpr) {
       ctx.save();
       ctx.beginPath(); ctx.rect(X, Y, W, H); ctx.clip();
       ctx.save(); ctx.transform(S, 0, 0, S, ox, oy); ctx.fillStyle = 'rgba(120,170,150,.16)'; ctx.fill(LAND); ctx.restore();
-      const P = pts.map(to), L = P.length - 1;
+      const P = pts.map(to), N = phases(pts), W8 = pts.filter(p => p.from != null && !p.arm).length;
+      /* المحطات تُرسم واحدة بعد أخرى، ثم تتفرع مواضع اليوم معًا */
+      const at = i => pts[i].from == null ? 1 : Math.max(0, Math.min(1, prog * N - (pts[i].arm ? W8 : i - 1)));
       const bez = (a, b) => {
         const mx = (a[0] + b[0]) / 2 - (b[1] - a[1]) * 0.22, my = (a[1] + b[1]) / 2 + (b[0] - a[0]) * 0.22 - Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.12;
         return t => { const v = 1 - t; return [v * v * a[0] + 2 * v * t * mx + t * t * b[0], v * v * a[1] + 2 * v * t * my + t * t * b[1]]; };
       };
-      let head = null;
-      for (let i = 0; i < L; i++) {
-        const f = bez(P[i], P[i + 1]), u = Math.max(0, Math.min(1, prog * L - i));
+      const heads = [];
+      for (let i = 0; i < P.length; i++) {
+        if (pts[i].from == null) continue;
+        const f = bez(P[pts[i].from], P[i]), u = at(i);
         ctx.setLineDash([3 * k, 6 * k]); ctx.strokeStyle = 'rgba(95,211,184,.22)'; ctx.lineWidth = 1.2 * k;
         ctx.beginPath(); for (let j = 0; j <= 60; j++) { const [x, y] = f(j / 60); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
         ctx.stroke(); ctx.setLineDash([]);
@@ -2602,15 +2627,18 @@ function landHas(mask, x, y, dpr) {
           const n = Math.max(2, Math.round(60 * u));
           for (let j = 0; j <= n; j++) { const [x, y] = f(u * j / n); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
           ctx.stroke();
-          if (u < 1) head = f(u);
+          if (u < 1) heads.push(f(u));
         }
       }
-      if (head) {
+      heads.forEach(head => {
         ctx.fillStyle = 'rgba(247,241,228,.28)'; ctx.beginPath(); ctx.arc(head[0], head[1], 9 * k, 0, 6.2832); ctx.fill();
         ctx.fillStyle = '#f7f1e4'; ctx.beginPath(); ctx.arc(head[0], head[1], 3 * k, 0, 6.2832); ctx.fill();
-      }
+      });
+      /* الأسماء: الأصل والمحطات أولًا، ولا يعلو اسم اسمًا ولا نقطة، وما لا مكان له يبقى في القائمة تحت الخريطة */
+      const used = P.map(q => [q[0] - 6 * k, q[1] - 6 * k, q[0] + 6 * k, q[1] + 6 * k]);
+      const free = b => b[0] >= X + 4 * k && b[2] <= X + W - 4 * k && b[1] >= Y + 4 * k && b[3] <= Y + H - 4 * k && !used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]);
       P.forEach((q, i) => {
-        const p = pts[i], reached = i === 0 || prog * L >= i;
+        const p = pts[i], reached = at(i) >= 1;
         const col = p.k === 'أصل' ? '#e4bb62' : p.k === 'معاصر' ? '#f7f1e4' : '#5fd3b8';
         const r = (p.k === 'أصل' ? 6 : p.k === 'معاصر' ? 5.5 : 4.2) * k;
         ctx.globalAlpha = reached ? 1 : 0.3;
@@ -2618,12 +2646,26 @@ function landHas(mask, x, y, dpr) {
         ctx.fillStyle = col; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 6.2832); ctx.fill();
         ctx.globalAlpha = 1;
         if (reached) {
-          const left = q[0] < X + W / 2, tx = q[0] + (left ? 1 : -1) * 10 * k, ty = q[1] - 2 * k;
-          ctx.textAlign = left ? 'left' : 'right'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+          ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
           ctx.font = `600 ${13 * k}px ${FONT}`; ctx.lineWidth = 3.5 * k; ctx.strokeStyle = 'rgba(4,10,8,.9)';
+          const w = ctx.measureText(p.n).width, in8 = q[0] < X + W / 2, kd = KIND[p.k] || '';
+          let put = null;
+          for (const tall of [true, false]) {
+            for (const l of [in8, !in8]) for (const dy of [0, -12, 12]) {
+              if (put) break;
+              const tx = q[0] + (l ? 1 : -1) * 10 * k, ty = q[1] + (dy - 2) * k, x0 = l ? tx : tx - w;
+              const b = [x0, ty - 8 * k, x0 + w, ty + (tall ? 22 : 8) * k];
+              if (free(b)) put = { l, tx, ty, tall, b };
+            }
+          }
+          if (!put) return;
+          used.push(put.b);
+          const { tx, ty } = put;
+          ctx.textAlign = put.l ? 'left' : 'right';
           ctx.strokeText(p.n, tx, ty); ctx.fillStyle = '#eef6f2'; ctx.fillText(p.n, tx, ty);
+          if (!put.tall) return;
           ctx.font = `500 ${11 * k}px ${BODY}`; ctx.fillStyle = 'rgba(238,246,242,.6)';
-          ctx.strokeText(KIND[p.k] || '', tx, ty + 15 * k); ctx.fillText(KIND[p.k] || '', tx, ty + 15 * k);
+          ctx.strokeText(kd, tx, ty + 15 * k); ctx.fillText(kd, tx, ty + 15 * k);
         }
       });
       ctx.restore();
@@ -2643,8 +2685,8 @@ function landHas(mask, x, y, dpr) {
     }
     function play(f, pts) {
       cancelAnimationFrame(raf); cur = { f, pts }; stage.hidden = false; CTX = size();
-      if (RM || pts.length < 2) { draw(1); return; }
-      const dur = Math.min(9000, 1600 + (pts.length - 1) * 1100), t0 = performance.now();
+      if (RM || !lined(pts)) { draw(1); return; }
+      const dur = Math.min(9000, 1600 + phases(pts) * 1100), t0 = performance.now();
       const tick = now => { const p = Math.min(1, (now - t0) / dur); draw(p); if (p < 1) raf = requestAnimationFrame(tick); };
       raf = requestAnimationFrame(tick);
     }
@@ -2656,8 +2698,9 @@ function landHas(mask, x, y, dpr) {
       const pts = journeyOf(f);
       const steps = pts.map(p => `<li><b>${esc(KIND[p.k] || p.k)}</b><span>${esc(p.n)}</span></li>`).join('');
       let note;
-      const originNote = f.o && !PLX(f.o.p) ? ` أصلها المنصوص «${esc(f.o.p)}» لم يُرسم موضعه بعد، فيبدأ الطريق من أول موضع معلوم.` : '';
-      if (pts.length >= 2) note = '<p class="fj-note">الطريق هنا يمرّ بما هو منصوص للأسرة فقط، وما لم يُنصّ عليه لا يُرسم.' + originNote + '</p>';
+      const originNote = f.o && !originPt(f) ? ` أصلها المنصوص «${esc(f.o.p)}» لم يُرسم موضعه على الخريطة بعد.` : '';
+      if (pts.length >= 2 && !lined(pts)) note = '<p class="fj-note">هذه مواضع الأسرة اليوم. ولم يُذكر الطريق بينها، فتظهر نقاطًا بلا خط.' + originNote + '</p>';
+      else if (pts.length >= 2) note = '<p class="fj-note">الطريق هنا يمرّ بما هو منصوص للأسرة فقط، وما لم يُنصّ عليه لا يُرسم.' + originNote + '</p>';
       else if (pts.length === 1) note = '<p class="fj-note">المعلوم عن هذه الأسرة حتى الآن موضع واحد، ولا طريق يُرسم بين موضعين.' + originNote + ' وبطاقتها تقرأ نسبها.</p>';
       else note = '<p class="fj-note">لا موضع منصوص لهذه الأسرة في الأطلس بعد. وبطاقتها تذكر ما هو معلوم من نسبها.</p>';
       out.innerHTML = `<article class="fj-card"><h3>${esc(f.n)}</h3>
@@ -2665,7 +2708,7 @@ function landHas(mask, x, y, dpr) {
         <p class="fj-basis"><b>الإثبات:</b> ${esc(basisOf(f))}${f.dis ? '. اختُلف في نسبها بين المصادر' : ''}.</p>
         ${pts.length ? `<ol class="fj-steps">${steps}</ol>` : ''}
         ${note}
-        <div class="fj-acts"><button type="button" data-fj="card">افتح البطاقة</button>${pts.length < 2 && bellySpread(f) ? '<button type="button" class="primary" data-fj="belly">انتشار بطنها على الخريطة</button>' : ''}${pts.length >= 2 ? '<button type="button" class="primary" data-fj="img">صدّر صورة الرحلة</button>' : ''}</div></article>`;
+        <div class="fj-acts"><button type="button" data-fj="card">افتح البطاقة</button>${pts.length < 2 && bellySpread(f) ? '<button type="button" class="primary" data-fj="belly">انتشار بطنها على الخريطة</button>' : ''}${pts.length >= 2 ? '<button type="button" class="primary" data-fj="img">' + (lined(pts) ? 'صدّر صورة الرحلة' : 'صدّر صورة المواضع') + '</button>' : ''}</div></article>`;
       if (pts.length) play(f, pts);
       else { stage.hidden = true; cur = null; }
     }
@@ -3496,20 +3539,22 @@ function landHas(mask, x, y, dpr) {
 
   /* --- بطاقة الأسرة: رحلتها ودليل نسبها، قابلة للمشاركة --- */
   const MED_PT = (() => { const q = D.places.find(x => x.p === 'المدينة المنورة' && x.x != null); return q ? [q.x, q.y] : null; })();
+  /* الأسرة التي لم يُذكر أصلها تبدأ من المدينة منطلق الأنصار، كما في سطر البطاقة. ومن ذُكر أصلها ولا موضع له تظهر نقاطها بلا خط */
   function famRoute(f) {
-    const pts = routePts(f);
-    if (pts.length < 2 && MED_PT) pts.unshift(MED_PT);
-    return pts.length >= 2 ? pts : [];
+    const { way, now } = routeParts(f);
+    if (MED_PT && !(f.o && f.o.p) && way.length + now.length && !(way[0] && Math.hypot(way[0][0] - MED_PT[0], way[0][1] - MED_PT[1]) <= 1)) way.unshift(MED_PT);
+    const from = way[way.length - 1];
+    return { way, now, arms: from ? now.filter(q => Math.hypot(q[0] - from[0], q[1] - from[1]) > 1).map(q => [from, q]) : [], all: [...way, ...now] };
   }
   function famMapSVG(f) {
-    const pts = famRoute(f); if (!pts.length) return '';
-    const vb = fit(pts, 26, 110, 2.1), k = vb[2] / 360, a = pts[0], b = pts[pts.length - 1];
-    const mid = pts.slice(1, -1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${2.4 * k}" fill="#e4bb62" opacity=".8"/>`).join('');
-    return `<svg class="fk-map" viewBox="${vb.map(v => v.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="رحلة الأسرة على الخريطة">
+    const { way, now, arms, all } = famRoute(f); if (!all.length) return '';
+    const vb = fit(all, 26, 110, 2.1), k = vb[2] / 360, a = way[0], many = now.length > 1;
+    const line = (P, w) => `<path d="${curve(P)}" fill="none" stroke="#e4bb62" stroke-width="${w * k}" stroke-dasharray="${5 * k} ${4 * k}" stroke-linecap="round"/>`;
+    return `<svg class="fk-map" viewBox="${vb.map(v => v.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="مواضع الأسرة على الخريطة">
       <path d="${D.land}" fill="rgba(159,216,198,.10)" stroke="rgba(159,216,198,.28)" stroke-width="${0.6 * k}"/>
-      <path d="${curve(pts)}" fill="none" stroke="#e4bb62" stroke-width="${2.2 * k}" stroke-dasharray="${5 * k} ${4 * k}" stroke-linecap="round"/>
-      ${mid}<circle cx="${a[0]}" cy="${a[1]}" r="${10 * k}" fill="#e4bb62" opacity=".2"/><circle cx="${a[0]}" cy="${a[1]}" r="${3.6 * k}" fill="#e4bb62"/>
-      <circle cx="${b[0]}" cy="${b[1]}" r="${11 * k}" fill="#5fd3b8" opacity=".22"/><circle cx="${b[0]}" cy="${b[1]}" r="${4 * k}" fill="#5fd3b8"/></svg>`;
+      ${arms.map(p => line(p, many ? 1.4 : 2.2)).join('')}${way.length > 1 ? line(way, 2.2) : ''}
+      ${way.slice(1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${2.6 * k}" fill="#e4bb62"/>`).join('')}${a ? `<circle cx="${a[0]}" cy="${a[1]}" r="${10 * k}" fill="#e4bb62" opacity=".2"/><circle cx="${a[0]}" cy="${a[1]}" r="${3.6 * k}" fill="#e4bb62"/>` : ''}
+      ${now.map(b => `<circle cx="${b[0]}" cy="${b[1]}" r="${(many ? 7 : 11) * k}" fill="#5fd3b8" opacity=".22"/><circle cx="${b[0]}" cy="${b[1]}" r="${(many ? 3.2 : 4) * k}" fill="#5fd3b8"/>`).join('')}</svg>`;
   }
   /* أسرة لا طريق معلومًا لها: تعرض الخريطة مواضع أسر بطنها، ويُكتب صراحةً أنها ليست رحلة الأسرة نفسها */
   const gen8 = b => String(b).replace(/^بنو /, 'بني ');
@@ -3692,11 +3737,11 @@ function landHas(mask, x, y, dpr) {
         const x = c.getContext('2d'); if (!x || !c.toBlob) { rej(); return; }
         const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0f2a23'); g.addColorStop(1, '#06100d');
         x.fillStyle = g; x.fillRect(0, 0, W, H);
-        const R = { x: 60, y: 520, w: 960, h: 440 }, BS = bellySpread(f), own = BS && routePts(f).pop(), pts = BS ? [MED_PT, ...BS.pts, ...(own ? [own] : [])] : famRoute(f);
+        const R = { x: 60, y: 520, w: 960, h: 440 }, BS = bellySpread(f), own = BS && routePts(f).pop(), FR = BS ? null : famRoute(f), pts = BS ? [MED_PT, ...BS.pts, ...(own ? [own] : [])] : FR.all;
         if (pts.length && typeof Path2D !== 'undefined') {
-          const vb = fit(pts, 30, 120, R.w / R.h), sc = R.w / vb[2];
+          const vb = fit(pts, 30, 120, R.w / R.h), sc = Math.min(R.w / vb[2], R.h / vb[3]);
           x.save(); x.beginPath(); x.rect(R.x, R.y, R.w, R.h); x.clip();
-          x.setTransform(sc, 0, 0, sc, R.x - vb[0] * sc, R.y - vb[1] * sc);
+          x.setTransform(sc, 0, 0, sc, R.x + R.w / 2 - (vb[0] + vb[2] / 2) * sc, R.y + R.h / 2 - (vb[1] + vb[3] / 2) * sc);
           x.fillStyle = 'rgba(159,216,198,.12)'; x.strokeStyle = 'rgba(159,216,198,.3)'; x.lineWidth = 1.2 / sc;
           const land = new Path2D(D.land); x.fill(land); x.stroke(land);
           const dot = (p, col, r) => { x.globalAlpha = .25; x.fillStyle = col; x.beginPath(); x.arc(p[0], p[1], r * 2.6 / sc, 0, 6.2832); x.fill(); x.globalAlpha = 1; x.beginPath(); x.arc(p[0], p[1], r / sc, 0, 6.2832); x.fill(); };
@@ -3705,8 +3750,10 @@ function landHas(mask, x, y, dpr) {
             x.strokeStyle = 'rgba(95,211,184,.4)'; x.lineWidth = 3 / sc; BS.pts.forEach(p => x.stroke(new Path2D(curve([MED_PT, p]))));
             BS.pts.forEach(p => dot(p, '#5fd3b8', 8)); dot(MED_PT, '#e4bb62', 11); if (own) dot(own, '#ffffff', 11);
           } else {
-            x.setLineDash([16 / sc, 12 / sc]); x.strokeStyle = '#e4bb62'; x.lineWidth = 6 / sc; x.stroke(new Path2D(curve(pts))); x.setLineDash([]);
-            dot(pts[0], '#e4bb62', 11); dot(pts[pts.length - 1], '#5fd3b8', 12);
+            const many = FR.now.length > 1;
+            x.setLineDash([16 / sc, 12 / sc]); x.strokeStyle = '#e4bb62'; x.lineWidth = (many ? 3.6 : 6) / sc; FR.arms.forEach(p => x.stroke(new Path2D(curve(p))));
+            x.lineWidth = 6 / sc; if (FR.way.length > 1) x.stroke(new Path2D(curve(FR.way))); x.setLineDash([]);
+            FR.way.forEach((p, i) => dot(p, '#e4bb62', i ? 7 : 11)); FR.now.forEach(p => dot(p, '#5fd3b8', many ? 8 : 12));
           }
           x.restore();
         }

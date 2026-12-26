@@ -464,14 +464,41 @@ function landHas(mask, x, y, dpr) {
     el.addEventListener('pointercancel', () => x0 = null);
   }
   /* maps: a docked mini-map and a full sheet; both follow the active family */
-  function routePts(f) {
-    if (!f) return [];
-    const pts = [];
-    const add = (x, y) => { if (x == null) return; const l = pts[pts.length - 1]; if (!l || Math.hypot(l[0] - x, l[1] - y) > 1) pts.push([x, y]); };
-    if (f.o) { const op = D.places.find(p => p.x != null && (p.p === f.o.p || f.o.p.indexOf(p.p) === 0)); if (op) add(op.x, op.y); }
-    f.s.filter(s => s.k !== 'معاصر').forEach(s => add(s.x, s.y));
-    f.s.filter(s => s.k === 'معاصر').forEach(s => add(s.x, s.y));
-    return pts;
+  /* موضع الأصل المذكور: من المواضع، ثم من مواضع الأسر بالاسم نفسه، ثم من البلدان. ما لا موضع له يعود فارغًا */
+  const LOCN = {};
+  D.fams.forEach(f => f.s.forEach(s => { if (s.x != null && !LOCN[s.p]) LOCN[s.p] = [s.x, s.y]; }));
+  D.geo.forEach(g => { if (g.x != null && !LOCN[g.name]) LOCN[g.name] = [g.x, g.y]; });
+  function originPt(f) {
+    const o = f.o && f.o.p; if (!o) return null;
+    const op = D.places.find(p => p.x != null && (p.p === o || o.indexOf(p.p) === 0));
+    return op ? [op.x, op.y] : LOCN[o] || null;
+  }
+  /* way: الأصل ثم المحطات بترتيبها، وهو وحده طريق. now: مواضع اليوم، تتفرع من آخر الطريق ولا يصل بينها خط */
+  function routeParts(f) {
+    /* إن كان الأصل من مواضعها المرتّبة فله مكانه فيها، ولا يُقدَّم عليها */
+    const way = [], now = [], o = f && !f.s.some(s => s.k !== 'معاصر' && s.p === (f.o && f.o.p)) && originPt(f);
+    if (!f) return { way, now };
+    const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= 1;
+    const step = p => { if (!way.length || !near(way[way.length - 1], p)) way.push(p); };
+    if (o) step(o);
+    f.s.forEach(s => {
+      if (s.x == null) return;
+      const p = [s.x, s.y];
+      if (s.k !== 'معاصر') step(p); else if (!now.some(q => near(q, p))) now.push(p);
+    });
+    return { way, now };
+  }
+  const routePts = f => { const r = routeParts(f); return [...r.way, ...r.now]; };
+  /* خطوط الأسرة ونقاطها على الخريطة الكبيرة */
+  function routeMarks(f, k) {
+    const { way, now } = routeParts(f), from = way[way.length - 1], sw = `stroke-width:${1.5 * k}px`;
+    let out = '';
+    if (from) now.forEach(q => { if (Math.hypot(q[0] - from[0], q[1] - from[1]) > 1) out += `<path class="direct" d="${curve([from, q])}" style="stroke-width:${1.8 * k}px"/>`; });
+    if (way.length > 1) out += `<path class="rt" d="${curve(way)}" style="stroke-width:${2.4 * k}px;stroke-dasharray:${6 * k} ${5 * k}"/>`;
+    way.forEach((q, i) => { out += `<circle class="rtdot" cx="${q[0]}" cy="${q[1]}" r="${(i ? 3.6 : 4.6) * k}" style="${sw}"/>`; });
+    now.forEach(q => { out += `<circle class="rtnow" cx="${q[0]}" cy="${q[1]}" r="${(now.length > 1 ? 4.4 : 5.5) * k}" style="${sw}"/>`; });
+    if (f.o && originPt(f) && routePts(f).length > 1) out += `<text class="plab" x="${way[0][0]}" y="${way[0][1] - 9 * k}" text-anchor="middle" font-size="${11 * k}" style="stroke-width:${3 * k}px;fill:var(--gold)">الأصل</text>`;
+    return out;
   }
   function fit(pts, pad, minW, ratio) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -516,23 +543,15 @@ function landHas(mask, x, y, dpr) {
     let html = '';
     const rOf = p => (wide && big ? 2.6 + Math.sqrt(p.f.length) * 1.1 : big ? 3.4 + Math.sqrt(p.f.length) * 1.6 : 3) * k;
     html += here.map(p => `<circle class="pin${!quiet && key(p.p, p.c) === st.place ? ' here' : ''}${big ? ' hit' : ''}" data-k="${esc(key(p.p, p.c))}" cx="${p.x}" cy="${p.y}" r="${rOf(p)}"><title>${esc(p.p)} · ${CNT(p.f.length, 'أسرة')}</title></circle>`).join('');
-    if (f && f.o && !quiet) {
-      const op = D.places.find(q => q.x != null && q.p === f.o.p);
-      if (op) f.s.filter(q => q.k === 'معاصر' && q.x != null).forEach(q => {
-        if (Math.hypot(q.x - op.x, q.y - op.y) < 1) return;
-        const mx = (op.x + q.x) / 2, my = (op.y + q.y) / 2 - Math.hypot(q.x - op.x, q.y - op.y) * .15;
-        html += `<path class="direct" d="M${op.x} ${op.y} Q${mx} ${my} ${q.x} ${q.y}" style="stroke-width:${2.6 * k}px"/>`;
-        if (big) html += `<text class="plab" x="${mx}" y="${my - 6 * k}" text-anchor="middle" font-size="${11 * k}" style="stroke-width:${3 * k}px;fill:var(--accent)">الأصل</text>`;
-      });
-    }
-    if (pts.length > 1) html += `<path class="rt" d="${curve(pts)}" style="stroke-width:${2.4 * k}px;stroke-dasharray:${6 * k} ${5 * k}"/>`;
-    pts.forEach((q, i) => { const last = i === pts.length - 1; html += `<circle class="${last ? 'rtnow' : 'rtdot'}" cx="${q[0]}" cy="${q[1]}" r="${(last ? 5.5 : 3.6) * k}" style="stroke-width:${1.5 * k}px"/>`; });
+    if (f && !quiet) html += routeMarks(f, k);
     if (big) {
       const vis = here.filter(p => p.x > vb[0] && p.x < vb[0] + vb[2] && p.y > vb[1] && p.y < vb[1] + vb[3]), placed = [], seen = new Set();
       const solid = vis.map(p => { const r = rOf(p) * .8; return [p.x - r, p.y - r, p.x + r, p.y + r]; });
+      /* ومواضع الأسرة المختارة لا يغطيها اسم */
+      if (!quiet) pts.forEach(([x, y]) => solid.push([x - 5 * k, y - 5 * k, x + 5 * k, y + 5 * k]));
       const names = vis.map(p => ({ x: p.x, y: p.y, r: rOf(p), t: p.p.split(/\s*[(·،؛:]/)[0].trim() || p.p, n: p.f.length }));
       const nm = clusterNames8(names, k, placed, seen, solid, vb, wide ? (vis.length > 90 ? 14 : 30) : 24);
-      html += geoLabels6(k, placed, solid, seen, vb) + nm;
+      html += geoLabels6(k, placed, solid, seen, vb, quiet ? [] : pts) + nm;
     }
     mapLayer(svg, html);
   }
@@ -555,7 +574,7 @@ function landHas(mask, x, y, dpr) {
     $('#miniCap').textContent = f ? f.n : 'خريطة الأطلس';
     const dock = document.querySelector('.fam-dock'); if (dock) dock.hidden = mapQuiet();
     if (!$('#sheet').hidden && LS.mode !== 'layers' && !mapQuiet()) famList8();
-    { $('#mapleg').innerHTML = f ? '<span><i style="background:var(--accent)"></i>موطن الأسرة اليوم</span><span><i style="background:var(--gold)"></i>مسارها من أصلها</span>' : '<span><i style="background:var(--accent)"></i>مدينة أو قرية فيها أسر، وكلما كبرت النقطة زادت الأسر</span>'; }
+    { $('#mapleg').innerHTML = f ? '<span><i style="background:var(--accent)"></i>موطن الأسرة اليوم</span>' + (routeParts(f).way.length ? '<span><i style="background:var(--gold)"></i>أصلها ومحطاتها</span>' : '') : '<span><i style="background:var(--accent)"></i>مدينة أو قرية فيها أسر، وكلما كبرت النقطة زادت الأسر</span>'; }
     if (!$('#sheet').hidden && LS.mode !== 'layers') { paint($('#bigSvg'), true); $('#sheetTitle').textContent = LS.all ? 'كل الأطلس: نقاط وجود الأسر' : mapQuiet() ? 'المدينة المختارة: اضغط أي مدينة لعرض أسرها' : f ? (f.o ? `${f.n}: من ${f.o.p} إلى اليوم` : `${f.n}: موطنها اليوم`) : `${(placeBy[st.place] || {}).p || 'هذا الموضع'}: ${CNT(st.list.length, 'أسرة')} · اضغط أسرة لترى مسارها`; }
   }
   /* عرض يدوي للمدن والكل: سحب للتحريك، وعجلة للتكبير، ونقرتان مزدوجتان للعودة */
@@ -961,7 +980,7 @@ function landHas(mask, x, y, dpr) {
     const kids = D.fams.filter(x => x.par === fid);
     const parent = f.par ? byId[f.par] : null;
     const sec = (h, body) => body ? `<div class="pd-sec"><h4>${h}</h4>${body}</div>` : '';
-    const chips = `<div class="pd-sec">${f.t ? `<span class="chipb" style="border-color:${TRIBE_C8(f.t)}">${esc(f.t)}</span> ` : ''}${f.b ? `<span class="chipb">${esc(f.b)}${f.sub ? ' › ' + esc(f.sub) : ''}</span> ` : '<span class="chipb nob">البطن لم يُذكر</span> '}${f.c ? `<span class="chipb">الجدّ المذكور: ${esc(f.c)}</span>` : ''}</div>`;
+    const chips = `<div class="pd-sec">${f.t ? `<span class="chipb" style="border-color:${TRIBE_C8(f.t)}">${esc(f.t)}</span> ` : ''}${f.b ? `<span class="chipb">${esc(f.b)}${f.sub ? ' › ' + esc(f.sub) : ''}</span> ` : '<span class="chipb nob">البطن لم يُذكر</span> '}${f.c ? `<span class="chipb">الجدّ المذكور: ${esc(ancTxt(f))}</span>` : ''}</div>`;
     const basis = `<p>${esc(bsTxt(f) || 'لم يُذكر دليل النسب')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<p><small>المصدر: كتاب «تاريخ قبائل الأنصار في سائر البلدان والأقطار»، السطر ${esc(String(f.ln))} من نسخته الرقمية.</small></p>` : ''}${f.bn ? `<p><small>${esc(f.bn)}</small></p>` : ''}${f.dis ? '<p><small>اختُلف في نسبها بين المصادر.</small></p>' : ''}${f.via ? `<p><small>تُنقل عبر: ${esc(f.via)}</small></p>` : ''}${f.subs && f.subs.length ? `<p><small>من بيوتها: ${esc(f.subs.join('، '))}</small></p>` : ''}`;
     const places = (f.s || []).map(x => `<li>${esc(x.p || '')}${x.c ? '، ' + esc(x.c) : ''}${x.k ? ` <small>· ${esc(x.k)}</small>` : ''}</li>`).join('');
     beginLayer(f.n);
@@ -1376,19 +1395,7 @@ function landHas(mask, x, y, dpr) {
   }
   function routeSVG3(f, k) {
     if (!f || LS3.route !== 'sel') return '';
-    let out = '';
-    const op = f.o ? D.places.find(q => q.x != null && q.p === f.o.p) : null;
-    const now = f.s.filter(q => q.k === 'معاصر' && q.x != null);
-    if (op) now.forEach(q => {
-      if (Math.hypot(q.x - op.x, q.y - op.y) < 1) return;
-      const mx = (op.x + q.x) / 2, my = (op.y + q.y) / 2 - Math.hypot(q.x - op.x, q.y - op.y) * .15;
-      out += `<path class="direct" d="M${op.x} ${op.y} Q${mx} ${my} ${q.x} ${q.y}" style="stroke-width:${2.6 * k}px"/>`;
-      out += `<text class="plab" x="${mx}" y="${my - 6 * k}" text-anchor="middle" font-size="${11 * k}" style="stroke-width:${3 * k}px;fill:var(--accent)">الأصل</text>`;
-    });
-    const pts = routePts(f);
-    if (pts.length > 1) out += `<path class="rt" d="${curve(pts)}" style="stroke-width:${2.4 * k}px;stroke-dasharray:${6 * k} ${5 * k}"/>`;
-    pts.forEach((q, i) => { const last = i === pts.length - 1; out += `<circle class="${last ? 'rtnow' : 'rtdot'}" cx="${q[0]}" cy="${q[1]}" r="${(last ? 5.5 : 3.6) * k}" style="stroke-width:${1.5 * k}px"/>`; });
-    return out;
+    return routeMarks(f, k);
   }
   /* الخريطة الموحّدة: تجميع المتقارب، ومسارات كل الأسر أو المختارة */
   const LS5 = { clus: true };
@@ -2006,9 +2013,14 @@ function landHas(mask, x, y, dpr) {
     return '<g id="clnames">' + out.join('') + '</g>';
   }
   /* أسماء الدول خلفية خافتة، ولا تُرسم فوق فقاعة أو اسم */
-  function geoLabels6(k, placed = [], solid = [], seen = new Set(), vb = null) {
+  function geoLabels6(k, placed = [], solid = [], seen = new Set(), vb = null, pts = []) {
     const fs = 12 * k, pad = 3 * k;
-    const out = D.geo.filter(g => {
+    /* البلد الذي تقع عليه نقطة من نقاط الأسرة يُرفع اسمه فوقها، فلا يغطيها ولا يختفي */
+    const up = g => {
+      const hw = g.name.length * fs * 0.3 + pad + 5 * k, q = pts.filter(p => Math.abs(p[0] - g.x) < hw && p[1] > g.y - fs - 5 * k && p[1] < g.y + fs * .35 + 5 * k).sort((a, b) => a[1] - b[1])[0];
+      return q ? { ...g, x: q[0], y: q[1] - 11 * k } : g;
+    };
+    const out = D.geo.map(up).filter(g => {
       const w = g.name.length * fs * 0.6, box = [g.x - w / 2 - pad, g.y - fs, g.x + w / 2 + pad, g.y + fs * .35];
       if (seen.has(g.name) || (vb && !(box[0] > vb[0] && box[2] < vb[0] + vb[2] && box[1] > vb[1] && box[3] < vb[1] + vb[3])) || hit8(box, placed) || hit8(box, solid)) return false;
       placed.push(box); return true;
@@ -2076,7 +2088,8 @@ function landHas(mask, x, y, dpr) {
       `<div class="pd-sec"><div class="li"><button type="button" data-gk2="${esc(key)}">إظهار البطن في الشجرة</button></div></div>`);
   }
   /* السردية: سبعة فصول، والنص المنقول بلفظه في إطار مع رابطه */
-  const NARR8_HTML = "<nav class=\"nr-tl\" aria-label=\"فصول القصة\"><button type=\"button\" data-nrch=\"0\"><i></i><b>1</b><small>قبل الإسلام</small><span>يثرب</span></button><button type=\"button\" data-nrch=\"1\"><i></i><b>2</b><small>قبل الهجرة</small><span>العقبتان</span></button><button type=\"button\" data-nrch=\"2\"><i></i><b>3</b><small>1هـ</small><span>الأنصار</span></button><button type=\"button\" data-nrch=\"3\"><i></i><b>4</b><small>15–52هـ</small><span>الأمصار</span></button><button type=\"button\" data-nrch=\"4\"><i></i><b>5</b><small>63هـ</small><span>الحرّة</span></button><button type=\"button\" data-nrch=\"5\"><i></i><b>6</b><small>ق2–13هـ</small><span>الأوطان</span></button><button type=\"button\" data-nrch=\"6\"><i></i><b>7</b><small>اليوم</small><span>الملح</span></button></nav><div class=\"pd-sec nr-hero\"><p class=\"nr-kicker\">القصة كاملة</p><h4 class=\"nr-title\"><span class=\"nr-ta\">الأنصار:</span> من واحة النصرة إلى آفاق الأرض</h4><p class=\"nr-sub\">فتحوا مدينتهم للرسالة السماوية، ثم اتسعت بهم الأوطان.</p><p>من واحةٍ تتنازعها العصبيات، إلى مدينةٍ تحتضن الرسالة الربانية والرسول الأكرم ﷺ، إلى بيوتٍ ومجالس علم في أقاليم بعيدة؛ تتصل حكاية الأنصار بخيطٍ من الاختيار والمسؤولية والرحيل.</p></div><section class=\"pd-sec nr-ch\" id=\"nr-ch0\" data-nrch=\"0\"><p class=\"nr-n\">الفصل 1 · قبل الإسلام</p><h4>يثرب: من الاستقرار إلى الانقسام</h4><p class=\"nr-lead\">قبل أن يكونوا حاضنة الإسلام، كانت لهم حكاية وصول.</p><p>تصل روايات الأخبار قدوم الأوس والخزرج إلى يثرب بتفرّق الأزد من اليمن وسيل العرم. وكانوا حين نزلوا لا يملكون نعمًا ولا شاءً، وكانت الأموال في أيدي اليهود. ثم تدرّجوا في الاستقرار والقوة، حتى صاروا طرفًا يصنع موازين الواحة.</p><p>ثم جاء أبو جبيلة: أخبر أبناءُ قيلة الملكَ بأن اليهود علموا بقصده، فدعاهم إلى مأدبة فقتلهم، فعزّت الأوس والخزرج، وتفرّقوا في عالية يثرب وسافلتها. ثم انقسمت القوة على نفسها، فجاء بُعاث آخر حروبهم. وقالت عائشة رضي الله عنها فيه: «كان يوم بعاث يومًا قدّمه الله لرسوله».</p><p>هنا يتبدل اتجاه الحكاية: المدينة التي عجزت عن جمع قوتها ستجد في الرسالة النبوية رابطةً تعيد توجيهها؛ من التنازع على الواحة إلى الاجتماع على النصرة.</p><p class=\"nr-src\"><small>المصادر: ابن حزم، جمهرة أنساب العرب، ص332 (الشاملة 9793/329) · ابن خلدون، ج2 ص343–347 (الشاملة 12320/1146–1150).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"az\">القبيلتان وبطونهما</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch1\" data-nrch=\"1\"><p class=\"nr-n\">الفصل 2 · قبل الهجرة</p><h4>العقبتان: حين اختارت يثرب مستقبلها</h4><p class=\"nr-lead\">بين بيعتين، تحولت الدعوة من إيمان أفراد إلى مسؤولية جماعة.</p><p>في العقبة الأولى، بايع اثنا عشر رجلًا من أهل يثرب رسول الله ﷺ، ثم عادوا ومعهم مصعب بن عمير يعلّم القرآن ويدعو إلى الإسلام. أخذت الدعوة تدخل البيوت عبر التعليم والحوار وصلات الجوار والقرابة؛ فتهيأت المدينة من داخلها لاستقبال صاحب الرسالة.</p><p>وفي الموسم التالي اتسع اللقاء: ثلاثة وسبعون رجلًا وامرأتان، نسيبة بنت كعب وأسماء بنت عمرو. يروي كعب بن مالك أنهم تسللوا بعد ثلث الليل إلى العقبة، وهناك تعاهدوا على الإيواء والحماية، وعلى فتح بيوتهم ومدينتهم لدعوةٍ تعرف قريش قوتها.</p><p class=\"nr-read\"><b>قراءة:</b> قبل أن يهاجر النبي ﷺ، كانت يثرب قد اختارت موقعها في مستقبله.</p><p class=\"nr-src\"><small>المصادر: ابن هشام، السيرة النبوية، ج1 ص431 و441 و454 (الشاملة 23833/454 و464 و477).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">سماء الصحابة: شهود العقبتين وبدر</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch2\" data-nrch=\"2\"><p class=\"nr-n\">الفصل 3 · 1هـ</p><h4>الأنصار: حين صار الوعد دارًا</h4><p class=\"nr-lead\">انتظروا وصول نبيهم ﷺ على الطريق، وفتحوا للمهاجرين مكانًا في الحياة.</p><p>كان المسلمون يغدون كل صباح إلى الحرّة ينتظرون رسول الله ﷺ، حتى يردّهم حرّ الظهيرة. فلما انقلبوا يومًا بعد أن أطالوا الانتظار، رأى رجل من يهود النبيَّ وأصحابه مبيّضين يزول بهم السراب، فصاح: «يا معاشر العرب، هذا جدكم الذي تنتظرون»، فثار المسلمون إلى السلاح، فتلقوه.</p><p>ثم بدأت بعد فرحة اللقاء مسؤولية احتضان المهاجرين. فآخى النبي ﷺ بين عبد الرحمن بن عوف وسعد بن الربيع، فعرض سعد على أخيه نصف ماله، وأن ينظر أيّ زوجتيه أعجبته فيطلقها له. فأبى عبد الرحمن بعفّته، وسأل عن السوق ليعمل بيده.</p><p>وعرض الأنصار قسمة نخيلهم مع إخوانهم، فقال النبي ﷺ: «لا». فقالوا: «يكفونا المئونة، وتشركونا في التمر». فاستقر التعاون على المشاركة في الثمرة لقاء المؤونة، فكان الإيثار عملًا يُعاش في الحقل والسوق.</p><p>وحين سُئل أنس عن اسم الأنصار أكانوا يُسمّون به أم سمّاهم الله، قال: «بل سمّانا الله». بقي الأوس والخزرج في أنسابهم، لكن جمعتهم النصرة في اسمٍ يُقرأ به انتماؤهم الجديد: انتماءٌ تُصدّقه المسؤولية.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3906 (الشاملة 1681/5900) · 3780 (1681/5733) · 3782 (1681/5735) · 3776 (1681/5727).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"texts\">الأنصار في القرآن والحديث</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch3\" data-nrch=\"3\"><p class=\"nr-n\">الفصل 4 · 15–52هـ</p><h4>إلى الأمصار: اتساع المهمة</h4><p class=\"nr-lead\">احتاجت الأمصار المفتوحة إلى من يعلّم القرآن ويفقّه، فخرج الأنصار من المدينة يحملون ما تعلّموه.</p><p>كتب يزيد بن أبي سفيان إلى عمر أن أهل الشام يحتاجون من يعلّمهم القرآن ويفقّههم، فأرسل معاذ بن جبل وعبادة بن الصامت وأبا الدرداء. وعبادة نفسه أول من وُلّي قضاء فلسطين، كما قال الأوزاعي.</p><p>ومع التعليم والقضاء، تحوّلت بعض الرحلات إلى إقامة، ومن الإقامة تبدأ البيوت والأجيال. فسعد بن عبادة، سيد الخزرج، خرج إلى حوران ومات بها، ولم يعلم أهل المدينة بموته حتى سمعوا قائلًا من البئر. وأبو أيوب مات في غزو القسطنطينية، ودُفن بأصل حصنها.</p><p class=\"nr-src\"><small>المصادر: الإصابة، ج3 ص507 · أسد الغابة، ج3 ص159 (الشاملة 1110/1416) · ابن سعد، الطبقات الكبرى، ج3 ص370 و463 (الشاملة 1686/1048 و1141).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:حمص\">حمص</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:دمشق\">دمشق</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:فلسطين\">فلسطين</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch4\" data-nrch=\"4\"><p class=\"nr-n\">الفصل 5 · 63هـ</p><h4>الحرّة: الانكسار وأسئلة الرحيل</h4><p class=\"nr-lead\">في سنة 63هـ، فقدت المدينة أبناءها في معركة لم تكن معركتها.</p><p>خلع أهل المدينة بيعة يزيد، فجعلوا على الأنصار عبد الله بن حنظلة. وكان قد وفد على يزيد ومعه ثمانية من بنيه. فلما انكسر الناس قدّمهم للقتال واحدًا بعد واحد حتى أتى على آخرهم، ثم كسر جفن سيفه وقاتل حتى قُتل. وعدّ خليفة بن خياط قتلى الأنصار مائةً وثلاثةً وسبعين. ثم أباحها مسلم بن عقبة ثلاثًا، كما يذكر السمهودي.</p><p class=\"nr-read\"><b>قراءة:</b> المدينة بعد هذه الأيام لم تعد كما عرفها أهلها، والبقاء فيها صار أثقل على كثيرين. أما دوافع الراحلين ووجهاتهم فتتعدد، والنصوص لا تجمعها في سبب واحد.</p><p class=\"nr-read\"><b>قراءة:</b> هذه قراءة تجمع أطراف المشهد، لا نصّ منقول.</p><p class=\"nr-src\"><small>المصادر: خليفة بن خياط، ص237–250 · وفاء الوفاء، ج1 ص104–105 (الشاملة 23695/100–101) · ابن خلدون، ج2 ص353 (الشاملة 12320/1156).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">بطون الأنصار في سماء الصحابة</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch5\" data-nrch=\"5\"><p class=\"nr-n\">الفصل 6 · ق2–13هـ</p><h4>أوطان تتسع: من الأندلس إلى مجالس العلم</h4><p class=\"nr-lead\">قد يقلّ ظهور الجماعة في موطنها الأول، بينما تتجذر فروعها في مواطن أخرى.</p><p>قال ابن سعيد المغربي متعجبًا: «والعجب أنّك تعدم هذا النسب بالمدينة وتجده بالأندلس في أكثر بلدانها ما يشذّ عن العدد كثرة». وذكر أن من سأل عن النسب بالمدينة لم يجد إلا شيخًا من الخزرج وعجوزًا من الأوس. وقال ابن غالب: «وكان جزء الأنصار بناحية طليطلة، وهم أكثر القبائل بالأندلس في مشرقها ومغربها». وإلى قيس بن سعد بن عبادة ينتسب بنو الأحمر، سلاطين غرناطة، وعليهم انقرض ملك الأندلس من المسلمين.</p><p>وفي المواطن البعيدة بقيت أسر أنصارية حملت العلم والقضاء: خطيب ينبع من ذرية نجم الدين الخطيب، والقاضي عبد الجواد الكبير وذريته في جرجا، والقاضي حمد بن حمد القطري في فرشوط، والشيخ أمين بن عبد القادر وذريته في السلط. وبين حضورٍ يدخل تاريخ الحكم، ومجلسٍ تتوارثه الأجيال، تتضح المسافة بين الوصول والاستقرار.</p><p class=\"nr-src\"><small>المصادر: نفح الطيب للمقّري، ج1 ص294 (الشاملة 1002/313) · بطاقات الأسر في الأطلس: أنصار ينبع، بيت القاضي، القطري، آل أمين.</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:قرطبة\">قرطبة</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:إشبيلية\">إشبيلية</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch6\" data-nrch=\"6\"><p class=\"nr-n\">الفصل 7 · اليوم</p><h4>الملح الذي بقي</h4><p class=\"nr-lead\">في آخر أيام النبي ﷺ، صعد المنبر وقال: «أوصيكم بالأنصار، فإنهم كرشي وعيبتي».</p><p>ثم قال: «فاقبلوا من محسنهم وتجاوزوا عن مسيئهم». وقد أخبر ابن عباس أن النبي ﷺ قال: «إن الناس يكثرون، وتقل الأنصار حتى يكونوا كالملح في الطعام؛ فمن ولي منكم أمرًا يضر فيه أحدًا أو ينفعه، فليقبل من محسنهم، ويتجاوز عن مسيئهم».</p><p>وعند هذه الوصية تجتمع أطراف الحكاية: وصولٌ إلى يثرب، وحربٌ مزقت أهلها، وعهدٌ جمعهم، ودارٌ اتسعت للمهاجرين؛ ثم طرقٌ حملت أبناءها إلى الأمصار، ومحنٌ بدّلت مواطنهم، وبيوتٌ ومجالس حفظت امتدادهم. تبقى المدينة أول الحكاية، وتبقى النصرة المعنى الذي أعطاها اسمها.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3799 (الشاملة 1681/5760) · 3800 (1681/5761).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"fam:barakat\">بيت الأنصاري (الزرندي سابقًا)</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:المدينة المنورة\">الأسر في المدينة اليوم</button></div></section>";
+  const NARR8_N = t => t.replace(/\{\{F\}\}/g, D.fams.length).replace(/\{\{C\}\}/g, new Set(D.fams.flatMap(f => f.s.filter(s => s.k === 'معاصر').map(s => s.c))).size);
+  const NARR8_HTML = NARR8_N("<nav class=\"nr-tl\" aria-label=\"فصول القصة\"><button type=\"button\" data-nrch=\"0\"><i></i><b>1</b><small>قبل <br>الإسلام</small><span>الوصول</span></button><button type=\"button\" data-nrch=\"1\"><i></i><b>2</b><small>قبل <br>الهجرة</small><span>البيعة</span></button><button type=\"button\" data-nrch=\"2\"><i></i><b>3</b><small>1هـ</small><span>النصرة</span></button><button type=\"button\" data-nrch=\"3\"><i></i><b>4</b><small>15–52هـ</small><span>الخروج</span></button><button type=\"button\" data-nrch=\"4\"><i></i><b>5</b><small>63هـ</small><span>الحرّة</span></button><button type=\"button\" data-nrch=\"5\"><i></i><b>6</b><small>ق2–13هـ</small><span>الانتشار</span></button><button type=\"button\" data-nrch=\"6\"><i></i><b>7</b><small>اليوم</small><span>الأثر</span></button></nav><div class=\"pd-sec nr-hero\"><p class=\"nr-kicker\">القصة كاملة</p><h4 class=\"nr-title\"><span class=\"nr-ta\">الأنصار:</span> من يثرب إلى العالم</h4><p class=\"nr-sub\">من هم الأنصار؟ ولماذا تفرقوا في البلدان؟</p><p>القصة كاملة في سبعة فصول، ومع كل فصل مصادره.</p></div><section class=\"pd-sec nr-ch\" id=\"nr-ch0\" data-nrch=\"0\"><p class=\"nr-n\">الفصل 1 · قبل الإسلام</p><h4>الوصول</h4><p class=\"nr-lead\">الأوس والخزرج، قبيلتان من الأزد، خرجتا من اليمن واستقرتا في يثرب.</p><p>الأوس والخزرج أخوان، أبوهما حارثة بن ثعلبة من الأزد، وأمهما قَيلة، ولذلك يُقال لذريتهما: أبناء قيلة. وتذكر الأخبار أن الأزد تفرقوا من اليمن بعد سيل العرم، فنزل الأوس والخزرج يثرب.</p><p>كانت أرض يثرب ونخلها في أيدي اليهود، وعاش الأوس والخزرج أول أمرهم في ضيق. ثم استعانوا بأبي جبيلة، ملك غسان في الشام، فجاء وقتل رؤساء من اليهود، وصارت الغلبة للأوس والخزرج، وسكنوا من يثرب حيث شاؤوا.</p><p>ثم وقعت بين القبيلتين حروب، آخرها يوم بُعاث، وقُتل فيه كثير من ساداتهم. وجاءهم الإسلام وقد سئموا الحرب. قالت عائشة رضي الله عنها: «كان يوم بعاث يومًا قدّمه الله لرسوله ﷺ».</p><p class=\"nr-src\"><small>المصادر: ابن حزم، جمهرة أنساب العرب، ص332 (الشاملة 9793/329) · ابن خلدون، ج2 ص343–347 (الشاملة 12320/1146–1150) · صحيح البخاري: 3777 (الشاملة 1681/5728).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"az\">القبيلتان وبطونهما</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch1\" data-nrch=\"1\"><p class=\"nr-n\">الفصل 2 · قبل الهجرة</p><h4>البيعة</h4><p class=\"nr-lead\">بايعوا النبي ﷺ في العقبة الأولى والعقبة الثانية، ودعوه للهجرة إليهم.</p><p>في موسم الحج لقي النبي ﷺ ستة من الخزرج عند العقبة، فدعاهم إلى الإسلام فآمنوا. ورجعوا إلى يثرب يخبرون قومهم، حتى لم تبقَ دار من دور الأنصار إلا وفيها ذكر النبي ﷺ.</p><p><b>العقبة الأولى:</b> في العام التالي جاء اثنا عشر رجلًا فبايعوه. وأرسل معهم مصعب بن عمير يقرئهم القرآن ويعلّمهم الإسلام.</p><p><b>العقبة الثانية:</b> ثم جاء ثلاثة وسبعون رجلًا وامرأتان، هما نسيبة بنت كعب وأسماء بنت عمرو. خرجوا إلى العقبة سرًّا بعد ثلث الليل، فقال لهم النبي ﷺ: «أبايعكم على أن تمنعوني مما تمنعون منه نساءكم وأبناءكم». فبايعوه.</p><p>وسأله أبو الهيثم بن التيهان: إذا نصرك الله، هل ترجع إلى قومك وتتركنا؟ فقال: «أنا منكم وأنتم مني، أحارب من حاربتم، وأسالم من سالمتم».</p><p class=\"nr-src\"><small>المصادر: ابن هشام، السيرة النبوية، ج1 ص428–434 و441–442 و454 (الشاملة 23833/451–457 و464–465 و477).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">سماء الصحابة: شهود العقبتين وبدر</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch2\" data-nrch=\"2\"><p class=\"nr-n\">الفصل 3 · 1هـ</p><h4>النصرة</h4><p class=\"nr-lead\">استقبلوا رسول الله ﷺ، وآووا المهاجرين، وأشركوهم في ثمر نخلهم، فسمّاهم الله «الأنصار».</p><p><b>الاستقبال:</b> كان المسلمون في المدينة يخرجون كل صباح إلى الحرّة ينتظرون النبي ﷺ، ولا يرجعون حتى يشتد الحر. ورجعوا يومًا بعد انتظار طويل، فرآه رجل من اليهود مقبلًا مع أصحابه، فنادى: «يا معاشر العرب، هذا جدكم الذي تنتظرون»، أي: حظكم. فخرجوا إليه واستقبلوه، ونزل في بني عمرو بن عوف.</p><p><b>المؤاخاة:</b> آخى النبي ﷺ بين المهاجرين والأنصار. ومنهم سعد بن الربيع، عرض على أخيه عبد الرحمن بن عوف نصف ماله. فدعا له عبد الرحمن بالبركة، وسأل عن السوق ليعمل بيده.</p><p><b>النخل:</b> طلب الأنصار أن يُقسم نخلهم بينهم وبين المهاجرين، فقال النبي ﷺ: «لا». فاتفقوا على أن يكفيهم المهاجرون العمل في النخل، ويشاركوهم في التمر.</p><p><b>الاسم:</b> سُئل أنس بن مالك عن اسم الأنصار: أكنتم تسمّون به، أم سمّاكم الله؟ فقال: «بل سمّانا الله».</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3906 (الشاملة 1681/5900) · 3780 (1681/5733) · 3782 (1681/5735) · 3776 (1681/5727).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"texts\">الأنصار في القرآن والحديث</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch3\" data-nrch=\"3\"><p class=\"nr-n\">الفصل 4 · 15–52هـ</p><h4>الخروج من المدينة</h4><p class=\"nr-lead\">خرج كثير منهم مع الفتوحات للجهاد والتعليم والقضاء والولاية، واستقروا في الشام والعراق ومصر.</p><p>سكن كثير من الأنصار الشام والعراق بعد الفتح، ونزل بعضهم مصر.</p><p><b>في الشام:</b> من أشهر من سكن الشام منهم: معاذ بن جبل، الذي سكن فلسطين. وعبادة بن الصامت، الذي أقام في حمص، ثم انتقل إلى فلسطين، وكان أول من ولي قضاءها. وأبو الدرداء، الذي سكن دمشق.</p><p><b>في العراق:</b> ممن سكن العراق منهم: قرظة بن كعب، الذي أرسله عمر بن الخطاب في عشرة من الأنصار ليعلّموا الناس، فسكنوا الكوفة.</p><p><b>في مصر:</b> ممن نزل مصر منهم: مسلمة بن مخلد، الذي ولي مصر في خلافة معاوية بن أبي سفيان.</p><p>ومات العديد منهم بعيدًا عن المدينة، مثل سيد الخزرج سعد بن عبادة، خرج إلى الشام ومات بحوران نحو عام 15هـ، وأبي أيوب الأنصاري، الذي مات في غزو القسطنطينية عام 52هـ، ودُفن عند أسوارها.</p><p class=\"nr-src\"><small>المصادر: الإصابة، ج3 ص507 (الشاملة 9767/1738) · أسد الغابة، ج3 ص159 (1110/1416) · ابن سعد، الطبقات الكبرى، ج3 ص370 و463 (1686/1048 و1141) وج6 ص95 (1686/2027) · الإصابة، ج5 ص328–329 (9767/2710–2711) · ابن حزم، جمهرة أنساب العرب، ص366 (9793/363).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:حمص\">حمص</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:دمشق\">دمشق</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:فلسطين\">فلسطين</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch4\" data-nrch=\"4\"><p class=\"nr-n\">الفصل 5 · 63هـ</p><h4>وقعة الحرّة</h4><p class=\"nr-lead\">قاتلوا جيش يزيد بن معاوية وانهزموا، ثم خرج كثير منهم بعد انكسار المدينة وتفرقوا.</p><p>خلع أهل المدينة بيعة يزيد بن معاوية، وجعلوا على الأنصار عبد الله بن حنظلة. فأرسل إليهم يزيد جيشًا من الشام يقوده مسلم بن عقبة.</p><p>التقوا عند الحرّة، وقاتل أهل المدينة قتالًا شديدًا. ثم دخل جيش الشام المدينة من خلفهم، فانهزموا. وقدّم عبد الله بن حنظلة أبناءه الثمانية للقتال واحدًا بعد واحد حتى قُتلوا، ثم قاتل حتى قُتل.</p><p>عدّ خليفة بن خياط قتلى الأنصار 173 رجلًا، وعدّ غيره أكثر من ذلك. وأباح مسلم بن عقبة المدينة ثلاثة أيام.</p><p>وكان من الأنصار من خرج قبل الحرّة للجهاد والتعليم، ثم زاد تفرقهم بعدها. قال ابن خلدون: «وافترقت قبائل المهاجرين والأنصار في قاصية الثغور بالعراق والشام والأندلس وإفريقية والمغرب».</p><p class=\"nr-src\"><small>المصادر: تاريخ خليفة بن خياط، ص237–250 (الشاملة 6615/189–202) · السمهودي، وفاء الوفاء، ج1 ص104–108 (23695/100–104) · ابن خلدون، ج2 ص353 (12320/1156).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"sky\">بطون الأنصار في سماء الصحابة</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch5\" data-nrch=\"5\"><p class=\"nr-n\">الفصل 6 · ق2–13هـ</p><h4>الانتشار</h4><p class=\"nr-lead\">خرجت معظم أسرهم من المدينة، وتفرقوا في بلدان كثيرة.</p><p><b>في الأندلس:</b> صار الأنصار من أكثر القبائل عددًا. قال ابن سعيد المغربي: «والعجب أنك تعدم هذا النسب بالمدينة، وتجد منه بالأندلس في أكثر بلدانها ما يشذ عن العدد كثرة». وذكر أن رجلًا سأل عن هذا النسب في المدينة، فلم يجد إلا شيخًا من الخزرج وعجوزًا من الأوس.</p><p>وإلى قيس بن سعد بن عبادة ينتسب بنو الأحمر، سلاطين غرناطة، وهم آخر ملوك المسلمين في الأندلس.</p><p><b>في البلدان الأخرى:</b> تفرقت أسرهم بين المغرب ومصر والشام والعراق وفارس والسودان واليمن ونجد. وهذا الأطلس يجمع ما عُرف من أسر الأنصار في العالم العربي والإسلامي، من المصادر التراثية والوثائق التاريخية وروايات أهل العلم والنسب، ويبيّن لكل أسرة دليلها: وثيقة، أو مصدر مدوّن، أو رواية متوارثة.</p><p class=\"nr-src\"><small>المصادر: المقّري، نفح الطيب، ج1 ص294 (الشاملة 1002/313) · سجل الأسر في الأطلس.</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:قرطبة\">قرطبة</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:إشبيلية\">إشبيلية</button></div></section><section class=\"pd-sec nr-ch\" id=\"nr-ch6\" data-nrch=\"6\"><p class=\"nr-n\">الفصل 7 · اليوم</p><h4>الأثر</h4><p class=\"nr-lead\">{{F}} أسرة في {{C}} دولة ينتسبون إلى الأنصار، ولكل أسرة دليلها: وثيقة، أو كتاب، أو رواية متوارثة.</p><p><b>وصية النبي ﷺ:</b> في آخر مرة صعد فيها المنبر قال: «أوصيكم بالأنصار، فإنهم كرشي وعيبتي، وقد قضوا الذي عليهم وبقي الذي لهم، فاقبلوا من محسنهم وتجاوزوا عن مسيئهم». وكرشي وعيبتي، أي: خاصتي وموضع سري.</p><p>وقال أيضًا: «فإن الناس يكثرون، وتقل الأنصار حتى يكونوا كالملح في الطعام».</p><p><b>أسرهم اليوم:</b> بقيت أسر تنتسب إليهم في بلدان كثيرة، منها أسر في المدينة نفسها. وقد جمع الأطلس {{F}} أسرة في {{C}} دولة، وبيّن دليل كل أسرة. ابحث عن أسرتك، وإن لم تجدها فأضفها.</p><p class=\"nr-src\"><small>المصادر: صحيح البخاري: 3799 (الشاملة 1681/5760) · 3800 (1681/5761).</small></p><div class=\"nr-go\"><span>في الأطلس</span><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"fam:barakat\">بيت الأنصاري (الزرندي سابقًا)</button><button type=\"button\" class=\"nr-gobtn\" data-nrgo=\"place:المدينة المنورة\">الأسر في المدينة اليوم</button></div></section>");
   const ENTRY = {
     about: ['نبذة عن الأطلس', () => `
       <div class="pd-sec"><p>الأنصار أهل المدينة من الأوس والخزرج، الذين آووا رسول الله ﷺ وأصحابه المهاجرين ونصروهم، فسُمّوا بهذا الاسم. قال تعالى: «وَالَّذِينَ تَبَوَّءُوا الدَّارَ وَالْإِيمَانَ مِن قَبْلِهِمْ»، وقال: «وَالسَّابِقُونَ الْأَوَّلُونَ مِنَ الْمُهَاجِرِينَ وَالْأَنصَارِ».</p>
@@ -2084,7 +2097,7 @@ function landHas(mask, x, y, dpr) {
       <p>هذا الأطلس يتتبعهم بعد المدينة: كيف تفرّقت بطونهم، وأين استقرت أسرهم، وإلى من تنتسب. وفي بطاقة كل أسرة دليل نسبها ونوعه.</p>
       <p>نسأل الله أن يجعل هذا العمل سببًا لصلة الرحم ومعرفة الأنساب على وجهها.</p></div>
       <div class="pd-sec"><small>أرقام الأطلس: ${D.stats.fams} أسرة، و${D.stats.places} موضعًا، و${D.stats.studies} كتابًا ودراسة.</small></div>`],
-    narrative: ['القصة كاملة: من واحة النصرة إلى آفاق الأرض', () => NARR8_HTML],
+    narrative: ['القصة كاملة: من يثرب إلى العالم', () => NARR8_HTML],
     texts: ['الأنصار في الوحيين', () => {
       const W = D.wahy;
       const ayah = a => `﴿${esc(a.text)}﴾ <small>(${a.s}:${a.a})</small>`;
@@ -2164,19 +2177,19 @@ function landHas(mask, x, y, dpr) {
   /* كل مرحلة من مراحل الافتتاحية تفتح الفصل الذي يقابلها في السردية */
   const STAGE_CH8 = [0, 1, 2, 3, 4, 5, 6];
   /* نص كل فصل كاملًا من السردية نفسها، يُعرض داخل لوح الرحلة */
-  const FULL8 = (() => { const t = document.createElement('div'); t.innerHTML = NARR8_HTML; return [...t.querySelectorAll('.nr-ch')].map((sec, k) => { sec.querySelectorAll('h4, .nr-n, .nr-go' + (k === 6 ? '' : ', .nr-lead')).forEach(x => x.remove()); return sec.innerHTML; }); })();
+  const FULL8 = (() => { const t = document.createElement('div'); t.innerHTML = NARR8_HTML; return [...t.querySelectorAll('.nr-ch')].map(sec => { sec.querySelectorAll('h4, .nr-n, .nr-go, .nr-lead').forEach(x => x.remove()); return sec.innerHTML; }); })();
   /* المرحلة على الخريطة: تنتقل الافتتاحية إليها */
   function opGo8(i) { const f = $('#h-open') && $('#h-open').classList.contains('fold'); unfoldSalt(false); if (OPX.go) { if (f) setTimeout(() => OPX.go(i), 80); else OPX.go(i); } }
 
   const STAGES8 = [
-    ["يثرب: من الاستقرار إلى الانقسام", "قبل أن يكونوا حاضنة الإسلام، كانت لهم حكاية وصول.\nثم جاء أبو جبيلة، وجاء بُعاث آخر حروبهم."],
-    ["العقبتان: حين اختارت يثرب مستقبلها", "بين بيعتين، تحولت الدعوة من إيمان أفراد إلى مسؤولية جماعة."],
-    ["الأنصار: حين صار الوعد دارًا", "انتظروا نبيهم ﷺ على الطريق أيامًا،\nثم فتحوا للمهاجرين بيوتهم وأموالهم."],
-    ["إلى الأمصار: اتساع المهمة", "احتاجت الأمصار المفتوحة إلى من يعلّم القرآن ويفقّه،\nفخرج الأنصار من المدينة يحملون ما تعلّموه."],
-    ["الحرّة: الانكسار وأسئلة الرحيل", "في سنة 63هـ، فقدت المدينة أبناءها في معركة لم تكن معركتها."],
-    ["أوطان تتسع: من الأندلس إلى مجالس العلم", "قد يقلّ ظهور الجماعة في موطنها الأول،\nبينما تتجذر فروعها في مواطن أخرى."],
-    ["الملح الذي بقي", "في آخر أيام النبي ﷺ، صعد المنبر وقال:\n«أوصيكم بالأنصار، فإنهم كرشي وعيبتي»."],
-  ];
+    ["الوصول", "الأوس والخزرج، قبيلتان من الأزد، خرجتا من اليمن واستقرتا في يثرب."],
+    ["البيعة", "بايعوا النبي ﷺ في العقبة الأولى والعقبة الثانية، ودعوه للهجرة إليهم."],
+    ["النصرة", "استقبلوا رسول الله ﷺ، وآووا المهاجرين، وأشركوهم في ثمر نخلهم، فسمّاهم الله «الأنصار»."],
+    ["الخروج من المدينة", "خرج كثير منهم مع الفتوحات للجهاد والتعليم والقضاء والولاية، واستقروا في الشام والعراق ومصر."],
+    ["وقعة الحرّة", "قاتلوا جيش يزيد بن معاوية وانهزموا، ثم خرج كثير منهم بعد انكسار المدينة وتفرقوا."],
+    ["الانتشار", "خرجت معظم أسرهم من المدينة، وتفرقوا في بلدان كثيرة."],
+    ["الأثر", "{{F}} أسرة في {{C}} دولة ينتسبون إلى الأنصار، ولكل أسرة دليلها: وثيقة، أو كتاب، أو رواية متوارثة."],
+  ].map(([t, p]) => [t, NARR8_N(p)]);
   function renderDeck8() {
     const deck = $('#deck');
     if (!deck) return;
@@ -2555,22 +2568,32 @@ function landHas(mask, x, y, dpr) {
     };
     const basisOf = f => DEGP[f.bs] || 'بلا درجة إثبات مذكورة';
     const KIND = { 'أصل': 'الأصل', 'محطة': 'محطة', 'معاصر': 'اليوم' };
+    /* from: النقطة التي يصل منها الخط. الأصل والمحطات متتابعة، ومواضع اليوم تتفرع من آخرها، فإن لم يُعلم أصل ولا محطة بقيت نقاطًا */
     const journeyOf = f => {
-      const pts = [];
-      const o = f.o && PLX(f.o.p);
-      if (o) pts.push({ k: 'أصل', n: f.o.p, x: o.x, y: o.y });
-      (f.s || []).forEach(s => {
-        const q = PLX(s.b); if (!q) return;
+      const pts = [], near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) < 6;
+      const S8 = (f.s || []).filter(s => s.x != null).map(s => ({ s, q: s }));
+      const o = !S8.some(z => z.s.k !== 'معاصر' && z.s.p === (f.o && f.o.p)) && originPt(f);
+      if (o) pts.push({ k: 'أصل', n: f.o.p, x: o[0], y: o[1], from: null });
+      S8.filter(z => z.s.k !== 'معاصر').forEach(({ s, q }) => {
         const last = pts[pts.length - 1];
         /* موضعان متلاصقان على الخريطة مكان واحد، فلا يُرسم بينهما خط */
-        if (last && Math.hypot(last.x - q.x, last.y - q.y) < 6) { if (s.k === 'معاصر') last.k = 'معاصر'; return; }
-        pts.push({ k: s.k === 'معاصر' ? 'معاصر' : s.k === 'أصل' ? 'أصل' : 'محطة', n: s.b, x: q.x, y: q.y });
+        if (last && near(last, q)) return;
+        pts.push({ k: s.k === 'أصل' ? 'أصل' : 'محطة', n: s.b, x: q.x, y: q.y, from: last ? pts.length - 1 : null });
+      });
+      const end = pts.length ? pts.length - 1 : null;
+      S8.filter(z => z.s.k === 'معاصر').forEach(({ s, q }) => {
+        const by = end != null && near(pts[end], q);
+        if (by && pts[end].n === s.b) { pts[end].k = 'معاصر'; return; }
+        if (pts.some(p => p.arm && near(p, q))) return;
+        pts.push({ k: 'معاصر', n: s.b, x: q.x, y: q.y, from: by ? null : end, arm: true });
       });
       return pts;
     };
+    const lined = pts => pts.some(p => p.from != null);
+    const phases = pts => pts.filter(p => p.from != null && !p.arm).length + (pts.some(p => p.arm && p.from != null) ? 1 : 0);
     let DL = null;
     try { if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { DL = x || null; }, () => {}); } catch (e) {}
-    const withRoute = FAMS.filter(f => journeyOf(f).length >= 2).length;
+    const withRoute = FAMS.filter(f => lined(journeyOf(f))).length;
     cnt.textContent = `${CNT(withRoute, 'أسرة')} من ${FAMS.length.toLocaleString('en-US')} لها رحلة مرسومة على الخريطة`;
     dl.innerHTML = FAMS.map(f => `<option value="${esc(f.n)}"></option>`).join('');
 
@@ -2585,14 +2608,17 @@ function landHas(mask, x, y, dpr) {
       ctx.save();
       ctx.beginPath(); ctx.rect(X, Y, W, H); ctx.clip();
       ctx.save(); ctx.transform(S, 0, 0, S, ox, oy); ctx.fillStyle = 'rgba(120,170,150,.16)'; ctx.fill(LAND); ctx.restore();
-      const P = pts.map(to), L = P.length - 1;
+      const P = pts.map(to), N = phases(pts), W8 = pts.filter(p => p.from != null && !p.arm).length;
+      /* المحطات تُرسم واحدة بعد أخرى، ثم تتفرع مواضع اليوم معًا */
+      const at = i => pts[i].from == null ? 1 : Math.max(0, Math.min(1, prog * N - (pts[i].arm ? W8 : i - 1)));
       const bez = (a, b) => {
         const mx = (a[0] + b[0]) / 2 - (b[1] - a[1]) * 0.22, my = (a[1] + b[1]) / 2 + (b[0] - a[0]) * 0.22 - Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.12;
         return t => { const v = 1 - t; return [v * v * a[0] + 2 * v * t * mx + t * t * b[0], v * v * a[1] + 2 * v * t * my + t * t * b[1]]; };
       };
-      let head = null;
-      for (let i = 0; i < L; i++) {
-        const f = bez(P[i], P[i + 1]), u = Math.max(0, Math.min(1, prog * L - i));
+      const heads = [];
+      for (let i = 0; i < P.length; i++) {
+        if (pts[i].from == null) continue;
+        const f = bez(P[pts[i].from], P[i]), u = at(i);
         ctx.setLineDash([3 * k, 6 * k]); ctx.strokeStyle = 'rgba(95,211,184,.22)'; ctx.lineWidth = 1.2 * k;
         ctx.beginPath(); for (let j = 0; j <= 60; j++) { const [x, y] = f(j / 60); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
         ctx.stroke(); ctx.setLineDash([]);
@@ -2601,15 +2627,18 @@ function landHas(mask, x, y, dpr) {
           const n = Math.max(2, Math.round(60 * u));
           for (let j = 0; j <= n; j++) { const [x, y] = f(u * j / n); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
           ctx.stroke();
-          if (u < 1) head = f(u);
+          if (u < 1) heads.push(f(u));
         }
       }
-      if (head) {
+      heads.forEach(head => {
         ctx.fillStyle = 'rgba(247,241,228,.28)'; ctx.beginPath(); ctx.arc(head[0], head[1], 9 * k, 0, 6.2832); ctx.fill();
         ctx.fillStyle = '#f7f1e4'; ctx.beginPath(); ctx.arc(head[0], head[1], 3 * k, 0, 6.2832); ctx.fill();
-      }
+      });
+      /* الأسماء: الأصل والمحطات أولًا، ولا يعلو اسم اسمًا ولا نقطة، وما لا مكان له يبقى في القائمة تحت الخريطة */
+      const used = P.map(q => [q[0] - 6 * k, q[1] - 6 * k, q[0] + 6 * k, q[1] + 6 * k]);
+      const free = b => b[0] >= X + 4 * k && b[2] <= X + W - 4 * k && b[1] >= Y + 4 * k && b[3] <= Y + H - 4 * k && !used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]);
       P.forEach((q, i) => {
-        const p = pts[i], reached = i === 0 || prog * L >= i;
+        const p = pts[i], reached = at(i) >= 1;
         const col = p.k === 'أصل' ? '#e4bb62' : p.k === 'معاصر' ? '#f7f1e4' : '#5fd3b8';
         const r = (p.k === 'أصل' ? 6 : p.k === 'معاصر' ? 5.5 : 4.2) * k;
         ctx.globalAlpha = reached ? 1 : 0.3;
@@ -2617,12 +2646,26 @@ function landHas(mask, x, y, dpr) {
         ctx.fillStyle = col; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 6.2832); ctx.fill();
         ctx.globalAlpha = 1;
         if (reached) {
-          const left = q[0] < X + W / 2, tx = q[0] + (left ? 1 : -1) * 10 * k, ty = q[1] - 2 * k;
-          ctx.textAlign = left ? 'left' : 'right'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+          ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
           ctx.font = `600 ${13 * k}px ${FONT}`; ctx.lineWidth = 3.5 * k; ctx.strokeStyle = 'rgba(4,10,8,.9)';
+          const w = ctx.measureText(p.n).width, in8 = q[0] < X + W / 2, kd = KIND[p.k] || '';
+          let put = null;
+          for (const tall of [true, false]) {
+            for (const l of [in8, !in8]) for (const dy of [0, -12, 12]) {
+              if (put) break;
+              const tx = q[0] + (l ? 1 : -1) * 10 * k, ty = q[1] + (dy - 2) * k, x0 = l ? tx : tx - w;
+              const b = [x0, ty - 8 * k, x0 + w, ty + (tall ? 22 : 8) * k];
+              if (free(b)) put = { l, tx, ty, tall, b };
+            }
+          }
+          if (!put) return;
+          used.push(put.b);
+          const { tx, ty } = put;
+          ctx.textAlign = put.l ? 'left' : 'right';
           ctx.strokeText(p.n, tx, ty); ctx.fillStyle = '#eef6f2'; ctx.fillText(p.n, tx, ty);
+          if (!put.tall) return;
           ctx.font = `500 ${11 * k}px ${BODY}`; ctx.fillStyle = 'rgba(238,246,242,.6)';
-          ctx.strokeText(KIND[p.k] || '', tx, ty + 15 * k); ctx.fillText(KIND[p.k] || '', tx, ty + 15 * k);
+          ctx.strokeText(kd, tx, ty + 15 * k); ctx.fillText(kd, tx, ty + 15 * k);
         }
       });
       ctx.restore();
@@ -2642,8 +2685,8 @@ function landHas(mask, x, y, dpr) {
     }
     function play(f, pts) {
       cancelAnimationFrame(raf); cur = { f, pts }; stage.hidden = false; CTX = size();
-      if (RM || pts.length < 2) { draw(1); return; }
-      const dur = Math.min(9000, 1600 + (pts.length - 1) * 1100), t0 = performance.now();
+      if (RM || !lined(pts)) { draw(1); return; }
+      const dur = Math.min(9000, 1600 + phases(pts) * 1100), t0 = performance.now();
       const tick = now => { const p = Math.min(1, (now - t0) / dur); draw(p); if (p < 1) raf = requestAnimationFrame(tick); };
       raf = requestAnimationFrame(tick);
     }
@@ -2655,8 +2698,9 @@ function landHas(mask, x, y, dpr) {
       const pts = journeyOf(f);
       const steps = pts.map(p => `<li><b>${esc(KIND[p.k] || p.k)}</b><span>${esc(p.n)}</span></li>`).join('');
       let note;
-      const originNote = f.o && !PLX(f.o.p) ? ` أصلها المنصوص «${esc(f.o.p)}» لم يُرسم موضعه بعد، فيبدأ الطريق من أول موضع معلوم.` : '';
-      if (pts.length >= 2) note = '<p class="fj-note">الطريق هنا يمرّ بما هو منصوص للأسرة فقط، وما لم يُنصّ عليه لا يُرسم.' + originNote + '</p>';
+      const originNote = f.o && !originPt(f) ? ` أصلها المنصوص «${esc(f.o.p)}» لم يُرسم موضعه على الخريطة بعد.` : '';
+      if (pts.length >= 2 && !lined(pts)) note = '<p class="fj-note">هذه مواضع الأسرة اليوم. ولم يُذكر الطريق بينها، فتظهر نقاطًا بلا خط.' + originNote + '</p>';
+      else if (pts.length >= 2) note = '<p class="fj-note">الطريق هنا يمرّ بما هو منصوص للأسرة فقط، وما لم يُنصّ عليه لا يُرسم.' + originNote + '</p>';
       else if (pts.length === 1) note = '<p class="fj-note">المعلوم عن هذه الأسرة حتى الآن موضع واحد، ولا طريق يُرسم بين موضعين.' + originNote + ' وبطاقتها تقرأ نسبها.</p>';
       else note = '<p class="fj-note">لا موضع منصوص لهذه الأسرة في الأطلس بعد. وبطاقتها تذكر ما هو معلوم من نسبها.</p>';
       out.innerHTML = `<article class="fj-card"><h3>${esc(f.n)}</h3>
@@ -2664,7 +2708,7 @@ function landHas(mask, x, y, dpr) {
         <p class="fj-basis"><b>الإثبات:</b> ${esc(basisOf(f))}${f.dis ? '. اختُلف في نسبها بين المصادر' : ''}.</p>
         ${pts.length ? `<ol class="fj-steps">${steps}</ol>` : ''}
         ${note}
-        <div class="fj-acts"><button type="button" data-fj="card">افتح البطاقة</button>${pts.length < 2 && bellySpread(f) ? '<button type="button" class="primary" data-fj="belly">انتشار بطنها على الخريطة</button>' : ''}${pts.length >= 2 ? '<button type="button" class="primary" data-fj="img">صدّر صورة الرحلة</button>' : ''}</div></article>`;
+        <div class="fj-acts"><button type="button" data-fj="card">افتح البطاقة</button>${pts.length < 2 && bellySpread(f) ? '<button type="button" class="primary" data-fj="belly">انتشار بطنها على الخريطة</button>' : ''}${pts.length >= 2 ? '<button type="button" class="primary" data-fj="img">' + (lined(pts) ? 'صدّر صورة الرحلة' : 'صدّر صورة المواضع') + '</button>' : ''}</div></article>`;
       if (pts.length) play(f, pts);
       else { stage.hidden = true; cur = null; }
     }
@@ -2720,12 +2764,12 @@ function landHas(mask, x, y, dpr) {
   /* الافتتاحية: مراحلها فصول السردية السبعة، وترسم كل مرحلة المسارات التي يذكرها فصلها، وفي الأخيرة تظهر مواضع السجلات */
   const OP = { idx: -1, forced: -1, routes: [], N: 0, live: false };
   const OP_TAG = [
-    "ابن خلدون، ج2 ص343–347 (الشاملة 12320/1146–1150)",
-    "ابن هشام، السيرة النبوية، ج1 ص431–454 (الشاملة 23833/454–477)",
+    "ابن خلدون، ج2 ص343–347 · صحيح البخاري: 3777",
+    "ابن هشام، السيرة النبوية، ج1 ص428–454",
     "صحيح البخاري: 3906 · 3780 · 3782 · 3776",
-    "الإصابة، ج3 ص507 · ابن سعد، ج3 ص370 و463",
-    "خليفة بن خياط، ص237–250 · وفاء الوفاء، ج1 ص104–105",
-    "نفح الطيب، ج1 ص294 (الشاملة 1002/313)",
+    "الإصابة، ج3 ص507 · ابن سعد، ج3 ص370 و463، وج6 ص95",
+    "خليفة بن خياط، ص237–250 · وفاء الوفاء، ج1 ص104–108",
+    "نفح الطيب، ج1 ص294",
     "صحيح البخاري: 3799 · 3800",
   ];
   const OP_ERA = ['قبل الإسلام', 'قبل الهجرة', '1هـ', '15–52هـ', '63هـ', 'ق2–13هـ', 'اليوم'];
@@ -2734,7 +2778,7 @@ function landHas(mask, x, y, dpr) {
     SL8('#e4bb62', 'الأوس') + SL8('#5fd3b8', 'الخزرج') + SL8('#f7f1e4', 'كل برج أُطُم'),
     SL8('#e4bb62', 'الأوس') + SL8('#5fd3b8', 'الخزرج') + SL8('#f7f1e4', 'من المدينة إلى العقبة في منى'),
     SL8('#f7f1e4', 'حبيبات الحيّين صارت اسمًا واحدًا'),
-    SL8('#f7f1e4', 'كل خيط رحلة من المدينة إلى حيث أقام صاحبها'),
+    SL8('#f7f1e4', 'أمثلة ممن خرجوا، وكل خيط رحلة من المدينة'),
     SL8('#f7f1e4', 'عدد قتلى الأنصار عند خليفة بن خياط') + SL8('#f0a078', 'وعند غيره أكثر'),
     SL8('#f7f1e4', 'أغزر الخيوط إلى الأندلس، حيث كانوا من أكثر القبائل'),
     SL8('#5fd3b8', 'سجلّ في الأطلس') + SL8('#f7f1e4', 'الأسر الحاضرة في المدينة'),
@@ -3361,7 +3405,7 @@ function landHas(mask, x, y, dpr) {
     if (/رواية الأسرة/.test(bs)) return { c: 'ev-oral', l: 'بحسب رواية الأسرة', r: 2, d: 'تذكر الأسرة جدًّا مسمّى من الأنصار، ونسبها قائم على روايتها.' };
     if (/فرع من/.test(bs)) return { c: 'ev-oral', l: 'فرع من أسرة في الأطلس', r: 3, d: 'هي فرع من أسرة أنصارية مذكورة في الأطلس.' };
     if (/رواية/.test(bs)) return { c: 'ev-oral', l: 'رواية منقولة', r: 4, d: 'نسبها قائم على رواية منقولة.' };
-    if (/عامة/.test(bs)) return { c: 'ev-oral', l: 'نسبة عامة تحتاج تفصيلًا', r: 5, d: 'تُنسب إلى الأنصار نسبة عامة، بلا جدّ أو بطن محدد بعد.' };
+    if (/عامة/.test(bs)) return { c: 'ev-oral', l: 'نسبة عامة تحتاج تفصيلًا', r: 5, d: 'تُنسب إلى الأنصار نسبة عامة، بلا جدّ مسمّى بعد.' };
     return { c: 'ev-oral', l: bs || 'لم يُذكر الدليل', r: 6, d: '' };
   }
   function BSN(k) { return /^فرع من/.test(k || '') ? 'فرع من أسرة في الأطلس' : k; }
@@ -3378,6 +3422,8 @@ function landHas(mask, x, y, dpr) {
       : { ...v, k: 'oral', l: 'فرع من أسرة على روايتها', d: `هي فرع من «${m.n}»، ونسب الأسرة الأم قائم على روايتها.` };
   }
   const evBadge = f => { const v = EVF(f); return `<span class="evb ${v.c}"><i></i>${esc(v.l)}</span>`; };
+  /* الجدّ كما يُعرض، ومعه قيده إن وُجد: «على المشهور» */
+  const ancTxt = f => f.c + (f.cq ? '، ' + f.cq : '');
   const nowPlaces = f => { const seen = new Set(); return f.s.filter(s => s.k === 'معاصر').map(s => s.b || s.p).filter(x => x && !seen.has(x) && seen.add(x)); };
   const placesTxt = L => L.length <= 3 ? L.join('، ') : L.slice(0, 2).join('، ') + ` و${AR(L.length - 2)} غيرها`;
 
@@ -3493,20 +3539,22 @@ function landHas(mask, x, y, dpr) {
 
   /* --- بطاقة الأسرة: رحلتها ودليل نسبها، قابلة للمشاركة --- */
   const MED_PT = (() => { const q = D.places.find(x => x.p === 'المدينة المنورة' && x.x != null); return q ? [q.x, q.y] : null; })();
+  /* الأسرة التي لم يُذكر أصلها تبدأ من المدينة منطلق الأنصار، كما في سطر البطاقة. ومن ذُكر أصلها ولا موضع له تظهر نقاطها بلا خط */
   function famRoute(f) {
-    const pts = routePts(f);
-    if (pts.length < 2 && MED_PT) pts.unshift(MED_PT);
-    return pts.length >= 2 ? pts : [];
+    const { way, now } = routeParts(f);
+    if (MED_PT && !(f.o && f.o.p) && way.length + now.length && !(way[0] && Math.hypot(way[0][0] - MED_PT[0], way[0][1] - MED_PT[1]) <= 1)) way.unshift(MED_PT);
+    const from = way[way.length - 1];
+    return { way, now, arms: from ? now.filter(q => Math.hypot(q[0] - from[0], q[1] - from[1]) > 1).map(q => [from, q]) : [], all: [...way, ...now] };
   }
   function famMapSVG(f) {
-    const pts = famRoute(f); if (!pts.length) return '';
-    const vb = fit(pts, 26, 110, 2.1), k = vb[2] / 360, a = pts[0], b = pts[pts.length - 1];
-    const mid = pts.slice(1, -1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${2.4 * k}" fill="#e4bb62" opacity=".8"/>`).join('');
-    return `<svg class="fk-map" viewBox="${vb.map(v => v.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="رحلة الأسرة على الخريطة">
+    const { way, now, arms, all } = famRoute(f); if (!all.length) return '';
+    const vb = fit(all, 26, 110, 2.1), k = vb[2] / 360, a = way[0], many = now.length > 1;
+    const line = (P, w) => `<path d="${curve(P)}" fill="none" stroke="#e4bb62" stroke-width="${w * k}" stroke-dasharray="${5 * k} ${4 * k}" stroke-linecap="round"/>`;
+    return `<svg class="fk-map" viewBox="${vb.map(v => v.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="مواضع الأسرة على الخريطة">
       <path d="${D.land}" fill="rgba(159,216,198,.10)" stroke="rgba(159,216,198,.28)" stroke-width="${0.6 * k}"/>
-      <path d="${curve(pts)}" fill="none" stroke="#e4bb62" stroke-width="${2.2 * k}" stroke-dasharray="${5 * k} ${4 * k}" stroke-linecap="round"/>
-      ${mid}<circle cx="${a[0]}" cy="${a[1]}" r="${10 * k}" fill="#e4bb62" opacity=".2"/><circle cx="${a[0]}" cy="${a[1]}" r="${3.6 * k}" fill="#e4bb62"/>
-      <circle cx="${b[0]}" cy="${b[1]}" r="${11 * k}" fill="#5fd3b8" opacity=".22"/><circle cx="${b[0]}" cy="${b[1]}" r="${4 * k}" fill="#5fd3b8"/></svg>`;
+      ${arms.map(p => line(p, many ? 1.4 : 2.2)).join('')}${way.length > 1 ? line(way, 2.2) : ''}
+      ${way.slice(1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${2.6 * k}" fill="#e4bb62"/>`).join('')}${a ? `<circle cx="${a[0]}" cy="${a[1]}" r="${10 * k}" fill="#e4bb62" opacity=".2"/><circle cx="${a[0]}" cy="${a[1]}" r="${3.6 * k}" fill="#e4bb62"/>` : ''}
+      ${now.map(b => `<circle cx="${b[0]}" cy="${b[1]}" r="${(many ? 7 : 11) * k}" fill="#5fd3b8" opacity=".22"/><circle cx="${b[0]}" cy="${b[1]}" r="${(many ? 3.2 : 4) * k}" fill="#5fd3b8"/>`).join('')}</svg>`;
   }
   /* أسرة لا طريق معلومًا لها: تعرض الخريطة مواضع أسر بطنها، ويُكتب صراحةً أنها ليست رحلة الأسرة نفسها */
   const gen8 = b => String(b).replace(/^بنو /, 'بني ');
@@ -3531,7 +3579,7 @@ function landHas(mask, x, y, dpr) {
       <p class="fk-bj"><b>انتشار ${esc(gen8(B.b))}</b> ${say} والنقاط الخضراء مواضع أسر أخرى من بطنها (${B.n})، وليست طريق الأسرة نفسها.</p>`;
   }
   function famFrom(f) { return f.o && f.o.p ? [f.o.p, 'الأصل'] : ['المدينة', 'منطلق الأنصار']; }
-  function famTo(f) { const L = nowPlaces(f); return L.length ? [placesTxt(L), 'اليوم'] : ['', '']; }
+  function famTo(f) { const L = nowPlaces(f); return L.length ? [placesTxt(L), 'اليوم'] : f.tl || ['', '']; }
   /* صفحات البطون الثابتة، ومحتواها في tools/bellies.py (ويتحقق build_pages.py من تطابق القائمتين) */
   const BATN = {"بنو ساعدة":"saidah","بنو النجار":"najjar","بنو الحبلى":"hubla","بنو سلمة":"salimah","بنو زريق":"zurayq","بنو عبد الأشهل":"abd-al-ashhal","بنو حارثة":"harithah","بنو بياضة":"bayadah","بنو مالك الأغر بن ثعلبة":"malik-al-agharr","بنو عمرو بن عوف":"amr-bin-awf","بنو الحارث بن الخزرج":"harith-bin-khazraj"};
   /* --- خيط الأسرة: الأسرة، فبطنها، فحديث ورد فيه، فصحابي، فموضعه. الاقتباسات منقولة بلفظها من بيانات الأطلس --- */
@@ -3636,7 +3684,7 @@ function landHas(mask, x, y, dpr) {
         <span class="fk-stamp">أطلس الأنصار</span>
         <span class="fk-tb">${esc([f.t, f.b, f.sub].filter(Boolean).join(' · ') || 'الأنصار')}</span>
         <h3 id="fkName" tabindex="-1">${esc(f.n)}</h3>
-        ${f.c ? `<span class="fk-anc">الجدّ المذكور: ${esc(f.c)}</span>` : ''}
+        ${f.c ? `<span class="fk-anc">الجدّ المذكور: ${esc(ancTxt(f))}</span>` : ''}
         ${BS ? spreadSVG(f, BS) : famMapSVG(f)}
         <div class="fk-route"><span><b>${esc(o1)}</b>${esc(o2)}</span><span class="ln" aria-hidden="true"></span><span>${t1 ? `<b>${esc(t1)}</b>${esc(t2)}` : '<b>اليوم</b>بالتواصل مع الأسرة'}</span></div>
         <div class="fk-ev">${evBadge(f)}<br><b>كيف عرفنا؟</b> ${esc(why || 'لم يُذكر تفصيل الدليل بعد.')}${f.dis ? ' <b>تنبيه:</b> اختُلف في نسبها بين المصادر.' : ''}</div>
@@ -3689,11 +3737,11 @@ function landHas(mask, x, y, dpr) {
         const x = c.getContext('2d'); if (!x || !c.toBlob) { rej(); return; }
         const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0f2a23'); g.addColorStop(1, '#06100d');
         x.fillStyle = g; x.fillRect(0, 0, W, H);
-        const R = { x: 60, y: 520, w: 960, h: 440 }, BS = bellySpread(f), own = BS && routePts(f).pop(), pts = BS ? [MED_PT, ...BS.pts, ...(own ? [own] : [])] : famRoute(f);
+        const R = { x: 60, y: 520, w: 960, h: 440 }, BS = bellySpread(f), own = BS && routePts(f).pop(), FR = BS ? null : famRoute(f), pts = BS ? [MED_PT, ...BS.pts, ...(own ? [own] : [])] : FR.all;
         if (pts.length && typeof Path2D !== 'undefined') {
-          const vb = fit(pts, 30, 120, R.w / R.h), sc = R.w / vb[2];
+          const vb = fit(pts, 30, 120, R.w / R.h), sc = Math.min(R.w / vb[2], R.h / vb[3]);
           x.save(); x.beginPath(); x.rect(R.x, R.y, R.w, R.h); x.clip();
-          x.setTransform(sc, 0, 0, sc, R.x - vb[0] * sc, R.y - vb[1] * sc);
+          x.setTransform(sc, 0, 0, sc, R.x + R.w / 2 - (vb[0] + vb[2] / 2) * sc, R.y + R.h / 2 - (vb[1] + vb[3] / 2) * sc);
           x.fillStyle = 'rgba(159,216,198,.12)'; x.strokeStyle = 'rgba(159,216,198,.3)'; x.lineWidth = 1.2 / sc;
           const land = new Path2D(D.land); x.fill(land); x.stroke(land);
           const dot = (p, col, r) => { x.globalAlpha = .25; x.fillStyle = col; x.beginPath(); x.arc(p[0], p[1], r * 2.6 / sc, 0, 6.2832); x.fill(); x.globalAlpha = 1; x.beginPath(); x.arc(p[0], p[1], r / sc, 0, 6.2832); x.fill(); };
@@ -3702,8 +3750,10 @@ function landHas(mask, x, y, dpr) {
             x.strokeStyle = 'rgba(95,211,184,.4)'; x.lineWidth = 3 / sc; BS.pts.forEach(p => x.stroke(new Path2D(curve([MED_PT, p]))));
             BS.pts.forEach(p => dot(p, '#5fd3b8', 8)); dot(MED_PT, '#e4bb62', 11); if (own) dot(own, '#ffffff', 11);
           } else {
-            x.setLineDash([16 / sc, 12 / sc]); x.strokeStyle = '#e4bb62'; x.lineWidth = 6 / sc; x.stroke(new Path2D(curve(pts))); x.setLineDash([]);
-            dot(pts[0], '#e4bb62', 11); dot(pts[pts.length - 1], '#5fd3b8', 12);
+            const many = FR.now.length > 1;
+            x.setLineDash([16 / sc, 12 / sc]); x.strokeStyle = '#e4bb62'; x.lineWidth = (many ? 3.6 : 6) / sc; FR.arms.forEach(p => x.stroke(new Path2D(curve(p))));
+            x.lineWidth = 6 / sc; if (FR.way.length > 1) x.stroke(new Path2D(curve(FR.way))); x.setLineDash([]);
+            FR.way.forEach((p, i) => dot(p, '#e4bb62', i ? 7 : 11)); FR.now.forEach(p => dot(p, '#5fd3b8', many ? 8 : 12));
           }
           x.restore();
         }
@@ -3713,7 +3763,7 @@ function landHas(mask, x, y, dpr) {
         x.fillStyle = '#5fd3b8'; x.font = `700 34px ${FB}`; x.fillText('أطلس الأنصار', W - 70, 120);
         x.fillStyle = '#9fe0cf'; fitFont([f.t, f.b].filter(Boolean).join(' · '), 940, 38, FB, 700); x.fillText([f.t, f.b].filter(Boolean).join(' · '), W - 70, 240);
         x.fillStyle = '#ffffff'; fitFont(f.n, 940, 92, FD, 700); x.fillText(f.n, W - 70, 350);
-        if (f.c) { x.fillStyle = '#b9cdc6'; fitFont('الجدّ المذكور: ' + f.c, 940, 34, FB, 400); x.fillText('الجدّ المذكور: ' + f.c, W - 70, 420); }
+        if (f.c) { x.fillStyle = '#b9cdc6'; fitFont('الجدّ المذكور: ' + ancTxt(f), 940, 34, FB, 400); x.fillText('الجدّ المذكور: ' + ancTxt(f), W - 70, 420); }
         const [o1] = famFrom(f), [t1] = famTo(f), route = t1 ? `${o1} ← ${t1}` : o1;
         x.fillStyle = '#eef6f2'; fitFont(route, 940, 40, FB, 700); x.fillText(route, W - 70, 1040);
         const ev = EVF(f);
@@ -3731,7 +3781,7 @@ function landHas(mask, x, y, dpr) {
   (function scaleInit() {
     const box = $('#evs'); if (!box) return;
     const G = [
-      ['وثيقة أسرية مؤرخة', 'تملك الأسرة وثيقة مؤرخة لم تُنشر بعد.'],
+      ['وثيقة أسرية مؤرخة', 'تملك الأسرة وثيقة مؤرخة تذكر نسبها.'],
       ['ثابتة بمصدر مدوّن', 'يذكر نسبها كتاب أو مدوّنة.'],
       ['فرع من أسرة موثّقة في الأطلس', 'لأسرتها الأم وثيقة أو مصدر مدوّن.'],
       ['فرع من أسرة قائمة على روايتها', 'أسرتها الأم في الأطلس بحسب روايتها.'],
@@ -5408,7 +5458,7 @@ function landHas(mask, x, y, dpr) {
       if (wide) {
         const inset = Math.max(32, W / 2 - 560), hud = Math.min(440, W * 0.36);
         V = { x: 40, y: 150, w: Math.max(200, W - inset - hud - 110), h: Math.max(200, H - 200) };
-      } else V = { x: 14, y: 150, w: W - 28, h: Math.max(160, H * 0.56 - 150) };
+      } else V = { x: 14, y: 200, w: W - 28, h: Math.max(145, H * 0.56 - 200) };
       N = wide ? 2600 : 1500; SZ = wide ? 1.9 : 1.6;
       seed = 11; BG.clear();
       DLY = new Float32Array(N); SW = new Float32Array(N);
@@ -5421,7 +5471,7 @@ function landHas(mask, x, y, dpr) {
         name(),
         map(FA, gap, 0.5, [
           { q: pt('حمص'), lab: 'حمص', w: 1 }, { q: pt('دمشق'), lab: 'دمشق', w: 1 }, { q: pt('الشام (حوران)'), lab: 'حوران', w: 0.7, dy: 10 },
-          { q: pt('فلسطين'), lab: 'فلسطين', w: 1 }, { q: pt('إسطنبول'), lab: 'القسطنطينية', w: 1 }], null, 'A'),
+          { q: pt('فلسطين'), lab: 'فلسطين', w: 1 }, { q: pt('الكوفة'), lab: 'الكوفة', w: 1 }, { q: pt('مصر'), lab: 'مصر', w: 1 }, { q: pt('إسطنبول'), lab: 'القسطنطينية', w: 1 }], null, 'A'),
         harra(),
         map(FB, gap, 0.42, [
           { q: pt('قرطبة'), lab: 'الأندلس', w: 3.2, dy: -14 }, { q: pt('إشبيلية'), lab: 'إشبيلية', w: 1.6, dy: 12 }, { q: pt('المغرب'), lab: 'المغرب', w: 1.4 },
