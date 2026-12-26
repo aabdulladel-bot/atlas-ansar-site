@@ -1597,3 +1597,29 @@ body[data-room="tree"] .wrap > [data-room]:not([data-room="tree"]), body[data-ro
 .az-def { margin: 0 0 12px; font-size: 15px; line-height: 1.8; color: var(--muted); }
 .az-def b { color: var(--ink); }
 .azp-b .li { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+
+/* طريق الأسرة: المتصل انتقال مدوّن تاريخه، والمنقّط انتقال لم يُدوَّن تاريخه */
+.fk-map text { fill: #eef6f2; stroke: #14302a; paint-order: stroke; stroke-linejoin: round; font-weight: 700; }
+.fk-map tspan { fill: #e4bb62; font-weight: 400; }
+.fk-key, .fj-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; font-size: 13.5px; color: #cfe3dc; }
+.fk-key span, .fj-key span { display: inline-flex; align-items: center; gap: 7px; }
+.fk-key i, .fj-key i { width: 26px; border-top: 3px solid #e4bb62; }
+.fk-key .un, .fj-key .un { border-top: 3px dotted #d98a63; }
+.fk-key .now, .fj-key .now { width: 9px; height: 9px; border: 0; border-radius: 50%; background: #5fd3b8; }
+.fk-nt { margin: 6px 0 10px; font-size: 14.5px; line-height: 1.75; color: #f0c4ab; }
+.fk-route .ln.un { background: repeating-linear-gradient(90deg, #d98a63 0 3px, transparent 3px 8px); }
+.fk-ch { display: block; width: 100%; margin: 4px 0 10px; padding: 11px 14px; min-height: 44px; border: 1px solid rgba(228,187,98,.35); border-radius: 12px; background: rgba(228,187,98,.08); color: #e9dcc0; font: inherit; font-size: 14.5px; line-height: 1.6; text-align: start; cursor: pointer; }
+.fk-ch b { color: #e4bb62; white-space: nowrap; }
+.fj-steps small { color: var(--gold); font-size: 13.5px; }
+.rt.un { stroke: var(--copper); }
+:root { --copper: #b0592f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --copper: #d98a63; } }
+:root[data-theme="dark"] { --copper: #d98a63; }
+#mapleg i.ln { width: 22px; height: 0; border-radius: 0; background: none; border-top: 3px solid var(--gold); }
+#mapleg i.ln.un { border-top: 3px dotted var(--copper); }
+.fk-map.way { aspect-ratio: 1.7; }
+.nw { white-space: nowrap; }
+.fj-key { color: var(--muted); }
+.fj-key i { border-top-color: var(--gold); }
+.fj-key .un { border-top-color: var(--copper); }
+.fj-key .now { background: var(--accent); }

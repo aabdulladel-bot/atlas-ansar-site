@@ -47,6 +47,7 @@ small { font-size: 13.5px; }
 .bar-in { max-width: 1120px; margin: 0 auto; display: flex; gap: 10px; align-items: center; }
 .brand { font-family: var(--f-display); font-size: 20px; font-weight: 700; white-space: nowrap; }
 .brand span { color: var(--accent); }
+a.brand { color: inherit; text-decoration: none; }
 .search { position: relative; flex: 1; min-width: 0; }
 .search input { width: 100%; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 38px 8px 14px; font: inherit; color: var(--ink); }
 .search svg { position: absolute; right: 12px; top: 50%; translate: 0 -50%; width: 16px; height: 16px; color: var(--muted); }
@@ -193,7 +194,7 @@ footer { color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--lin
 
 .border { fill: none; stroke: var(--line); stroke-linejoin: round; }
 .gl { font-weight: 700; opacity: .75; }
-.mtip { position: absolute; z-index: 6; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 13.5px; box-shadow: var(--shadow); max-width: 280px; }
+.mtip { position: absolute; z-index: 6; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 13.5px; box-shadow: var(--shadow); max-width: min(280px, calc(100vw - 16px)); }
 .brs { display: grid; gap: 6px; font-size: 14px; }
 .brs summary { cursor: pointer; color: var(--muted); }
 .brs summary i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-inline-end: 6px; vertical-align: -1px; }
@@ -588,10 +589,6 @@ p.mini, .note { color: var(--muted); font-size: 15px; line-height: 1.7; margin: 
 .cg .gg-h { touch-action: manipulation; }
 /* ===== الأسر داخل الخريطة: بطاقات مرتبطة بالخريطة الشاملة ===== */
 .fam-dock { padding: 6px max(16px, env(safe-area-inset-left, 0px)) 8px; border-top: 1px solid var(--line); }
-.fam-dock .fd-head { margin-bottom: 4px; }
-.fam-dock .fd-t { font-size: 15px; font-weight: 600; }
-.fam-dock .stage { height: 250px; margin-top: 4px; }
-.fam-dock .counter { font-size: 13.5px; }
 /* ===== الافتتاحية: الأسئلة الثلاثة والحديث قبل القصة ===== */
 .op-intro { display: grid; gap: 14px; padding: 8px 0 22px; }
 .op-it { font-size: clamp(22px, 3vw, 30px); line-height: 1.35; }
@@ -909,6 +906,7 @@ details.e-det:not([open]):hover > summary::after { background: var(--btn); color
 
 /* ===== الأحاديث: خط أصغر، والنص كاملًا دون قصّ ===== */
 .wh p { font-size: 15px; line-height: 1.95; }
+.wh small.src, .wh small.grade { display: block; line-height: 1.8; }
 .wh summary { line-height: 1.6; }
 .theme { max-height: none; }
 .wh-list { overflow: visible; }
@@ -986,11 +984,11 @@ details.e-det:not([open]):hover > summary::after { background: var(--btn); color
 
 /* ===== السردية: خط زمني، واقتباسات بلفظها، وأبواب إلى الأطلس ===== */
 .nr-tl { position: sticky; top: -4px; z-index: 3; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; margin: 0 -16px; padding: 10px 10px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
-.nr-tl button { position: relative; display: grid; justify-items: center; gap: 2px; border: 0; background: none; color: var(--muted); font: inherit; padding: 2px 1px; cursor: pointer; min-width: 0; }
+.nr-tl button { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; border: 0; background: none; color: var(--muted); font: inherit; padding: 2px 1px; cursor: pointer; min-width: 0; }
 .nr-tl button::before { content: ""; position: absolute; top: 9px; inset-inline-start: 50%; width: 100%; height: 2px; background: var(--line); z-index: -1; }
 .nr-tl button:last-child::before { display: none; }
 .nr-tl button.past::before { background: var(--accent); }
-.nr-tl i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); transition: transform .3s, background .3s, border-color .3s; }
+.nr-tl i { width: 12px; height: 12px; margin-bottom: 7px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); transition: transform .3s, background .3s, border-color .3s; }
 .nr-tl button.past i { border-color: var(--accent); background: var(--accent); }
 .nr-tl button.on i { border-color: var(--accent); background: var(--accent); transform: scale(1.35); box-shadow: 0 0 0 4px var(--accent-soft); }
 .nr-tl b { font-size: 13px; line-height: 1.1; }
@@ -998,7 +996,7 @@ details.e-det:not([open]):hover > summary::after { background: var(--btn); color
 .nr-tl span { display: none; font-size: 13px; line-height: 1.3; text-align: center; }
 .nr-tl button.on { color: var(--accent); }
 .nr-tl button.on span { display: block; }
-@media (min-width: 720px) { .nr-tl span { display: block; } .nr-tl small { font-size: 12.5px; } }
+@media (min-width: 720px) { .nr-tl br { display: none; } .nr-tl span { display: block; } .nr-tl small { font-size: 12.5px; } }
 .nr-hero { text-align: center; padding-top: 12px; }
 .nr-hero > p { text-align: start; }
 .nr-hero .nr-kicker { text-align: center; margin: 0; font-size: 13px; letter-spacing: .08em; color: var(--muted); }
@@ -1417,8 +1415,8 @@ html[data-wait]::after { content: attr(data-wait); position: fixed; z-index: 999
 .az-rest { margin-top: 12px; color: var(--muted); font-size: 15px; }
 .az-rest summary { cursor: pointer; min-height: 32px; }
 .az-rest .li { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.az-rest .li button { min-height: 40px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; }
-.az-rest .li button:hover { border-color: var(--accent); color: var(--accent); }
+.az-rest .li button, .azp-b .li button { min-height: 40px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; }
+.az-rest .li button:hover, .azp-b .li button:hover { border-color: var(--accent); color: var(--accent); }
 
 /* ===== حقول الكتابة على الجوال بمقاس 16، فلا يكبّر المتصفح الصفحة عند الكتابة ===== */
 @media (max-width: 719px) { input[type], select { font-size: 16px !important; } }
@@ -1560,8 +1558,68 @@ body[data-room="tree"] .wrap > [data-room]:not([data-room="tree"]), body[data-ro
 .tbars.few { display: block; height: auto; }
 .tbars.few p { margin: 2px 0 4px; font-size: 14px; color: var(--muted); }
 /* قبل اختيار مدينة لا شيء تحت الخريطة، فتأخذ المساحة كلها */
-#sheet .panel.lone { height: auto; max-height: min(92vh, 900px); grid-template-rows: auto minmax(200px, min(calc(92vh - 150px), 700px, 112vw)) auto; }
+@media (min-width: 900px) { #sheet .panel:not([data-mode="layers"]) { --mh: clamp(260px, 58vh, 620px); } }
+#bigSvg:focus:not(:focus-visible) { outline: none; }
+#bigSvg:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#sheet .panel.lone { grid-template-rows: auto minmax(0, 1fr) auto; }
 .sheet #mapleg { display: contents; }
 .orb-nm { fill: var(--ink); font-family: var(--f-body); font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; pointer-events: none; }
 .orb-nm.on { fill: var(--accent); }
 .orb-ln { stroke: var(--muted); stroke-width: 1.5; opacity: .7; fill: none; }
+
+/* شارات النسب: الشارة الطويلة تلتفّ داخل حدّها ولا تنقسم على سطرين */
+#pdBody span.chipb { display: inline-block; max-width: 100%; border-radius: 18px; margin-block: 3px; }
+/* إرشاد لوحة المفاتيح لا يعني من يلمس الشاشة */
+@media (hover: none) { .cmdk-foot { display: none; } }
+/* لمن لم يجد أسرته */
+.addf { margin: 10px 0 4px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; display: grid; gap: 10px; justify-items: start; }
+.addf b { font-size: 16px; }
+.addf a { display: inline-flex; align-items: center; min-height: 46px; padding: 6px 20px; border-radius: 99px; background: var(--btn); color: #fff; font: 700 15px var(--f-body); text-decoration: none; }
+.addf small { color: var(--muted); font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
+.mtip b, .mtip small { display: block; }
+.mtip small { color: var(--muted); font-size: 13px; margin-top: 2px; }
+/* أسر الموضع تحت الخريطة: قائمة، والمضغوطة تُظهر موطنها وزر بطاقتها */
+.fam-dock .fd-t { margin: 6px 0 10px; font-size: 14.5px; font-weight: 400; line-height: 1.6; }
+.fam-dock .fd-t b { color: var(--ink); font: 700 18px var(--f-display); }
+.famlist { display: grid; gap: 8px; }
+.mf { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
+.mf.on { border-color: var(--accent); }
+.mf-b { display: grid; gap: 2px; width: 100%; min-height: 56px; padding: 10px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.mf-b b { font: 700 16px/1.6 var(--f-display); }
+.mf-b small { color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+.mf-b:hover b { color: var(--accent); }
+.mf-b:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 16px; }
+.mf-x { padding: 0 14px 14px; }
+.mf-x p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.8; }
+.mf-go { min-height: 44px; padding: 6px 20px; border: 0; border-radius: 99px; background: var(--btn); color: #fff; font: 700 15px var(--f-body); cursor: pointer; }
+@media (min-width: 900px) { .famlist { grid-template-columns: 1fr 1fr; align-items: start; } }
+/* البطون */
+.az-def { margin: 0 0 12px; font-size: 15px; line-height: 1.8; color: var(--muted); }
+.az-def b { color: var(--ink); }
+.azp-b .li { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+
+/* طريق الأسرة: المتصل انتقال مدوّن تاريخه، والمنقّط انتقال لم يُدوَّن تاريخه */
+.fk-map text { fill: #eef6f2; stroke: #14302a; paint-order: stroke; stroke-linejoin: round; font-weight: 700; }
+.fk-map tspan { fill: #e4bb62; font-weight: 400; }
+.fk-key, .fj-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; font-size: 13.5px; color: #cfe3dc; }
+.fk-key span, .fj-key span { display: inline-flex; align-items: center; gap: 7px; }
+.fk-key i, .fj-key i { width: 26px; border-top: 3px solid #e4bb62; }
+.fk-key .un, .fj-key .un { border-top: 3px dotted #d98a63; }
+.fk-key .now, .fj-key .now { width: 9px; height: 9px; border: 0; border-radius: 50%; background: #5fd3b8; }
+.fk-nt { margin: 6px 0 10px; font-size: 14.5px; line-height: 1.75; color: #f0c4ab; }
+.fk-route .ln.un { background: repeating-linear-gradient(90deg, #d98a63 0 3px, transparent 3px 8px); }
+.fk-ch { display: block; width: 100%; margin: 4px 0 10px; padding: 11px 14px; min-height: 44px; border: 1px solid rgba(228,187,98,.35); border-radius: 12px; background: rgba(228,187,98,.08); color: #e9dcc0; font: inherit; font-size: 14.5px; line-height: 1.6; text-align: start; cursor: pointer; }
+.fk-ch b { color: #e4bb62; white-space: nowrap; }
+.fj-steps small { color: var(--gold); font-size: 13.5px; }
+.rt.un { stroke: var(--copper); }
+:root { --copper: #b0592f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --copper: #d98a63; } }
+:root[data-theme="dark"] { --copper: #d98a63; }
+#mapleg i.ln { width: 22px; height: 0; border-radius: 0; background: none; border-top: 3px solid var(--gold); }
+#mapleg i.ln.un { border-top: 3px dotted var(--copper); }
+.fk-map.way { aspect-ratio: 1.7; }
+.nw { white-space: nowrap; }
+.fj-key { color: var(--muted); }
+.fj-key i { border-top-color: var(--gold); }
+.fj-key .un { border-top-color: var(--copper); }
+.fj-key .now { background: var(--accent); }

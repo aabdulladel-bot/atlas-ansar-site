@@ -140,7 +140,7 @@ def join_ar(L):
     return '، '.join(L[:-1]) + ' و' + L[-1]
 
 
-# ---------- الخريطة الصغيرة، كما في app.js (routeParts/famRoute/fit/curve) ----------
+# ---------- الخريطة الصغيرة، كما في app.js (rtLegs/famMapSVG/fit/curve) ----------
 def origin_pt(f, D):
     """موضع الأصل المذكور: من المواضع، ثم من مواضع الأسر بالاسم نفسه، ثم من البلدان."""
     o = f['o'].get('p') if f.get('o') else None
@@ -154,30 +154,18 @@ def origin_pt(f, D):
     return (s['x'], s['y']) if s else None
 
 
-def near(a, b):
-    return math.hypot(a[0] - b[0], a[1] - b[1]) <= 1
+def legs(f):
+    """خطوط الطريق المحسوب في rt: (من، إلى، هل هو مؤرخ، هل يصل إلى موضع اليوم)، كما في app.js (rtLegs)."""
+    w, a = f['rt']['w'], f['rt'].get('a', [])
+    e = w[-1]
+    return ([(e[2:4], q[2:4], q[4], 1) for q in a if math.hypot(e[2] - q[2], e[3] - q[3]) > 1]
+            + [(p[2:4], q[2:4], q[4], 0) for p, q in zip(w, w[1:])])
 
 
-def route_parts(f, D, med):
-    """(الأصل ثم المحطات، مواضع اليوم): الأول وحده طريق، والثانية تتفرع من آخره ولا يصل بينها خط."""
-    # إن كان الأصل من مواضعها المرتّبة فله مكانه فيها، ولا يُقدَّم عليها
-    own = f.get('o') and any(s['k'] != 'معاصر' and s['p'] == f['o'].get('p') for s in f['s'])
-    way, now, o = [], [], None if own else origin_pt(f, D)
-    if o:
-        way.append(o)
-    for s in f['s']:
-        if s.get('x') is None:
-            continue
-        p = (s['x'], s['y'])
-        if s['k'] != 'معاصر':
-            if not way or not near(way[-1], p):
-                way.append(p)
-        elif not any(near(q, p) for q in now):
-            now.append(p)
-    # من لم يُذكر أصلها تبدأ من المدينة منطلق الأنصار، كما في سطر البطاقة
-    if med and not (f.get('o') and f['o'].get('p')) and (way or now) and not (way and near(way[0], med)):
-        way.insert(0, tuple(med))
-    return way, now
+def rt_name(q):
+    n = re.split(r'\s*[(·،؛:/]', q[0])[0].strip() or q[0]
+    n = {'المدينة المنورة': 'المدينة', 'مكة المكرمة': 'مكة'}.get(n, n)
+    return n.split(' و')[0] if len(n) > 18 else n
 
 
 def fit(pts, pad, minw, ratio):
@@ -205,26 +193,49 @@ def curve(pts):
     return d
 
 
-def map_svg(f, D, med):
-    way, now = route_parts(f, D, med)
-    if not way + now:
+RT_CH = {3: ('الخروج من المدينة', '15–52هـ'), 5: ('رحلة الانتشار', 'ق2–13هـ')}
+
+
+RT_AR = 1.7   # نسبة خريطة الطريق، كما في app.js و.fk-map.way
+
+
+def map_svg(f):
+    """خريطة الطريق ومفتاحها وتنويهها، كما في app.js (famMapSVG)."""
+    rt = f.get('rt')
+    if not rt:
         return ''
-    vb = fit(way + now, 26, 110, 2.1)
-    k, many = vb[2] / 360, len(now) > 1
+    w, a = rt['w'], rt.get('a', [])
+    Q, L = w + a, legs(f)
+    vb = fit([q[2:4] for q in Q], 26, 110, RT_AR)
+    k, many = vb[2] / 360, len(a) > 1
 
-    def dot(p, r, col, op=''):
-        return f'<circle cx="{n1(p[0])}" cy="{n1(p[1])}" r="{n1(r * k)}" fill="{col}"{op}/>'
+    def dot(q, r, col, op=''):
+        return f'<circle cx="{n1(q[2])}" cy="{n1(q[3])}" r="{n1(r * k)}" fill="{col}"{op}/>'
 
-    def line(pts, w):
-        return (f'<path d="{curve(pts)}" fill="none" stroke="#e4bb62" stroke-width="{n1(w * k)}" '
-                f'stroke-dasharray="{n1(5 * k)} {n1(4 * k)}" stroke-linecap="round"/>')
-    arms = ''.join(line([way[-1], q], 1.4 if many else 2.2) for q in now if way and not near(way[-1], q))
-    return (f'<svg class="fk-map" viewBox="{" ".join(n1(v) for v in vb)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="مواضع الأسرة على الخريطة">'
+    def line(p, q, ok, arm):
+        thin = arm and many
+        dash = '' if ok else f' stroke-dasharray="{n1(.1 * k)} {n1((4 if thin else 5) * k)}"'
+        return (f'<path d="{curve([p, q])}" fill="none" stroke="{"#e4bb62" if ok else "#d98a63"}" '
+                f'stroke-width="{n1((1.4 if thin else 2.3) * k)}"{dash} stroke-linecap="round"/>')
+
+    def text(i, x, y, d):
+        date = re.sub(r'\s*\(.*?\)', '', Q[i][1])
+        return (f'<text x="{x}" y="{y}" text-anchor="middle" font-size="{n1(13 * k)}" stroke-width="{n1(3 * k)}">{esc(rt_name(Q[i]))}'
+                + (f' <tspan font-size="{n1(11.5 * k)}">{esc(date)}</tspan>' if d else '') + '</text>')
+    now = [q for q in a if len(q) < 6]
+    key = ''.join(f'<span><i class="{c}"></i>{t}</span>' for c, t, on in (
+        ('ok', 'انتقال مدوّن تاريخه', any(x[2] for x in L)), ('un', 'انتقال لم يُدوَّن تاريخه', any(not x[2] for x in L)), ('now', 'اليوم', now)) if on)
+    ch = RT_CH.get(rt.get('ch'))
+    return (f'<svg class="fk-map way" viewBox="{" ".join(n1(v) for v in vb)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="طريق الأسرة من المدينة إلى مواضعها اليوم">'
             f'<use href="/assets/land.svg#land" fill="rgba(159,216,198,.10)" stroke="rgba(159,216,198,.28)" stroke-width="{n1(0.6 * k)}"/>'
-            + arms + (line(way, 2.2) if len(way) > 1 else '')
-            + ''.join(dot(p, 2.6, '#e4bb62') for p in way[1:])
-            + (dot(way[0], 10, '#e4bb62', ' opacity=".2"') + dot(way[0], 3.6, '#e4bb62') if way else '')
-            + ''.join(dot(p, 7 if many else 11, '#5fd3b8', ' opacity=".22"') + dot(p, 3.2 if many else 4, '#5fd3b8') for p in now) + '</svg>')
+            + ''.join(line(*x) for x in L)
+            + ''.join(dot(q, 2.8, '#e4bb62') for q in w[1:] + [q for q in a if len(q) > 5])
+            + dot(w[0], 10, '#e4bb62', ' opacity=".2"') + dot(w[0], 3.6, '#e4bb62')
+            + ''.join(dot(q, 7 if many else 10, '#5fd3b8', ' opacity=".22"') + dot(q, 3.2 if many else 3.8, '#5fd3b8') for q in now)
+            + ''.join(text(*x) for x in rt['lb']) + '</svg>'
+            + (f'<p class="fk-key">{key}</p>' if L else '')
+            + (f'<p class="fk-nt">{esc(rt["nt"])}</p>' if rt.get('nt') else '')
+            + (f'<p class="fk-nt fk-cht">أول انتقال مؤرخ لها في زمن «{ch[0]}» (<span class="nw">{ch[1]}</span>).</p>' if ch else ''))
 
 
 # ---------- خيط الأسرة، كما في app.js (famThread) ----------
@@ -405,7 +416,8 @@ def fam_page(f, ctx):
     title = f"{f['n']} من أسر الأنصار" + (f' · {b}' if b else (f' · {t}' if t else '')) + ' | أطلس الأنصار'
 
     # البطاقة الداكنة كما في الأطلس
-    o1, o2 = (origin, 'الأصل') if origin else ('المدينة', 'منطلق الأنصار')
+    o1, o2 = 'المدينة', 'منطلق الأنصار' + (f'. الأصل المذكور: {origin}' if origin and not origin.startswith('المدينة') else '')
+    un = ' un' if not f.get('rt') or any(not x[2] for x in legs(f)) else ''
     if now:
         t1 = join_ar(now) if len(now) <= 3 else '، '.join(now[:2]) + f' و{AR(len(now) - 2)} غيرها'
         to_html = f'<b>{esc(t1)}</b>اليوم'
@@ -418,8 +430,8 @@ def fam_page(f, ctx):
 <span class="fk-tb">{esc(tb)}</span>
 <h1 id="fkName">{esc(f['n'])}</h1>
 {f'<span class="fk-anc">الجدّ المذكور: {esc(anc_txt(f))}</span>' if f.get('c') else ''}
-{map_svg(f, D, med)}
-<div class="fk-route"><span><b>{esc(o1)}</b>{esc(o2)}</span><span class="ln" aria-hidden="true"></span><span>{to_html}</span></div>
+{map_svg(f)}
+<div class="fk-route"><span><b>{esc(o1)}</b>{esc(o2)}</span><span class="ln{un}" aria-hidden="true"></span><span>{to_html}</span></div>
 <div class="fk-ev"><span class="evb {ev_c}"><i></i>{esc(ev_l)}</span><br><b>كيف عرفنا؟</b> {esc(why)}{' <b>تنبيه:</b> اختُلف في نسبها بين المصادر.' if f.get('dis') else ''}</div>
 </article>"""
 

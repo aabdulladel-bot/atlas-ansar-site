@@ -23,8 +23,8 @@ import build_pages as P  # noqa: E402
 ROOT = P.ROOT
 W, H, K = 1200, 630, 2          # يُرسم بضعف المقاس ثم يُصغَّر
 RIGHT, TEXTW = 1130, 640
-VER = '2'                       # يُرفع عند تغيير التصميم فتُعاد الصور كلها
-GOLD, TEAL, INK, SOFT = '#e4bb62', '#5fd3b8', '#ffffff', '#c9d9d3'
+VER = '3'                       # يُرفع عند تغيير التصميم فتُعاد الصور كلها
+GOLD, COPPER, TEAL, INK, SOFT = '#e4bb62', '#d98a63', '#5fd3b8', '#ffffff', '#c9d9d3'
 EVC = {'ev-doc': TEAL, 'ev-book': GOLD, 'ev-oral': '#dfe9e5'}
 
 
@@ -83,15 +83,12 @@ def name_lines(s):
 
 
 def info(f, D, by_id, med):
-    way, today = P.route_parts(f, D, med)
-    if not way + today:
-        way = [med]
+    rt = f.get('rt') or {'w': [['', '', med[0], med[1], 1]]}
+    way, today = [q[2:4] for q in rt['w']], [q[2:4] for q in rt.get('a', [])]
     r1 = lambda L: [[round(x, 1), round(y, 1)] for x, y in L]
     ev_c, ev_l, _ = P.EVF(f, by_id)
-    now = P.now_places(f)
     return dict(n=f['n'], tb=' · '.join(x for x in (f.get('t'), f.get('b')) if x), c=P.anc_txt(f), ev=[ev_c, ev_l],
-                a=f['o']['p'] if f.get('o') and f['o'].get('p') else 'المدينة', z=now[0] if len(now) == 1 else '',
-                pts=r1(way), now=r1(today))
+                pts=r1(way), now=r1(today), ok=[[q[4] for q in rt['w'][1:]], [q[4] for q in rt.get('a', [])]])
 
 
 def info_belly(b, D, med):
@@ -135,15 +132,22 @@ def draw(job):
     T2 = [at(*p) for p in today]
     many = len(T2) > 1
     # الطريق خط واحد، ومواضع اليوم تتفرع من آخره
-    segs = [(a, b, 4) for a, b in zip(P2, P2[1:])] + [(P2[-1], q, 2.6 if many else 4) for q in T2 if P2 and math.dist(P2[-1], q) > 2 * K]
-    for (ax, ay), (bx, by), lw in segs:
+    # المتصل انتقال مدوّن تاريخه، والمنقّط النحاسي لم يُدوَّن تاريخه
+    ok = d.get('ok') or [[], []]
+    segs = [(P2[-1], q, 2.6 if many else 4, o) for q, o in zip(T2, ok[1]) if P2 and math.dist(P2[-1], q) > 2 * K] + [(a, b, 4, o) for a, b, o in zip(P2, P2[1:], ok[0])]
+    for (ax, ay), (bx, by), lw, sure in segs:
         run = 0
         mx, my = (ax + bx) / 2, (ay + by) / 2 - math.hypot(bx - ax, by - ay) * .18
         line = [((1 - t) ** 2 * ax + 2 * t * (1 - t) * mx + t * t * bx, (1 - t) ** 2 * ay + 2 * t * (1 - t) * my + t * t * by) for t in (i / 200 for i in range(201))]
         for a, b in zip(line, line[1:]):
-            if run % (22 * K) < 13 * K:
+            if sure:
                 g.line([a, b], fill=GOLD, width=round(lw * K))
-            run += math.hypot(b[0] - a[0], b[1] - a[1])
+            else:
+                step = math.hypot(b[0] - a[0], b[1] - a[1])
+                gap = lw * 2.6 * K
+                if int((run + step) / gap) > int(run / gap):
+                    dot(*b, lw * .62, COPPER)
+                run += step
     for p in P2[1:]:
         dot(*p, 6, GOLD)
     for p in star:
