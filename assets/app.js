@@ -971,7 +971,7 @@ function landHas(mask, x, y, dpr) {
     const basis = `<p>${esc(bsTxt(f) || 'لم يُذكر دليل النسب')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<p><small>المصدر: كتاب «تاريخ قبائل الأنصار في سائر البلدان والأقطار»، السطر ${esc(String(f.ln))} من نسخته الرقمية.</small></p>` : ''}${f.bn ? `<p><small>${esc(f.bn)}</small></p>` : ''}${f.dis ? '<p><small>اختُلف في نسبها بين المصادر.</small></p>' : ''}${f.via ? `<p><small>تُنقل عبر: ${esc(f.via)}</small></p>` : ''}${f.subs && f.subs.length ? `<p><small>من بيوتها: ${esc(f.subs.join('، '))}</small></p>` : ''}`;
     const places = (f.s || []).map(x => `<li>${esc(x.p || '')}${x.c ? '، ' + esc(x.c) : ''}${x.k ? ` <small>· ${esc(x.k)}</small>` : ''}</li>`).join('');
     beginLayer(f.n);
-    $('#pdBody').innerHTML = chips +
+    $('#pdBody').innerHTML = chips + (f.df ? `<div class="pd-sec"><p>${esc(f.df)}</p></div>` : '') +
       sec('النسب', basis) +
       sec('الفرع من', parent ? `<div class="li"><button type="button" data-fam="${esc(parent.id)}">${esc(parent.n)}</button></div>` : '') +
       sec('فروعها', kids.length ? `<div class="li">${kids.map(k => `<button type="button" data-fam="${esc(k.id)}">${esc(k.n)}</button>`).join('')}</div>` : '') +
@@ -3397,6 +3397,7 @@ function landHas(mask, x, y, dpr) {
     const v = EVOf(f.bs);
     /* مصدر مدوّن واختلاف بين المصادر: لا يُقال «ثابتة» */
     if (v.r === 1 && f.dis) return { ...v, g: v.l, l: 'مذكورة في مصدر مدوّن، واختُلف في نسبها', d: 'نسبها مذكور في مصدر مدوّن.' };
+    if (v.r === 2 && !f.c) return { ...v, d: 'تنتسب الأسرة إلى الأنصار، ونسبها قائم على روايتها.' };
     if (v.r !== 3) return v;
     const m = rootFam8(f), r = EVOf(m.bs).r;
     return r <= 1 ? { ...v, k: 'doc', l: 'فرع من أسرة موثّقة', d: `هي فرع من «${m.n}»، ونسب الأسرة الأم ${r ? 'ثابت بمصدر مدوّن' : 'ثابت بوثيقة أسرية مؤرخة'}.` }
@@ -3659,7 +3660,7 @@ function landHas(mask, x, y, dpr) {
     FS.f = f; FS.step = 2; FS.img = null;
     const ev = EVF(f), [o1, o2] = famFrom(f), [t1, t2] = famTo(f), BS = bellySpread(f);
     const kids = D.fams.filter(x => x.par === f.id), parent = f.par && byId[f.par];
-    const gs = f.gs && f.gs !== 'مدوّنات ووثائق تاريخية عن الأسرة.' ? f.gs : '';
+    const gs = f.gs && !/^(مدوّنات ووثائق تاريخية عن الأسرة|تستند الرواية إلى نقل الأسرة اليوم)\.$/.test(f.gs) ? f.gs : '';
     const why = [ev.d, f.bn, gs].filter(Boolean).filter((x, i, A) => A.indexOf(x) === i).join(' ');
     const subsTxt = (f.subs || []).filter(n => !kids.some(k => k.n === n));
     $('#fshCard').innerHTML = `<button type="button" class="fk-back" data-step="1">→ كل الأسر</button>
@@ -3668,6 +3669,7 @@ function landHas(mask, x, y, dpr) {
         <span class="fk-tb">${esc([f.t, f.b, f.sub].filter(Boolean).join(' · ') || 'الأنصار')}</span>
         <h3 id="fkName" tabindex="-1">${esc(f.n)}</h3>
         ${f.c ? `<span class="fk-anc">الجدّ المذكور: ${esc(ancTxt(f))}</span>` : ''}
+        ${f.df ? `<p class="fk-df">${esc(f.df)}</p>` : ''}
         ${BS ? spreadSVG(f, BS) : famMapSVG(f)}
         <div class="fk-route"><span><b>${esc(o1)}</b>${esc(o2)}</span><span class="ln${rtLegs(f).some(l => !l[2]) || !f.rt ? ' un' : ''}" aria-hidden="true"></span><span>${t1 ? `<b>${esc(t1)}</b>${esc(t2)}` : '<b>اليوم</b>بالتواصل مع الأسرة'}</span></div>
         <div class="fk-ev">${evBadge(f)}<br><b>كيف عرفنا؟</b> ${esc(why || 'لم يُذكر تفصيل الدليل بعد.')}${f.dis ? ' <b>تنبيه:</b> اختُلف في نسبها بين المصادر.' : ''}</div>

@@ -90,11 +90,17 @@ def EVOf(bs):
     return ('ev-oral', bs or 'لم يُذكر الدليل', '')
 
 
+# عبارات عامة تكرّر ما قاله دليل النسب، فلا تُعاد في «كيف عرفنا؟»
+GS_PLAIN = ('مدوّنات ووثائق تاريخية عن الأسرة.', 'تستند الرواية إلى نقل الأسرة اليوم.')
+
+
 def EVF(f, fams):
     """الفرع يتبع دليل أسرته الأم، فيُقال على ماذا تقوم (كما في app.js)."""
     v = EVOf(f['bs'])
     if v[0] == 'ev-book' and f.get('dis'):
         return (v[0], 'مذكورة في مصدر مدوّن، واختُلف في نسبها', 'نسبها مذكور في مصدر مدوّن.')
+    if v[0] == 'ev-oral' and 'رواية الأسرة' in (f['bs'] or '') and not f.get('c'):
+        return (v[0], v[1], 'تنتسب الأسرة إلى الأنصار، ونسبها قائم على روايتها.')
     if 'فرع من' not in (f['bs'] or ''):
         return v
     m, seen = f, set()
@@ -399,7 +405,7 @@ def fam_page(f, ctx):
     kids = sorted((x for x in D['fams'] if x.get('par') == f['id']), key=lambda x: x['n'])
     parent = by_id.get(f.get('par')) if f.get('par') else None
     subs_txt = [n for n in (f.get('subs') or []) if not any(k['n'] == n for k in kids)]
-    gs = f['gs'] if f.get('gs') and f['gs'] != 'مدوّنات ووثائق تاريخية عن الأسرة.' else ''
+    gs = f['gs'] if f.get('gs') and f['gs'] not in GS_PLAIN else ''
     why = ' '.join(uniq([ev_d, f.get('bn'), gs])) or 'لم يُذكر تفصيل الدليل بعد.'
     now = now_places(f)
     stations = uniq([s.get('b') or s.get('p') for s in f['s'] if s['k'] != 'معاصر'])
@@ -411,7 +417,7 @@ def fam_page(f, ctx):
     d1 = f"{f['n']}: من أسر الأنصار" + (f'، من {gen(b)}' if b else '') + (f' من {t}' if t else '') + '.'
     d2 = f" جدّها المذكور {anc_txt(f)}." if f.get('c') else ''
     d3 = f' تقيم اليوم في {join_ar(now[:3])}' + (f' وغيرها' if len(now) > 3 else '') + '.' if now else ''
-    desc = (d1 + d2 + d3 + f' دليل النسب: {ev_l}.').strip()
+    desc = (d1 + ' ' + f['df'] if f.get('df') else d1 + d2 + d3 + f' دليل النسب: {ev_l}.').strip()
 
     title = f"{f['n']} من أسر الأنصار" + (f' · {b}' if b else (f' · {t}' if t else '')) + ' | أطلس الأنصار'
 
@@ -430,6 +436,7 @@ def fam_page(f, ctx):
 <span class="fk-tb">{esc(tb)}</span>
 <h1 id="fkName">{esc(f['n'])}</h1>
 {f'<span class="fk-anc">الجدّ المذكور: {esc(anc_txt(f))}</span>' if f.get('c') else ''}
+{f'<p class="fk-df">{esc(f["df"])}</p>' if f.get('df') else ''}
 {map_svg(f)}
 <div class="fk-route"><span><b>{esc(o1)}</b>{esc(o2)}</span><span class="ln{un}" aria-hidden="true"></span><span>{to_html}</span></div>
 <div class="fk-ev"><span class="evb {ev_c}"><i></i>{esc(ev_l)}</span><br><b>كيف عرفنا؟</b> {esc(why)}{' <b>تنبيه:</b> اختُلف في نسبها بين المصادر.' if f.get('dis') else ''}</div>

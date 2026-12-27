@@ -11,6 +11,8 @@
   rt.ch  فصل القصة الذي يقع فيه أول انتقال مؤرخ
   rt.lb  الأسماء على خريطة البطاقة: [رقم الموضع في w ثم a، س، ص، هل يُكتب تاريخه]
 
+ويحسب tl لمن لم يُذكر لها موضع اليوم ولها فروع: مواضع فروعها، [المواضع، البيان].
+
 القاعدة: تاريخ وجود الأسرة في بلد ليس تاريخ خروجها من المدينة. فالانتقال من المدينة لا يُعدّ مؤرخًا
 إلا إن نصّ المصدر على أنهم خرجوا منها، وما عداه يظهر منقّطًا.
 
@@ -49,6 +51,8 @@ WAY = {
     'amin_salt': [('الإسكندرية', 'ق8هـ', 0), ('فلسطين', 'قبل ق14هـ', 1)],
     # سطر 8523: المدني أصلًا، البرديسي بلدًا
     'qadi_jirja': [('برديس', 'ق10هـ', 1)],
+    # سطر 7942–7944: خرج القاضي إسكندر من جرجا إلى البدرشين
+    'anani': [('جرجا', '', 0)],
 }
 # مصدر الطريق حين يكون غير «تاريخ قبائل الأنصار» المذكور في سجلات الأسرة
 SRC = {
@@ -59,8 +63,8 @@ SRC = {
 INHERIT = {'ubaid_root', 'ubaid', 'khulli', 'khulli_mecca', 'qudairat', 'khatib_yanbu', 'namaza', 'humaydi',
            'mutawakkil', 'harun', 'rafi', 'suhayl', 'qadi_jirja', 'banu_muhammad_hassan',
            'bashibish', 'abdulqadir_b', 'ibrahim_b', 'najajira_qena'}
-# لا ترث: آل محمد لتردد المصدر في أصلهم «خليص أو المدينة»، والبقية لأن طريقها معلوم بنفسه
-OWN = {'mut_muhammad', 'bashamat', 'ubaid', 'khulli_mecca'}
+# لا ترث، لأن طريقها معلوم بنفسه
+OWN = {'bashamat', 'ubaid', 'khulli_mecca'}
 # محطات في المصدر أنها أملاك متزامنة لا طريق متتابع: تتفرع كما تتفرع مواضع اليوم
 ASIDE = {('muhmal', p) for p in ('جدة', 'حداء', 'مكة المكرمة', 'وادي فاطمة')} | {('qadi_jirja', 'إسطنبول'), ('khatib_yanbu', 'ينبع النخل')}
 # قرية دف زيني: تاريخها في السجل مبني على تاريخ الجد القديم، فلا يُكتب
@@ -286,6 +290,30 @@ def labels(w, a):
     return out
 
 
+def more(n):
+    return {1: 'موضع آخر', 2: 'موضعان آخران'}.get(n) or (f'{n} مواضع أخرى' if n <= 10 else f'{n} موضعًا آخر')
+
+
+def branch_places(f, fams):
+    """مواضع الفروع اليوم، لأسرة جامعة لم يُذكر لها موضع بنفسها."""
+    if P.now_places(f):
+        return None
+    out, todo, seen = [], [f['id']], set()
+    while todo:
+        i = todo.pop(0)
+        if i in seen:
+            continue
+        seen.add(i)
+        for k in fams:
+            if k.get('par') == i:
+                out += [bare(p) for p in P.now_places(k)]
+                todo.append(k['id'])
+    L = P.uniq(out)
+    if not L:
+        return None
+    return ['، '.join(L) if len(L) <= 3 else '، '.join(L[:2]) + '، و' + more(len(L) - 2), 'مواضع فروعها اليوم']
+
+
 def main():
     path = os.path.join(P.ROOT, 'index.html')
     with open(path, encoding='utf8') as fh:
@@ -301,6 +329,10 @@ def main():
             f.pop('rt', None)
             if rt:
                 f['rt'] = rt
+        tl = branch_places(f, raw['fams'])
+        if tl and f.get('tl') != tl:
+            n += 1
+            f['tl'] = tl
     if n:
         s = json.dumps(raw, ensure_ascii=False, separators=(',', ':'))
         assert '</' not in s
