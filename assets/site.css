@@ -1266,6 +1266,7 @@ body.in-salt .minimap { opacity: 0; pointer-events: none; }
 .fk-tb { font-size: 13.5px; color: #5fd3b8; font-weight: 700; }
 .fk h3 { margin: 6px 0 2px; font: 700 26px/1.25 var(--f-display); color: #fff; padding-inline-end: 90px; }
 .fk-anc { display: block; font-size: 14.5px; color: #b9cdc6; }
+.fk-df { margin: 10px 0 2px; font-size: 16.5px; line-height: 1.85; color: #eef6f2; text-wrap: pretty; }
 .fk-map { display: block; width: 100%; height: auto; aspect-ratio: 2.1; margin: 14px 0 4px; border-radius: 16px; background: rgba(255,255,255,.03); }
 .fk-route { margin: 8px 0 4px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(40px, .45fr) minmax(0, 1fr); gap: 10px; align-items: center; font-size: 13.5px; color: #c9d9d3; }
 .fk-route .ln { height: 2px; background: repeating-linear-gradient(90deg, #e4bb62 0 6px, transparent 6px 11px); position: relative; }
