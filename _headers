@@ -1,4 +1,5 @@
 /*
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com 'sha256-GwVvMZ9WWOPxZzi8aWoHO3aVh+KqcSwCB7KCLNLsdTY=' 'sha256-H5TmkxpM150kel3p9QCoSly4YaIfsl1xgpA4TXSB7Qk=' 'sha256-cVRRUEByvb1zcu+wvdV9UYPLK6NDPXwiwsW4oRMUbD0=' 'sha256-qh2nLTEr6cIKuB+TaKgXeJ4ntBTKzqDK4FlggouK/RI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()

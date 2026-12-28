@@ -54,10 +54,11 @@ def main():
         page, n = pat.subn(lambda m, rel=now[key]: m.group(1) + rel + m.group(2), page)
         if n != 1:
             sys.exit(f'توقعت إشارة واحدة إلى {src} في index.html، ووجدت {n}')
-    m = re.search(r'"later":"(assets/later/[0-9a-f]{12}\.json)"', page)
-    if not m or not os.path.exists(at(m.group(1))):
-        sys.exit('ملف البيانات المؤجَّلة غير موجود، شغّل split_data.py أولًا')
-    now['later'] = m.group(1)
+    for key in ('later', 'recs'):
+        m = re.search(rf'"{key}":"(assets/later/[0-9a-f]{{12}}\.json)"', page)
+        if not m or not os.path.exists(at(m.group(1))):
+            sys.exit('ملف البيانات المؤجَّلة غير موجود، شغّل split_data.py أولًا')
+        now[key] = m.group(1)
 
     for key, rel in now.items():
         log[key] = ([rel] + [r for r in log.get(key, []) if r != rel and os.path.exists(at(r))])[:KEEP]

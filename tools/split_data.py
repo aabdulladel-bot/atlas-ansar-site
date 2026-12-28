@@ -6,6 +6,9 @@
             (تُعرض فقط حين يفتح الزائر نصًّا أو يبحث فيه)
   - border: حدود الدول على الخريطة الكبيرة (تُرسم بعد وصولها)
 ويضع مسار الملف في D.later، فيحمّله app.js بعد الجاهزية ويُكمل به البيانات.
+وينقل إلى ملف ثانٍ (D.recs) تفاصيل السجلات التي لا تظهر إلا في بطاقة السجل: slots وmeta وq وlin من D.pts وD.urec،
+على صورة {"معرّف السجل": {"slots": …}}. ولتعديلها أعدها إلى الصفحة أولًا:  python3 tools/split_data.py --join
+ثم عدّل index.html، والتشغيل العادي ينقلها من جديد.
 أحاديث D.wahy.featured تبقى في الصفحة لأن واجهة «أبرز ما ورد» ترسمها عند الفتح.
 
 الملفات السابقة يحتفظ stamp_assets.py بآخرها ويحذف ما قبله.
@@ -25,6 +28,44 @@ PAT = re.compile(r'(<script id="data" type="application/json">)(.*?)(</script>)'
 
 def dumps(v, **kw):
     return json.dumps(v, ensure_ascii=False, separators=(',', ':'), **kw)
+
+
+REC = ('slots', 'meta', 'q', 'lin')
+
+
+def put(folder, body):
+    """يكتب الملف ببصمة محتواه، ويعيد مساره وهل كُتب."""
+    rel = f'{folder}/{hashlib.sha256(body.encode()).hexdigest()[:12]}.json'
+    full = os.path.join(ROOT, rel)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    if os.path.exists(full):
+        return rel, 0
+    with open(full, 'w', encoding='utf8') as fh:
+        fh.write(body)
+    return rel, 1
+
+
+def records(D, join=False):
+    """تفاصيل السجلات: ما نُقل سابقًا مع ما عاد إلى الصفحة (وما في الصفحة أحدث فيغلب)."""
+    recs, old = {}, D.get('recs')
+    if old:
+        with open(os.path.join(ROOT, old), encoding='utf8') as fh:
+            recs = json.load(fh)
+    rows = D['pts'] + D['urec']
+    if len({r['id'] for r in rows}) != len(rows):
+        sys.exit('سجلات مكررة المعرّف في pts أو urec')
+    if join:
+        for r in rows:
+            for k, v in recs.get(r['id'], {}).items():
+                r.setdefault(k, v)
+        D.pop('recs', None)
+        return None
+    out = {}
+    for r in rows:
+        x = {**recs.get(r['id'], {}), **{k: r.pop(k) for k in REC if k in r}}
+        if x:
+            out[r['id']] = x
+    return out
 
 
 def main():
@@ -61,17 +102,18 @@ def main():
     if not later['border']:
         sys.exit('حدود الدول غير موجودة في الصفحة ولا في الملف المؤجَّل')
 
-    body = dumps({'texts': later['texts'], 'border': later['border']}, sort_keys=True) + '\n'
-    rel = f'assets/later/{hashlib.sha256(body.encode()).hexdigest()[:12]}.json'
-    full = os.path.join(ROOT, rel)
-    os.makedirs(os.path.dirname(full), exist_ok=True)
-    changed = 0
-    if not os.path.exists(full):
-        with open(full, 'w', encoding='utf8') as fh:
-            fh.write(body)
-        changed += 1
+    if '--join' in sys.argv:
+        records(D, join=True)
+        new = dumps(D)
+        with open(path, 'w', encoding='utf8') as fh:
+            fh.write(page[:m.start(2)] + new + page[m.end(2):])
+        print('عادت تفاصيل السجلات إلى index.html للتعديل. شغّل الأداة بلا --join بعده')
+        return
 
+    rel, changed = put('assets/later', dumps({'texts': later['texts'], 'border': later['border']}, sort_keys=True) + '\n')
     D['later'] = rel
+    D['recs'], n = put('assets/later', dumps(records(D), sort_keys=True) + '\n')
+    changed += n
     new = dumps(D)
     if '</' in new:
         sys.exit('البيانات فيها «</» وقد تقطع وسم السكربت')
@@ -80,7 +122,7 @@ def main():
         with open(path, 'w', encoding='utf8') as fh:
             fh.write(page)
         changed += 1
-    print(f'{len(later["texts"])} نصًّا وحدود الدول في {rel}، تغيّر {changed} ملف، '
+    print(f'{len(later["texts"])} نصًّا وحدود الدول في {rel}، وتفاصيل السجلات في {D["recs"]}، تغيّر {changed} ملف، '
           f'البيانات في الصفحة {len(raw.encode()) // 1024}KB → {len(new.encode()) // 1024}KB')
 
 

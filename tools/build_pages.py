@@ -72,6 +72,12 @@ def load():
     return json.loads(m.group(1))
 
 
+# النص يظهر مع خطّه فلا تقفز أسطره بعد ظهورها، والانتظار لا يتجاوز 0.7 ثانية (.w في fam.css). بصمته في build_headers.py
+HOLD = ("(function(){var d=document.documentElement,f=document.fonts;if(!f||!f.load)return;"
+        "function go(){d.classList.remove('w')}d.classList.add('w');setTimeout(go,700);"
+        "Promise.all(['400 1em ThmSans','700 1em ThmSans','700 1em ThmDisplay'].map(function(x){return f.load(x,'\u0623')})).then(go,go)})()")
+
+
 # ---------- دليل النسب، كما في app.js (EVOf) ----------
 def EVOf(bs):
     bs = bs or ''
@@ -377,7 +383,10 @@ def page(title, desc, path, body, crumbs, extra_head='', og=None, og_alt='أطل
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preload" href="/assets/fonts/thm-display-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/thm-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/thm-sans-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/fam.css">
+<script>{HOLD}</script>
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>{extra_head}
 </head>
 <body>
