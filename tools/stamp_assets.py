@@ -69,6 +69,10 @@ def main():
     page, n = DATA.subn(lambda m: m.group(1) + now['data'] + m.group(2), page)
     if n != 1:
         sys.exit(f'توقعت إشارة واحدة إلى ملف البيانات في index.html، ووجدت {n}')
+    # عدد الأسر في زر «أُسر الأنصار» قبل وصول البيانات
+    page, n = re.subn(r'(id="doorN">)\d+ أسرة', lambda m: f"{m.group(1)}{len(D['fams'])} أسرة", page)
+    if n != 1:
+        sys.exit(f'توقعت عدد أسر واحدًا في index.html، ووجدت {n}')
     for key in ('later', 'recs'):
         rel = D.get(key, '')
         if not re.fullmatch(r'assets/later/[0-9a-f]{12}\.json', rel) or not os.path.exists(at(rel)):
