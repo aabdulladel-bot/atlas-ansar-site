@@ -25,7 +25,7 @@ W, H, K = 1200, 630, 2          # يُرسم بضعف المقاس ثم يُصغ
 RIGHT, TEXTW = 1130, 640
 VER = '3'                       # يُرفع عند تغيير التصميم فتُعاد الصور كلها
 GOLD, COPPER, TEAL, INK, SOFT = '#e4bb62', '#d98a63', '#5fd3b8', '#ffffff', '#c9d9d3'
-EVC = {'ev-doc': TEAL, 'ev-book': GOLD, 'ev-oral': '#dfe9e5'}
+EVC = {'ev-both': TEAL, 'ev-doc': TEAL, 'ev-book': GOLD, 'ev-oral': '#dfe9e5'}
 
 
 def font(name, size):

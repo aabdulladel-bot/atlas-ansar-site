@@ -75,6 +75,8 @@ def load():
 # ---------- دليل النسب، كما في app.js (EVOf) ----------
 def EVOf(bs):
     bs = bs or ''
+    if 'وثيقة ومصدر' in bs:
+        return ('ev-both', 'ثابتة بوثيقة ومصدر مدوّن', 'نسبها ثابت بأمرين معًا: وثيقة مؤرخة، ومصدر مدوّن مستقل.')
     if 'وثيقة' in bs:
         return ('ev-doc', 'ثابتة بوثيقة', 'نسبها ثابت بوثيقة أسرية مؤرخة.')
     if re.search('مصدر مدوّن|مصادر قديمة', bs):
@@ -110,7 +112,7 @@ def EVF(f, fams):
     c = EVOf(m['bs'])[0]
     if c == 'ev-oral':
         return (v[0], 'فرع من أسرة على روايتها', f'هي فرع من «{m["n"]}»، ونسب الأسرة الأم قائم على روايتها.')
-    by = 'ثابت بوثيقة أسرية مؤرخة' if c == 'ev-doc' else 'ثابت بمصدر مدوّن'
+    by = 'ثابت بوثيقة ومصدر مدوّن معًا' if c == 'ev-both' else 'ثابت بوثيقة أسرية مؤرخة' if c == 'ev-doc' else 'ثابت بمصدر مدوّن'
     return (v[0], 'فرع من أسرة موثّقة', f'هي فرع من «{m["n"]}»، ونسب الأسرة الأم {by}.')
 
 
@@ -385,7 +387,7 @@ def page(title, desc, path, body, crumbs, extra_head='', og=None, og_alt='أطل
 {body}
 </main>
 <footer class="foot">
-<p><b>عن درجات الإثبات:</b> يذكر الأطلس لكل أسرة دليل نسبها كما هو: وثيقة، أو مصدر مدوّن، أو رواية الأسرة. والرواية لا تُعرض على أنها إثبات.</p>
+<p><b>عن درجات الإثبات:</b> يذكر الأطلس لكل أسرة دليل نسبها كما هو: وثيقة، أو مصدر مدوّن، أو الاثنان معًا، أو رواية الأسرة. والرواية لا تُعرض على أنها إثبات.</p>
 <p><a href="/">أطلس الأنصار</a> · <a href="/fam/">فهرس أسر الأنصار</a> · <a href="/batn/">بطون الأنصار</a> · <a href="/#ask">اسأل الأطلس</a></p>
 </footer>
 {SHARE_JS}
@@ -567,7 +569,7 @@ def index_page(ctx):
 <h1>أسر الأنصار</h1>
 <p>{AR(total)} أسرة في الأطلس، مرتبة حسب القبيلة ثم البطن. لكل أسرة صفحة فيها نسبها ومواضعها ودليل نسبها. وإن كنت تعرف بطنك فابدأ من <a href="/batn/">بطون الأنصار</a>.</p>
 <label class="find"><span class="sr">ابحث عن أسرة</span><input id="ff" type="search" placeholder="ابحث باسم الأسرة أو الموضع" autocomplete="off"></label>
-<p class="legend"><span><i class="evb ev-doc"></i>ثابتة بوثيقة</span><span><i class="evb ev-book"></i>ثابتة بمصدر مدوّن</span><span><i class="evb ev-oral"></i>رواية أو فرع</span></p>
+<p class="legend"><span><i class="evb ev-both"></i>ثابتة بوثيقة ومصدر مدوّن</span><span><i class="evb ev-doc"></i>ثابتة بوثيقة</span><span><i class="evb ev-book"></i>ثابتة بمصدر مدوّن</span><span><i class="evb ev-oral"></i>رواية أو فرع</span></p>
 </section>
 {''.join(blocks)}
 <p class="none" id="fnone" hidden>لا أسرة بهذا الاسم في الأطلس بعد. جرّب <a href="/#ask">اسأل الأطلس</a>.</p>
@@ -733,7 +735,7 @@ def belly_page(b, ctx):
 
     # الأسر، وهي أول ما يبحث عنه الزائر
     if fams:
-        ev = {'ev-doc': 0, 'ev-book': 0, 'ev-oral': 0}
+        ev = {'ev-both': 0, 'ev-doc': 0, 'ev-book': 0, 'ev-oral': 0}
         lis = []
         for f in fams:
             e = EVF(f, ctx['by_id'])
@@ -741,7 +743,7 @@ def belly_page(b, ctx):
             lis.append(f'<li><a href="/fam/{key_of(f["id"])}/"><b>{esc(f["n"])}</b><span>{esc(join_ar(now_places(f)[:2]) or "لم يُذكر موضعها")}</span></a>'
                     f'<i class="evb {e[0]}" title="{esc(e[1])}"></i></li>')
         cutn = 12 if len(lis) > 16 else len(lis)   # القائمة الطويلة تُطوى، فلا تحجب ما بعدها
-        lg = [('ev-doc', 'ثابتة بوثيقة'), ('ev-book', 'ثابتة بمصدر مدوّن'), ('ev-oral', 'رواية أو فرع')]
+        lg = [('ev-both', 'ثابتة بوثيقة ومصدر مدوّن'), ('ev-doc', 'ثابتة بوثيقة'), ('ev-book', 'ثابتة بمصدر مدوّن'), ('ev-oral', 'رواية أو فرع')]
         fam_sec = (f'<section class="box" aria-labelledby="h-fams"><h2 id="h-fams">أسر {esc(g)} في الأطلس ({AR(len(fams))})</h2>'
                    '<p class="legend">' + ''.join(f'<span><i class="evb {c}"></i>{x}: {AR(ev[c])}</span>' for c, x in lg if ev[c]) + '</p>'
                    f'<ul class="flist">{"".join(lis[:cutn])}</ul>'
