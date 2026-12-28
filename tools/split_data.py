@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """بيانات مؤجَّلة: ما لا يُحتاج إليه عند فتح الأطلس يُنقل إلى ملف مستقل يُحمَّل بعد أن يجهز.
 
-ينقل من بيانات index.html إلى assets/later/<بصمة>.json:
+ينقل من بيانات tools/atlas.json إلى assets/later/<بصمة>.json:
   - texts:  نصوص الأحاديث بأسانيدها، من D.wahy.hadith ومن أحاديث كل بطن، على صورة {"المصدر:الرقم": "النص"}
             (تُعرض فقط حين يفتح الزائر نصًّا أو يبحث فيه)
   - border: حدود الدول على الخريطة الكبيرة (تُرسم بعد وصولها)
 ويضع مسار الملف في D.later، فيحمّله app.js بعد الجاهزية ويُكمل به البيانات.
 وينقل إلى ملف ثانٍ (D.recs) تفاصيل السجلات التي لا تظهر إلا في بطاقة السجل: slots وmeta وq وlin من D.pts وD.urec،
-على صورة {"معرّف السجل": {"slots": …}}. ولتعديلها أعدها إلى الصفحة أولًا:  python3 tools/split_data.py --join
-ثم عدّل index.html، والتشغيل العادي ينقلها من جديد.
-أحاديث D.wahy.featured تبقى في الصفحة لأن واجهة «أبرز ما ورد» ترسمها عند الفتح.
+على صورة {"معرّف السجل": {"slots": …}}. ولتعديلها أعدها إلى المصدر أولًا:  python3 tools/split_data.py --join
+ثم عدّل tools/atlas.json، والتشغيل العادي ينقلها من جديد.
+أحاديث D.wahy.featured تبقى مع بيانات الفتح لأن واجهة «أبرز ما ورد» ترسمها عند الفتح.
 
 الملفات السابقة يحتفظ stamp_assets.py بآخرها ويحذف ما قبله.
 
 يُشغَّل بعد كل تعديل على البيانات (ويشغّله سير fam-pages تلقائيًا):  python3 tools/split_data.py
-إن عادت هذه الحقول داخل index.html (من أداة تكتب البيانات كاملة) نُقلت من جديد، والتشغيل مرتين لا يغيّر شيئًا.
+إن عادت هذه الحقول إلى tools/atlas.json (من أداة تكتب البيانات كاملة) نُقلت من جديد، والتشغيل مرتين لا يغيّر شيئًا.
 """
 import hashlib
 import json
@@ -22,12 +22,10 @@ import os
 import re
 import sys
 
+import atlas_data
+from atlas_data import dumps
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAT = re.compile(r'(<script id="data" type="application/json">)(.*?)(</script>)', re.S)
-
-
-def dumps(v, **kw):
-    return json.dumps(v, ensure_ascii=False, separators=(',', ':'), **kw)
 
 
 REC = ('slots', 'meta', 'q', 'lin')
@@ -69,14 +67,8 @@ def records(D, join=False):
 
 
 def main():
-    path = os.path.join(ROOT, 'index.html')
-    with open(path, encoding='utf8') as fh:
-        page = fh.read()
-    m = PAT.search(page)
-    if not m:
-        sys.exit('لم أجد بيانات الأطلس في index.html')
-    raw = m.group(2)
-    D = json.loads(raw)
+    D = atlas_data.load()
+    size = len(dumps(D).encode()) // 1024
 
     # ما نُقل سابقًا، ثم ما عاد منه داخل الصفحة (ما في الصفحة أحدث فيغلب)
     later = {'texts': {}, 'border': ''}
@@ -104,26 +96,17 @@ def main():
 
     if '--join' in sys.argv:
         records(D, join=True)
-        new = dumps(D)
-        with open(path, 'w', encoding='utf8') as fh:
-            fh.write(page[:m.start(2)] + new + page[m.end(2):])
-        print('عادت تفاصيل السجلات إلى index.html للتعديل. شغّل الأداة بلا --join بعده')
+        atlas_data.save(D)
+        print('عادت تفاصيل السجلات إلى tools/atlas.json للتعديل. شغّل الأداة بلا --join بعده')
         return
 
     rel, changed = put('assets/later', dumps({'texts': later['texts'], 'border': later['border']}, sort_keys=True) + '\n')
     D['later'] = rel
     D['recs'], n = put('assets/later', dumps(records(D), sort_keys=True) + '\n')
     changed += n
-    new = dumps(D)
-    if '</' in new:
-        sys.exit('البيانات فيها «</» وقد تقطع وسم السكربت')
-    if new != raw:
-        page = page[:m.start(2)] + new + page[m.end(2):]
-        with open(path, 'w', encoding='utf8') as fh:
-            fh.write(page)
-        changed += 1
+    changed += atlas_data.save(D)
     print(f'{len(later["texts"])} نصًّا وحدود الدول في {rel}، وتفاصيل السجلات في {D["recs"]}، تغيّر {changed} ملف، '
-          f'البيانات في الصفحة {len(raw.encode()) // 1024}KB → {len(new.encode()) // 1024}KB')
+          f'البيانات عند الفتح {size}KB → {len(dumps(D).encode()) // 1024}KB')
 
 
 if __name__ == '__main__':

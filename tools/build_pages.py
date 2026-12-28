@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """صفحات الأسر الثابتة: صفحة خفيفة لكل أسرة يقرؤها البحث وتُشارك في الواتساب.
 
-يقرأ بيانات الأطلس من index.html ويكتب:
+يقرأ بيانات الأطلس من tools/atlas.json ويكتب:
   fam/<key>/index.html   صفحة كل أسرة (key = المعرّف بشرطات بدل الشرطة السفلية، كرابط ‎#fam-key)
   fam/index.html         فهرس الأسر حسب القبيلة والبطن
   batn/<slug>/index.html صفحة كل بطن له محتوى في tools/bellies.py، وbatn/index.html فهرس البطون
@@ -24,6 +24,7 @@ import shutil
 import sys
 import urllib.parse
 
+import atlas_data
 from bellies import BELLY, K
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,12 +65,7 @@ def write(path, text):
 
 
 def load():
-    with open(os.path.join(ROOT, 'index.html'), encoding='utf8') as fh:
-        h = fh.read()
-    m = re.search(r'<script id="data" type="application/json">(.*?)</script>', h, re.S)
-    if not m:
-        sys.exit('لم أجد بيانات الأطلس في index.html')
-    return json.loads(m.group(1))
+    return atlas_data.load()
 
 
 # النص يظهر مع خطّه فلا تقفز أسطره بعد ظهورها، والانتظار لا يتجاوز 0.7 ثانية (.w في fam.css). بصمته في build_headers.py

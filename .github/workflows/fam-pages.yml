@@ -1,4 +1,4 @@
-# كلما تغيّرت بيانات index.html أو ملفات الموقع: تُنقل البيانات المؤجَّلة إلى ملف مستقل، وتُنسخ الملفات ببصمتها، وتُبنى صفحات الأسر، ويُرفع الناتج مع main
+# كلما تغيّرت بيانات tools/atlas.json أو ملفات الموقع: تُنقل البيانات المؤجَّلة إلى ملف مستقل، وتُنسخ الملفات ببصمتها، وتُبنى صفحات الأسر، ويُرفع الناتج مع main
 name: fam-pages
 
 on:
@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - index.html
+      - tools/atlas.json
+      - tools/atlas_data.py
       - assets/site.css
       - assets/app.js
       - tools/build_pages.py
@@ -34,9 +36,9 @@ jobs:
           python-version: '3.12'
       - name: Work out each family's route
         run: python3 tools/build_routes.py
-      - name: Move deferred data out of the page
+      - name: Move deferred data to its own files
         run: python3 tools/split_data.py
-      - name: Stamp the page's own copies of app.js and site.css
+      - name: Stamp the page's own copies of the data, app.js and site.css
         run: python3 tools/stamp_assets.py
       - name: Draw family preview images
         continue-on-error: true   # الصفحات تُبنى ولو تعذّر الرسم
@@ -50,7 +52,7 @@ jobs:
         run: python3 tools/build_headers.py
       - name: Commit if changed
         run: |
-          git add -A _headers index.html fam batn sitemap.xml robots.txt assets/land.svg assets/later assets/og assets/v tools/versions.json tools/og.json
+          git add -A _headers index.html fam batn sitemap.xml robots.txt assets/land.svg assets/later assets/og assets/v tools/atlas.json tools/versions.json tools/og.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

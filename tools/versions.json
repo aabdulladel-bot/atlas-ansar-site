@@ -1,10 +1,10 @@
 {
  "app": [
+  "assets/v/app.258f45ba1d8d.js",
   "assets/v/app.dda7b218e08f.js",
   "assets/v/app.e4b4a94d23d4.js",
   "assets/v/app.4ceaeb3f52ca.js",
-  "assets/v/app.be33d5ebeac0.js",
-  "assets/v/app.e703abe387b8.js"
+  "assets/v/app.be33d5ebeac0.js"
  ],
  "site": [
   "assets/v/site.9bc30cdc5900.css",
@@ -18,5 +18,8 @@
  ],
  "recs": [
   "assets/later/277e0f30738e.json"
+ ],
+ "data": [
+  "assets/v/data.2c57330b125c.js"
  ]
 }

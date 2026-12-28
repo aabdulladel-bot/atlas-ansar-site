@@ -1,4 +1,6 @@
-(function () {
+(function atlas() {
+  /* البيانات في ملف مستقل قبل هذا الملف. إن تعثّر وصولها أُعيد طلبها (انظر index.html)، ويبدأ الأطلس حين تصل */
+  if (!window.ATLAS_DATA) { addEventListener('atlas:data', atlas, { once: true }); return; }
 /* قناع الأرض: يُرسم الشكل مرة واحدة، ثم يُختبر كل نقطة بقراءة ألفا، بدل اختبار المسار لكل نقطة */
 function landMask(path, m, wPx, hPx) {
   const c = document.createElement('canvas'); c.width = wPx; c.height = hPx;
@@ -12,8 +14,7 @@ function landHas(mask, x, y, dpr) {
   if (px < 0 || py < 0 || px >= mask.w || py >= mask.h) return false;
   return mask.a[(py * mask.w + px) * 4 + 3] > 127;
 }
-  /* الأرقام بشكل واحد في الموقع كله، ولو كُتبت في المصدر بالشكل الآخر */
-  const D = JSON.parse(document.getElementById('data').textContent.replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660));
+  const D = window.ATLAS_DATA; // من tools/atlas.json، والأرقام فيها بشكل واحد (tools/atlas_data.py)
   /* بيانات مؤجَّلة (tools/split_data.py): نصوص الأحاديث وحدود الدول في ملف يُحمَّل بعد أن يجهز الأطلس؛
      وحتى يصل يظهر مكان النص سطر انتظار، وتُرسم الخريطة بلا حدود ثم تُضاف */
   const TX = { ok: !D.later, fail: false };
