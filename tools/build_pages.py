@@ -101,8 +101,6 @@ GS_PLAIN = ('مدوّنات ووثائق تاريخية عن الأسرة.', 'ت
 def EVF(f, fams):
     """الفرع يتبع دليل أسرته الأم، فيُقال على ماذا تقوم (كما في app.js)."""
     v = EVOf(f['bs'])
-    if v[0] == 'ev-book' and f.get('dis'):
-        return (v[0], 'مذكورة في مصدر مدوّن، واختُلف في نسبها', 'نسبها مذكور في مصدر مدوّن.')
     if v[0] == 'ev-oral' and 'رواية الأسرة' in (f['bs'] or '') and not f.get('c'):
         return (v[0], v[1], 'تنتسب الأسرة إلى الأنصار، ونسبها قائم على روايتها.')
     if 'فرع من' not in (f['bs'] or ''):
@@ -446,7 +444,7 @@ def fam_page(f, ctx):
 {f'<p class="fk-df">{esc(f["df"])}</p>' if f.get('df') else ''}
 {map_svg(f)}
 <div class="fk-route"><span><b>{esc(o1)}</b>{esc(o2)}</span><span class="ln{un}" aria-hidden="true"></span><span>{to_html}</span></div>
-<div class="fk-ev"><span class="evb {ev_c}"><i></i>{esc(ev_l)}</span><br><b>كيف عرفنا؟</b> {esc(why)}{' <b>تنبيه:</b> اختُلف في نسبها بين المصادر.' if f.get('dis') else ''}</div>
+<div class="fk-ev"><span class="evb {ev_c}"><i></i>{esc(ev_l)}</span><br><b>كيف عرفنا؟</b> {esc(why)}</div>
 </article>"""
 
     act = f"""<div class="acts">

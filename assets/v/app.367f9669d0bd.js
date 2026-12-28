@@ -1,4 +1,6 @@
-(function () {
+(function atlas() {
+  /* البيانات في ملف مستقل قبل هذا الملف. إن تعثّر وصولها أُعيد طلبها (انظر index.html)، ويبدأ الأطلس حين تصل */
+  if (!window.ATLAS_DATA) { addEventListener('atlas:data', atlas, { once: true }); return; }
 /* قناع الأرض: يُرسم الشكل مرة واحدة، ثم يُختبر كل نقطة بقراءة ألفا، بدل اختبار المسار لكل نقطة */
 function landMask(path, m, wPx, hPx) {
   const c = document.createElement('canvas'); c.width = wPx; c.height = hPx;
@@ -12,14 +14,14 @@ function landHas(mask, x, y, dpr) {
   if (px < 0 || py < 0 || px >= mask.w || py >= mask.h) return false;
   return mask.a[(py * mask.w + px) * 4 + 3] > 127;
 }
-  /* الأرقام بشكل واحد في الموقع كله، ولو كُتبت في المصدر بالشكل الآخر */
-  const D = JSON.parse(document.getElementById('data').textContent.replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660));
+  const D = window.ATLAS_DATA; // من tools/atlas.json، والأرقام فيها بشكل واحد (tools/atlas_data.py)
   /* بيانات مؤجَّلة (tools/split_data.py): نصوص الأحاديث وحدود الدول في ملف يُحمَّل بعد أن يجهز الأطلس؛
      وحتى يصل يظهر مكان النص سطر انتظار، وتُرسم الخريطة بلا حدود ثم تُضاف */
   const TX = { ok: !D.later, fail: false };
   const htext = h => h.text != null ? h.text : TX.fail ? 'تعذّر تحميل نص الحديث، أعد تحميل الصفحة.' : 'يُحمَّل نص الحديث…';
   const txNote = () => TX.ok ? '' : TX.fail ? ' · تعذّر تحميل النصوص' : ' · النصوص تُحمَّل، وتكتمل النتائج بعد لحظة';
   const HASH0 = location.hash;
+  { const gf = document.getElementById('gf'); if (gf) gf.media = 'all'; }
   /* أسماء المراحل بكلام بسيط، في الأزرار والمفتاح والبطاقات */
   { const PL = { L1: 'الأصل في اليمن', L2: 'منازلهم في يثرب', L3: 'زمن النبي ﷺ', L5: 'الخروج إلى البلدان', L4: 'محطات الأسر', L6: 'اليوم' }; D.layers.forEach(l => { if (PL[l.key]) l.short = PL[l.key]; }); }
   /* طبقة «الخروج إلى البلدان» كانت بلا مواضع، وسجلاتها موزّعة بين «محطات الأسر» و«الأصل في اليمن».
@@ -30,6 +32,17 @@ function landHas(mask, x, y, dpr) {
       else if (p.l === 'L4' && p.k === 'tree' && /^هجرات/.test(p.b || '') && p.id !== 'U0095' && !/المدينة|قباء|مكة|لم (تُ|يُ)سم/.test(p.pp || '')) p.l = 'L5';
     }); }
   const $ = s => document.querySelector(s);
+  /* فاصلة الآلاف بلا محرك اللغات: أول نداء له يكلّف الجوال الضعيف عُشر ثانية */
+  const NUM = n => Number.isInteger(+n) ? String(+n).replace(/\B(?=(\d{3})+$)/g, ',') : Number(n).toLocaleString('en-US');
+  /* ما ليس على الشاشة عند الفتح يُبنى بعدها على دفعات قصيرة بترتيبه، فلا تتجمّد الصفحة.
+     وأول لمسة أو انتقال يُكمل ما بقي فورًا، والرابط المباشر يبني كل شيء من البداية */
+  const LZ = [];
+  const lzOne = () => { try { LZ.shift()(); } catch (e) { setTimeout(() => { throw e; }); } }; // خطأ في دفعة لا يوقف ما بعدها
+  const lzAll = () => { while (LZ.length) lzOne(); };
+  const lzStep = () => { const t0 = performance.now(); while (LZ.length && performance.now() - t0 < 8) lzOne(); if (LZ.length) setTimeout(lzStep, 0); };
+  const lz = (...fns) => { if (HASH0.length > 1) fns.forEach(f => f()); else LZ.push(...fns); };
+  ['pointerdown', 'keydown', 'click', 'input', 'submit', 'focusin'].forEach(k => document.addEventListener(k, lzAll, true));
+  addEventListener('hashchange', lzAll, true);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* العدد مع معدوده كما تنطقه العربية: موضع واحد، موضعان، 3 مواضع، 11 موضعًا. وgen للمثنى المجرور */
@@ -38,8 +51,8 @@ function landHas(mask, x, y, dpr) {
     'كتاب': ['كتاب واحد', 'كتابان', 'كتابين', 'كتب', 'كتابًا'], 'نقطة': ['نقطة واحدة', 'نقطتان', 'نقطتين', 'نقاط', 'نقطة'], 'نص': ['نص واحد', 'نصّان', 'نصّين', 'نصوص', 'نصًّا'],
     'سجل': ['سجل واحد', 'سجلّان', 'سجلّين', 'سجلات', 'سجلًّا'], 'شخص': ['شخص واحد', 'شخصان', 'شخصين', 'أشخاص', 'شخصًا'], 'بطن': ['بطن واحد', 'بطنان', 'بطنين', 'بطون', 'بطنًا'], 'فرع': ['فرع واحد', 'فرعان', 'فرعين', 'فروع', 'فرعًا']
   };
-  const CNT = (n, w, gen) => { const F = CNTW[w], m = n % 100; return n === 0 ? 'لا ' + F[3] : n === 1 ? F[0] : n === 2 ? F[gen ? 2 : 1] : `${Number(n).toLocaleString('en-US')} ${m >= 3 && m <= 10 ? F[3] : m >= 11 ? F[4] : w}`; };
-  const PPL = n => (n === 1 ? 'واحد' : n === 2 ? 'اثنان' : Number(n).toLocaleString('en-US')) + ' من الصحابة والأعلام';
+  const CNT = (n, w, gen) => { const F = CNTW[w], m = n % 100; return n === 0 ? 'لا ' + F[3] : n === 1 ? F[0] : n === 2 ? F[gen ? 2 : 1] : `${NUM(n)} ${m >= 3 && m <= 10 ? F[3] : m >= 11 ? F[4] : w}`; };
+  const PPL = n => (n === 1 ? 'واحد' : n === 2 ? 'اثنان' : NUM(n)) + ' من الصحابة والأعلام';
   /* لمن بحث عن أسرته ولم يجدها: رسالة جاهزة إلى بريد الأطلس */
   const ADD_TO = 'info@alansar-atlas.com';
   const addFamHTML = q => {
@@ -66,6 +79,7 @@ function landHas(mask, x, y, dpr) {
      كل انتقال داخل الأطلس يمرّ على VW.show ليفتح باب الهدف قبل التمرير إليه */
   const VW = {
     set(vw, room, quiet) {
+      lzAll();
       const b = document.body, r = room || '';
       if (b.dataset.vw === vw && b.dataset.room === r) return;
       b.dataset.vw = vw; b.dataset.room = r;
@@ -165,12 +179,12 @@ function landHas(mask, x, y, dpr) {
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       S = Math.min((W * 0.94) / BW, (H * 0.8) / BH);
       OX = (W - BW * S) / 2; OY = (H - BH * S) / 2;
-      const mask = landMask(LAND, [S * dpr, 0, 0, S * dpr, (OX - BX0 * S) * dpr, (OY - BY0 * S) * dpr], cv.width, cv.height);
+      const mask = landMask(LAND, [S, 0, 0, S, OX - BX0 * S, OY - BY0 * S], Math.ceil(W), Math.ceil(H));
       dots = [];
       const g = wide() ? 4 : 3;
       for (let y = 0; y < H; y += g) for (let x = 0; x < W; x += g) {
         const jx = x + (Math.random() - 0.5) * 1.2, jy = y + (Math.random() - 0.5) * 1.2;
-        if (landHas(mask, jx, jy, dpr)) dots.push({ x: jx, y: jy, a: 0.3 + Math.random() * 0.7 });
+        if (landHas(mask, jx, jy, 1)) dots.push({ x: jx, y: jy, a: 0.3 + Math.random() * 0.7 });
       }
       groups.forEach(gr => {
         gr.pts = gr.list.map(q => ({ q, xy: toC(q), r: 1.8 + Math.sqrt(q.f ? q.f.length : 1) * 1.5 }));
@@ -322,8 +336,8 @@ function landHas(mask, x, y, dpr) {
           const st = stats.get(k) || { q, n: { kh: 0, aw: 0, unk: 0 } };
           st.n[tr]++; stats.set(k, st);
           if (op && op !== q) {
-            const pk = op.p + '>' + q.p + '|' + tr + '|' + (f.dis ? 'd' : 'c');
-            const pe = paths.get(pk) || { a: op, b: q, tr, dis: !!f.dis, count: 0 };
+            const pk = op.p + '>' + q.p + '|' + tr;
+            const pe = paths.get(pk) || { a: op, b: q, tr, count: 0 };
             pe.count++; paths.set(pk, pe);
           }
         });
@@ -342,7 +356,7 @@ function landHas(mask, x, y, dpr) {
         tlCtx.beginPath();
         for (let i = 0; i <= 40; i++) { const [x, y] = f(i / 40); if (i === 0) tlCtx.moveTo(x, y); else tlCtx.lineTo(x, y); }
         tlCtx.globalAlpha = 0.55; tlCtx.strokeStyle = TLC[pe.tr]; tlCtx.lineWidth = Math.min(4, 0.9 + 0.5 * pe.count);
-        tlCtx.setLineDash(pe.dis ? [5, 5] : []); tlCtx.stroke(); tlCtx.setLineDash([]);
+        tlCtx.stroke();
         tlCtx.globalAlpha = 0.9; tlCtx.fillStyle = TLC[pe.tr]; tlCtx.beginPath(); tlCtx.arc(pb[0], pb[1], 2.2, 0, 6.2832); tlCtx.fill();
       });
       if (TL.origin) {
@@ -386,7 +400,7 @@ function landHas(mask, x, y, dpr) {
     new ResizeObserver(() => { if (GL.mode === 'tribes') drawTribes(); }).observe(host);
     if ('IntersectionObserver' in window) new IntersectionObserver(es => document.body.classList.toggle('geo-in', es[0].isIntersecting), { rootMargin: '-25% 0px -25% 0px' }).observe(host);
   }
-  countryLitInit();
+  lz(countryLitInit);
   function selectPlace(k, famId) {
     const p = placeBy[k]; if (!p) return;
     LS.picked = true;
@@ -404,8 +418,8 @@ function landHas(mask, x, y, dpr) {
   function actsHTML(fid) {
     const A = (D.acts || {})[fid] || [], M = (D.moves || {})[fid] || [], T = (D.mtypes || {})[fid] || [];
     if (!A.length && !M.length && !T.length) return '';
-    return (A.length ? `<div class="pd-sec"><h4>الأعمال والمناصب (${A.length})</h4>${A.map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${a.p ? esc(a.p) + ' · ' : ''}«تاريخ قبائل الأنصار»، السطر ${esc(a.l)}</small></div>`).join('')}</div>` : '')
-      + ((M.length || T.length) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${M.map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · «تاريخ قبائل الأنصار»، السطر ${esc(m.l)}</small></div>`).join('')}${T.map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '');
+    return (A.length ? `<div class="pd-sec"><h4>الأعمال والمناصب (${A.length})</h4>${A.map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${a.p ? esc(a.p) + ' · ' : ''}«تاريخ قبائل الأنصار»، ص ${esc(a.l)}</small></div>`).join('')}</div>` : '')
+      + ((M.length || T.length) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${M.map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · ${m.l ? `«تاريخ قبائل الأنصار»، ص ${esc(m.l)}` : 'رواية الأسرة'}</small></div>`).join('')}${T.map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '');
   }
   function setList(list, label, famId) {
     LS.picked = true;
@@ -418,14 +432,16 @@ function landHas(mask, x, y, dpr) {
   }
   /* الفقاعة المتحركة: الخيار المختار يُبرز بفقاعة تنزلق تحت الكلمة */
   function bubbleSync() {
-    document.querySelectorAll('.mseg').forEach(g => {
+    const L = [...document.querySelectorAll('.mseg')].map(g => {
       let bub = g.querySelector(':scope > .bub');
       if (!bub) { bub = document.createElement('i'); bub.className = 'bub'; bub.setAttribute('aria-hidden', 'true'); g.prepend(bub); }
-      const on = g.querySelector(':scope > button.on');
-      if (!on || !on.offsetWidth) { bub.style.opacity = '0'; return; }
+      return [bub, g.querySelector(':scope > button.on')];
+    }).map(([bub, on]) => [bub, on && on.offsetWidth ? [on.offsetWidth, on.offsetHeight, on.offsetLeft, on.offsetTop] : null]);
+    L.forEach(([bub, z]) => {
+      if (!z) { bub.style.opacity = '0'; return; }
       bub.style.opacity = '1';
-      bub.style.width = on.offsetWidth + 'px'; bub.style.height = on.offsetHeight + 'px';
-      bub.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+      bub.style.width = z[0] + 'px'; bub.style.height = z[1] + 'px';
+      bub.style.transform = `translate(${z[2]}px, ${z[3]}px)`;
     });
   }
   document.addEventListener('click', () => requestAnimationFrame(bubbleSync), true);
@@ -969,7 +985,7 @@ function landHas(mask, x, y, dpr) {
     const parent = f.par ? byId[f.par] : null;
     const sec = (h, body) => body ? `<div class="pd-sec"><h4>${h}</h4>${body}</div>` : '';
     const chips = `<div class="pd-sec">${f.t ? `<span class="chipb" style="border-color:${TRIBE_C8(f.t)}">${esc(f.t)}</span> ` : ''}${f.b ? `<span class="chipb">${esc(f.b)}${f.sub ? ' › ' + esc(f.sub) : ''}</span> ` : '<span class="chipb nob">البطن لم يُذكر</span> '}${f.c ? `<span class="chipb">الجدّ المذكور: ${esc(ancTxt(f))}</span>` : ''}</div>`;
-    const basis = `<p>${esc(bsTxt(f) || 'لم يُذكر دليل النسب')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<p><small>المصدر: كتاب «تاريخ قبائل الأنصار في سائر البلدان والأقطار»، السطر ${esc(String(f.ln))} من نسخته الرقمية.</small></p>` : ''}${f.bn ? `<p><small>${esc(f.bn)}</small></p>` : ''}${f.dis ? '<p><small>اختُلف في نسبها بين المصادر.</small></p>' : ''}${f.via ? `<p><small>تُنقل عبر: ${esc(f.via)}</small></p>` : ''}${f.subs && f.subs.length ? `<p><small>من بيوتها: ${esc(f.subs.join('، '))}</small></p>` : ''}`;
+    const basis = `<p>${esc(bsTxt(f) || 'لم يُذكر دليل النسب')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<p><small>المصدر: كتاب «تاريخ قبائل الأنصار في سائر البلدان والأقطار»، ص ${esc(String(f.ln))}.</small></p>` : ''}${f.bn ? `<p><small>${esc(f.bn)}</small></p>` : ''}${f.via ? `<p><small>تُنقل عبر: ${esc(f.via)}</small></p>` : ''}${f.subs && f.subs.length ? `<p><small>من بيوتها: ${esc(f.subs.join('، '))}</small></p>` : ''}`;
     const places = (f.s || []).map(x => `<li>${esc(x.p || '')}${x.c ? '، ' + esc(x.c) : ''}${x.k ? ` <small>· ${esc(x.k)}</small>` : ''}</li>`).join('');
     beginLayer(f.n);
     $('#pdBody').innerHTML = chips + (f.df ? `<div class="pd-sec"><p>${esc(f.df)}</p></div>` : '') +
@@ -1061,7 +1077,7 @@ function landHas(mask, x, y, dpr) {
       const cats = [...new Set(rows.map(a => a.c))];
       html = cats.map(c => {
         const L = rows.filter(a => a.c === c);
-        return `<div class="actg"><h4>${esc(c)} <small>${L.length}</small></h4>` + L.map(a => `<button class="ec" type="button" data-fid="${esc(a.fid)}"><span class="et">${esc(a.t)}</span><span class="em">${esc(a.fn)}</span><span class="en">${a.p ? esc(a.p) + ' · ' : ''}«تاريخ قبائل الأنصار»، السطر ${esc(a.l)}</span></button>`).join('') + '</div>';
+        return `<div class="actg"><h4>${esc(c)} <small>${L.length}</small></h4>` + L.map(a => `<button class="ec" type="button" data-fid="${esc(a.fid)}"><span class="et">${esc(a.t)}</span><span class="em">${esc(a.fn)}</span><span class="en">${a.p ? esc(a.p) + ' · ' : ''}«تاريخ قبائل الأنصار»، ص ${esc(a.l)}</span></button>`).join('') + '</div>';
       }).join('');
     } else {
       const S = D.sources.filter(s => !q || norm(s[0]).includes(q));
@@ -1210,7 +1226,7 @@ function landHas(mask, x, y, dpr) {
     else window.addEventListener('resize', refresh);
     refresh();
   }
-  skyInit();
+  lz(skyInit);
   $('#encsec').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) { ENC.sec = b.dataset.s; renderEnc(); } });
   $('#enccat').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) { ENC.cat = b.dataset.cat; renderEnc(); } });
   $('#encTribe').addEventListener('change', e => { ENC.tribe = e.target.value; renderEnc(); });
@@ -1788,7 +1804,26 @@ function landHas(mask, x, y, dpr) {
   const IDX = Object.fromEntries(D.pts.map((p, i) => [p.id, i]));
   const TYPE_AR2 = { direct: 'صلة مباشرة', indirect: 'صلة غير مباشرة', 'بطن': 'بطن', 'نسب': 'نسب', 'استيطان': 'استيطان' };
   const PID_BY_NAME = Object.fromEntries(Object.entries(D.people || {}).map(([id, x]) => [x.name, id]));
+  /* شواهد السجلات وتفاصيلها في ملف D.recs (tools/split_data.py)، يُطلب بعد جاهزية الصفحة أو عند فتح أول سجل */
+  const RC = { ok: !D.recs, busy: false, last: null }, RC_FAIL = 'تعذّر تحميل الشواهد، افتح السجل مرة أخرى.';
+  function rcLoad(n) {
+    if (RC.ok || (RC.busy && !n)) return;
+    RC.busy = true;
+    fetch(D.recs, n ? { cache: 'reload' } : {}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(M => {
+      ALLR.forEach(r => { if (M[r.id]) Object.assign(r, M[r.id]); });
+      RC.ok = true; rcDone();
+    }).catch(() => {
+      if (n < 7) setTimeout(() => rcLoad(n + 1), Math.min(6000, 500 * 1.7 ** n));
+      else { RC.busy = false; rcDone(); }
+    });
+  }
+  function rcDone() {
+    const g = $('#ptcard'), w = g.querySelector('[data-rcwait]'); if (!w) return;
+    if (RC.ok) g.innerHTML = ptHTML(...RC.last); else w.textContent = RC_FAIL;
+  }
   function ptHTML(p, idx) {
+    RC.last = [p, idx]; if (!RC.ok) rcLoad(0);
+    const wait = RC.ok ? '' : `<p class="muted" data-rcwait role="status">تُحمَّل الشواهد…</p>`;
     const m = p.meta || {};
     const rows = [];
     const add = (k, v) => { v = nz(v); if (v) rows.push(`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`); };
@@ -1811,7 +1846,7 @@ function landHas(mask, x, y, dpr) {
     }).join('') + '</div>' : '';
     const near = p.fid && byId[p.fid] && byId[p.fid].o ? `<div class="pc-sec"><div><b>القريب:</b> ${esc(byId[p.fid].o.p)}</div></div>` : '';
     const origin = p.fid && byId[p.fid] && byId[p.fid].o
-      ? `<div class="pc-sec"><h4>سلسلة الأصل</h4><div>الأصل: <b>${esc(byId[p.fid].o.p)}</b>${byId[p.fid].o.l ? ` <small>«تاريخ قبائل الأنصار»، السطر ${esc(String(byId[p.fid].o.l))}</small>` : ''}</div></div>` : '';
+      ? `<div class="pc-sec"><h4>سلسلة الأصل</h4><div>الأصل: <b>${esc(byId[p.fid].o.p)}</b>${byId[p.fid].o.l ? ` <small>«تاريخ قبائل الأنصار»، ص ${esc(String(byId[p.fid].o.l))}</small>` : ''}</div></div>` : '';
     const cpid = p.fid && byId[p.fid] && PID_BY_NAME[byId[p.fid].c];
     let ext = '';
     if (cpid && PEO[cpid]) {
@@ -1837,9 +1872,9 @@ function landHas(mask, x, y, dpr) {
     const samePlace = same.length ? `<div class="pc-sec"><h4>في الموضع نفسه <span class="cnt">${same.length}</span></h4><div class="li">${same.slice(0, 40).map(([q, i]) => `<button type="button" data-pi="${i}">${esc(q.n)}</button>`).join('')}</div></div>` : '';
     const cite = nz(p.cite) || nz(p.src);
     return `<div class="pc"><div class="pch"><span><i style="background:${esc(LCOL[p.l] || '#888')}"></i><b>${esc(p.n)}</b></span><span class="muted">${esc(LNAME[p.l] || '')}</span></div>
-      <dl class="pkv">${rows.join('')}</dl>${ladder}${near}${origin}${ext}${lin}${bl}${srcs}${links}${sibHTML}${samePlace}${zoomBtn}
+      <dl class="pkv">${rows.join('')}</dl>${wait}${ladder}${near}${origin}${ext}${lin}${bl}${srcs}${links}${sibHTML}${samePlace}${zoomBtn}
       ${cite ? `<p class="pcite">المصدر: ${esc(cite)}</p>` : '<p class="pcite">لا شاهد مسجّل لهذه النقطة في الأطلس</p>'}
-      ${nz(p.q) ? `<details class="ev"><summary>نص الشاهد</summary><blockquote>${esc(nz(p.q))}</blockquote></details>` : ''}</div>`;
+      ${nz(p.q) ? `<details class="ev"><summary>نص الشاهد</summary><blockquote>${esc(nz(p.q).split(' — ')[0])}</blockquote>${nz(p.q).includes(' — ') ? `<p class="muted">${esc(nz(p.q).split(' — ').slice(1).join(' — '))}</p>` : ''}</details>` : ''}</div>`;
   }
   function showPoint(i) {
     $('#ptcard').innerHTML = ptHTML(D.pts[i], i);
@@ -2054,8 +2089,8 @@ function landHas(mask, x, y, dpr) {
     openDialog(f.n, `<div class="pd-sec"><small>${esc(f.gs || '')}</small></div>` +
       (kids.length ? `<div class="pd-sec"><h4>فروعه المسجلة (${kids.length})</h4><div class="li">${kids.map(k => `<button type="button" data-fam="${esc(k.id)}">${esc(k.n)}</button>`).join('')}</div></div>` : '') +
       `<div class="pd-sec"><h4>مواضعه</h4><div class="li">${st || '<small>لا مواضع منصوصة</small>'}</div></div>` +
-      ((D.acts && D.acts[fid]) ? `<div class="pd-sec"><h4>الأعمال والمناصب (${D.acts[fid].length})</h4>${D.acts[fid].map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${a.p ? esc(a.p) + ' · ' : ''}«تاريخ قبائل الأنصار»، السطر ${esc(a.l)}</small></div>`).join('')}</div>` : '') +
-      ((D.moves && D.moves[fid]) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${D.moves[fid].map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · «تاريخ قبائل الأنصار»، السطر ${esc(m.l)}</small></div>`).join('')}${((D.mtypes && D.mtypes[fid]) || []).map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '') +
+      ((D.acts && D.acts[fid]) ? `<div class="pd-sec"><h4>الأعمال والمناصب (${D.acts[fid].length})</h4>${D.acts[fid].map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${a.p ? esc(a.p) + ' · ' : ''}«تاريخ قبائل الأنصار»، ص ${esc(a.l)}</small></div>`).join('')}</div>` : '') +
+      ((D.moves && D.moves[fid]) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${D.moves[fid].map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · ${m.l ? `«تاريخ قبائل الأنصار»، ص ${esc(m.l)}` : 'رواية الأسرة'}</small></div>`).join('')}${((D.mtypes && D.mtypes[fid]) || []).map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '') +
       `<div class="pd-sec"><div class="li"><button type="button" id="tmap" data-tmap="${esc(fid)}">أسرها على الخريطة</button><button type="button" data-fam="${esc(fid)}">فتح البطاقة</button></div></div>`);
   }
   function bellyPeople4(tribe, belly, anyBelly) {
@@ -2188,7 +2223,7 @@ function landHas(mask, x, y, dpr) {
         const key = placeKey8(pl.n);
         return key ? `<button type="button" class="dchip" data-place="${esc(key)}">${esc(pl.n)}</button>` : '';
       }).join('');
-      return `<article class="dcard" data-i="${i}" data-n="${(i + 1).toLocaleString('en-US')}"><span class="dn">المرحلة ${i + 1} من ${N}</span><h3>${esc(t)}</h3><p>${esc(s)}</p><div class="dcard-foot">${chips ? `<div class="dcard-pl">${chips}</div>` : ''}<div class="dcard-act"><button type="button" class="dact" data-narr="${i}">اقرأ القصة عند هذه المرحلة ←</button><button type="button" class="dact" data-map="${i}">أرِها على الخريطة</button></div></div></article>`;
+      return `<article class="dcard" data-i="${i}" data-n="${NUM(i + 1)}"><span class="dn">المرحلة ${i + 1} من ${N}</span><h3>${esc(t)}</h3><p>${esc(s)}</p><div class="dcard-foot">${chips ? `<div class="dcard-pl">${chips}</div>` : ''}<div class="dcard-act"><button type="button" class="dact" data-narr="${i}">اقرأ القصة عند هذه المرحلة ←</button><button type="button" class="dact" data-map="${i}">أرِها على الخريطة</button></div></div></article>`;
     }).join('');
     const dots = $('#ddots');
     dots.innerHTML = STAGES8.map(([t], i) => `<button type="button" data-i="${i}" aria-label="${esc(t)}"></button>`).join('');
@@ -2576,7 +2611,7 @@ function landHas(mask, x, y, dpr) {
     let DL = null;
     try { if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { DL = x || null; }, () => {}); } catch (e) {}
     const withRoute = FAMS.filter(f => lined(journeyOf(f))).length;
-    cnt.textContent = `${CNT(withRoute, 'أسرة')} من ${FAMS.length.toLocaleString('en-US')} لها رحلة مرسومة على الخريطة`;
+    cnt.textContent = `${CNT(withRoute, 'أسرة')} من ${NUM(FAMS.length)} لها رحلة مرسومة على الخريطة`;
     dl.innerHTML = FAMS.map(f => `<option value="${esc(f.n)}"></option>`).join('');
 
     /* رسم الأرض والطريق والمواضع داخل مستطيل بعينه */
@@ -2688,7 +2723,7 @@ function landHas(mask, x, y, dpr) {
       else note = '<p class="fj-note">لا موضع منصوص لهذه الأسرة في الأطلس بعد. وبطاقتها تذكر ما هو معلوم من نسبها.</p>';
       out.innerHTML = `<article class="fj-card"><h3>${esc(f.n)}</h3>
         <p class="fj-note">${esc(f.t || '')}${f.b ? ' · ' + esc(f.b) : ''}</p>
-        <p class="fj-basis"><b>الإثبات:</b> ${esc(basisOf(f))}${f.dis ? '. اختُلف في نسبها بين المصادر' : ''}.</p>
+        <p class="fj-basis"><b>الإثبات:</b> ${esc(basisOf(f))}.</p>
         ${pts.length ? `<ol class="fj-steps">${steps}</ol>` : ''}
         ${note}
         <div class="fj-acts"><button type="button" data-fj="card">افتح البطاقة</button>${pts.length < 2 && bellySpread(f) ? '<button type="button" class="primary" data-fj="belly">انتشار بطنها على الخريطة</button>' : ''}${pts.length >= 2 ? '<button type="button" class="primary" data-fj="img">' + (lined(pts) ? 'صدّر صورة الرحلة' : 'صدّر صورة المواضع') + '</button>' : ''}</div></article>`;
@@ -2721,7 +2756,6 @@ function landHas(mask, x, y, dpr) {
       x.fillText([f.t, f.b].filter(Boolean).join(' · '), W - 70, 298);
       paint(x, 50, 340, W - 100, 760, pts, 1, 1.6);
       x.fillStyle = '#fbf7ee'; x.font = `600 40px ${BODY}`; x.fillText('الإثبات: ' + basisOf(f), W - 70, 1200);
-      if (f.dis) { x.fillStyle = '#f0a078'; x.font = `500 30px ${BODY}`; x.fillText('اختُلف في نسبها بين المصادر', W - 70, 1248); }
       x.fillStyle = 'rgba(238,246,242,.55)'; x.font = `400 27px ${BODY}`;
       x.fillText('المواضع منصوصة في الأطلس، والإثبات كما في بطاقة الأسرة.', W - 70, 1300);
       c.toBlob(bl => {
@@ -2811,7 +2845,7 @@ function landHas(mask, x, y, dpr) {
       OP.idx = i;
       saveHash();
       if (DECK8.sync && OP.live) DECK8.sync(i);
-      $('#opK').textContent = `الفصل ${(i + 1).toLocaleString('en-US')} من ${N.toLocaleString('en-US')} · ${OP_ERA[i]}`;
+      $('#opK').textContent = `الفصل ${NUM(i + 1)} من ${NUM(N)} · ${OP_ERA[i]}`;
       { const sf = $('#saltFull'); if (sf) sf.innerHTML = FULL8[i] || ''; }
       $('#saltLeg').innerHTML = SALT_LEG[i] || '';
       const hud = $('#saltHud'); hud.classList.remove('swap'); void hud.offsetWidth; hud.classList.add('swap');
@@ -2963,7 +2997,7 @@ function landHas(mask, x, y, dpr) {
     layout();
     show(0);
   }
-  quoteInit();
+  lz(quoteInit);
   $('.entries').addEventListener('click', e => {
     const oe = e.target.closest('[data-open-entry]'); if (oe) { openEntry(oe.dataset.openEntry); return; }
     const g = e.target.closest('[data-opgo]'); if (g) { opGo8(+g.dataset.opgo); return; }
@@ -3173,7 +3207,7 @@ function landHas(mask, x, y, dpr) {
   $$('[data-entry]').forEach(b => b.addEventListener('click', () => openEntry(b.dataset.entry)));
   $('#geoMap').addEventListener('click', () => openMap('all'));
   /* ===== تجربة أوضح: ثلاثة أبواب، وقصة في سبع محطات، وأُسر الأنصار ببطاقة لكل أسرة ===== */
-  const AR = n => Number(n).toLocaleString('en-US');
+  const AR = NUM;
   const NOW_C = new Set(D.fams.flatMap(f => f.s.filter(s => s.k === 'معاصر').map(s => s.c)));
   const HS = { on: false, i: 0, t0: 0, auto: true, timer: 0 };
   const HL = { refresh() {}, kick() {}, vis: () => true };
@@ -3399,8 +3433,6 @@ function landHas(mask, x, y, dpr) {
   function rootFam8(f) { const seen = new Set(); while (f && f.par && byId[f.par] && EVOf(f.bs).r === 3 && !seen.has(f.id)) { seen.add(f.id); f = byId[f.par]; } return f; }
   function EVF(f) {
     const v = EVOf(f.bs);
-    /* مصدر مدوّن واختلاف بين المصادر: لا يُقال «ثابتة» */
-    if (v.r === 1 && f.dis) return { ...v, g: v.l, l: 'مذكورة في مصدر مدوّن، واختُلف في نسبها', d: 'نسبها مذكور في مصدر مدوّن.' };
     if (v.r === 2 && !f.c) return { ...v, d: 'تنتسب الأسرة إلى الأنصار، ونسبها قائم على روايتها.' };
     if (v.r !== 3) return v;
     const m = rootFam8(f), r = EVOf(m.bs).r;
@@ -3676,7 +3708,7 @@ function landHas(mask, x, y, dpr) {
         ${f.df ? `<p class="fk-df">${esc(f.df)}</p>` : ''}
         ${BS ? spreadSVG(f, BS) : famMapSVG(f)}
         <div class="fk-route"><span><b>${esc(o1)}</b>${esc(o2)}</span><span class="ln${rtLegs(f).some(l => !l[2]) || !f.rt ? ' un' : ''}" aria-hidden="true"></span><span>${t1 ? `<b>${esc(t1)}</b>${esc(t2)}` : '<b>اليوم</b>بالتواصل مع الأسرة'}</span></div>
-        <div class="fk-ev">${evBadge(f)}<br><b>كيف عرفنا؟</b> ${esc(why || 'لم يُذكر تفصيل الدليل بعد.')}${f.dis ? ' <b>تنبيه:</b> اختُلف في نسبها بين المصادر.' : ''}</div>
+        <div class="fk-ev">${evBadge(f)}<br><b>كيف عرفنا؟</b> ${esc(why || 'لم يُذكر تفصيل الدليل بعد.')}</div>
       </article>
       <div class="fk-share"><button type="button" id="fkShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>شاركها مع العائلة</button><button type="button" class="sec" id="fkCopy">انسخ الرابط</button></div>
       <p class="fk-note" id="fkNote" aria-live="polite"></p>
@@ -3782,8 +3814,6 @@ function landHas(mask, x, y, dpr) {
     D.fams.forEach(f => { const v = EVF(f); G[v.r <= 1 ? v.r + 1 : v.r === 3 ? (v.k === 'doc' ? 3 : 4) : v.r === 2 ? 5 : 6].L.push(f); });
     const q = G[2].L.filter(f => /^الشاهد/.test(f.bn || '')).length;
     if (q) G[2].d += ` وفي ${AR(q)} منها ملاحظة على الشاهد، تجدها في بطاقة الأسرة.`;
-    const dq = G[2].L.filter(f => f.dis).length;
-    if (dq) G[2].d += dq === 1 ? ' وواحدة منها اختُلف في نسبها بين المصادر.' : ` و${AR(dq)} منها اختُلف في نسبها بين المصادر.`;
     box.innerHTML = G.map((g, i) => `<div class="evs-g" data-eg="${i}"><div class="evs-t"><h3 id="evsT${i}">${g.t}</h3><b>${AR(g.L.length)}</b><p>${g.d}</p><button type="button" class="evs-n" aria-expanded="false" aria-controls="evsL${i}">اعرض الأسماء</button></div>
       <div class="evs-l" id="evsL${i}" role="group" aria-labelledby="evsT${i}">${g.L.map((f, j) => `<button type="button" data-ef="${esc(f.id)}" tabindex="${j ? -1 : 0}" aria-label="${esc(f.n)}"><i aria-hidden="true"></i><span>${esc(f.n)}</span></button>`).join('')}</div></div>`).join('');
     const tip = $('#evsTip');
@@ -4153,7 +4183,7 @@ function landHas(mask, x, y, dpr) {
       return { title: 'وقعة الحرّة (63هـ)', lead: 'في ذي الحجة سنة 63هـ دخل جيش يزيد المدينة. قاد عبد الله بن حنظلة الأنصار، فقدّم أبناءه واحدًا بعد واحد حتى قُتلوا، ثم قُتل. وعدّ خليفة بن خياط من قتلى الأنصار مئة وثلاثة وسبعين رجلًا.', note: n ? `ويصنّف الأطلس خروج ${AKN(n)} من المدينة ضمن «حركة الحرّة».` : '', acts: [['story:4', 'شاهد محطة «الحرّة»']] };
     }
     if (plain && !P.t.length && has(/(كيف|وش|ايش|ما) .*(عرفتم|تعرفون|تثبتون|تتحققون|دليل|الادله|اثبات)|(ما|وش) (هو )?(ال)?دليل/)) {
-      const m = new Map(); D.fams.forEach(f => { const v = EVF(f), l = v.g || v.l; m.set(l, (m.get(l) || 0) + 1); });
+      const m = new Map(); D.fams.forEach(f => { const v = EVF(f), l = v.l; m.set(l, (m.get(l) || 0) + 1); });
       return { title: 'كيف نعرف نسب الأسرة؟', lead: 'لكل أسرة في الأطلس دليل نسب، ونقول بوضوح نوعه: وثيقة أسرية مؤرخة، أو مصدر مدوّن، أو الاثنان معًا، أو رواية الأسرة نفسها.', bars: [...m].sort((a, b) => b[1] - a[1]).map(([l, n]) => ({ l, n })), acts: [['fams', 'ابحث عن أسرة وشف دليلها']] };
     }
     if (plain && !P.t.length && has(/(اضيف|اضافه|ضيف|اسجل|تسجيل|انضم).*(اسر|عايل|عائل)|(اسرتي|عايلتي|عائلتي|اسرتنا) (مو|ليست|غير|مب|ما هي) موجود/))
@@ -4405,6 +4435,8 @@ function landHas(mask, x, y, dpr) {
     const LAND = new Path2D(D.land);
     let T0 = performance.now();
     let W = 1, H = 1, dpr = 1, S = 1, OX = 0, OY = 0, dots = [], maxD = 1, ox0 = 0, oy0 = 0, arcs = [], PLC = [], END = DAWN + 4, vis = true, raf = 0;
+    /* ACC: النقاط التي لا يتغير ضوؤها، تُرسم مرة واحدة ثم تُنسخ كما هي في كل لقطة. وdi عدد ما استقر منها */
+    const ACC = document.createElement('canvas'), ax = ACC.getContext('2d'); let di = 0;
     const toC = q => [OX + (q.x - BX0) * S, OY + (q.y - BY0) * S];
     const tNow = now => (now - T0) / 1000;
     const ease = u => 1 - Math.pow(1 - u, 3);
@@ -4423,14 +4455,16 @@ function landHas(mask, x, y, dpr) {
       else { S = Math.min((W * 0.96) / BW, (H * 0.42) / BH); OX = (W - BW * S) / 2; OY = HS.on ? 96 : H * 0.5; }
       [ox0, oy0] = toC(origin);
       host.style.setProperty('--hs-mb', Math.round(OY + BH * S) + 'px');
-      const mask = landMask(LAND, [S * dpr, 0, 0, S * dpr, (OX - BX0 * S) * dpr, (OY - BY0 * S) * dpr], cv.width, cv.height);
+      const mask = landMask(LAND, [S, 0, 0, S, OX - BX0 * S, OY - BY0 * S], Math.ceil(W), Math.ceil(H));
       dots = [];
       const g = W >= 720 ? 4 : 3;
       for (let y = 0; y < H; y += g) for (let x = 0; x < W; x += g) {
         const jx = x + (Math.random() - 0.5) * 1.2, jy = y + (Math.random() - 0.5) * 1.2;
-        if (landHas(mask, jx, jy, dpr)) dots.push({ x: jx, y: jy, d: Math.hypot(jx - ox0, jy - oy0), a: 0.35 + Math.random() * 0.65 });
+        if (landHas(mask, jx, jy, 1)) dots.push({ x: jx, y: jy, d: Math.hypot(jx - ox0, jy - oy0), a: 0.35 + Math.random() * 0.65 });
       }
-      maxD = dots.reduce((m, q) => Math.max(m, q.d), 1);
+      dots.sort((p, q) => p.d - q.d); maxD = dots.length ? Math.max(1, dots[dots.length - 1].d) : 1;
+      ACC.width = cv.width; ACC.height = cv.height; ax.setTransform(dpr, 0, 0, dpr, 0, 0); ax.fillStyle = '#9fd8c6'; di = 0;
+      for (const q of dots) { ax.globalAlpha = 0.1 * q.a; ax.fillRect(q.x, q.y, 1.5, 1.5); }
       PLC = PL.map(q => { const xy = toC(q); return { k: q.p, c: q.c, xy, d: Math.hypot(xy[0] - ox0, xy[1] - oy0) }; });
       const topN = new Set([...dests].sort((u, v) => v.f.length - u.f.length).slice(0, 8));
       arcs = dests.map((q, i) => { const to = toC(q); return { k: q.p, c: q.c, to, big: topN.has(q), at: DAWN * 0.5 + i * 0.2, f: bez([ox0, oy0], to) }; });
@@ -4456,11 +4490,15 @@ function landHas(mask, x, y, dpr) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       const front = maxD * ease(Math.min(1, t / DAWN));
+      /* فوق الضوء الخافت الثابت يُضاف الفرق وحده، فالنتيجة هي نفسها */
+      const over = (a, q) => (a - 0.1 * q.a) / (1 - 0.1 * q.a);
+      for (; di < dots.length && front - dots[di].d >= 40; di++) { const q = dots[di]; ax.globalAlpha = over(0.3 * q.a, q); ax.fillRect(q.x, q.y, 1.5, 1.5); }
+      ctx.globalAlpha = 1; ctx.drawImage(ACC, 0, 0, W, H);
       ctx.fillStyle = '#9fd8c6';
-      for (const q of dots) {
-        const lit = Math.max(0, Math.min(1, (front - q.d) / 36));
-        const wave = Math.exp(-Math.pow((q.d - front) / 10, 2)) * (t < DAWN + 1 ? 1 : 0);
-        ctx.globalAlpha = Math.min(1, (0.1 + 0.2 * lit + 0.7 * wave) * q.a);
+      for (let n = di; n < dots.length && dots[n].d < front + 40; n++) {
+        const q = dots[n], lit = Math.max(0, Math.min(1, (front - q.d) / 36));
+        const wave = t < DAWN + 1 ? Math.exp(-Math.pow((q.d - front) / 10, 2)) : 0;
+        ctx.globalAlpha = over(Math.min(1, (0.1 + 0.2 * lit + 0.7 * wave) * q.a), q);
         ctx.fillRect(q.x, q.y, 1.5, 1.5);
       }
       ctx.fillStyle = '#e4bb62';
@@ -4748,8 +4786,9 @@ function landHas(mask, x, y, dpr) {
     else window.addEventListener('resize', refresh);
     refresh();
   }
-  heroLightInit();
-  rootLitInit();
+  /* خريطة البداية أول ما يُبنى */
+  if (HASH0.length > 1) heroLightInit(); else LZ.unshift(heroLightInit);
+  lz(rootLitInit);
   $('#entAbout').addEventListener('toggle', () => {});
 
   /* مكدّس الأوراق: كل فتح داخل النافذة يدفع الورقة الحالية، والرجوع أو المسار يعيدانها */
@@ -5177,13 +5216,15 @@ function landHas(mask, x, y, dpr) {
   addEventListener('resize', () => { layout(); layoutRing(); });
 
   /* start: the country with most places, at its capital */
-  drawRing(); drawLayerChips(); drawEraChips(); drawTree(); renderEnc(); drawRegions6(); drawBranchChips8(); drawTopCities8(); renderDeck8(); renderThemes8(); renderBTree8(); renderGrades8(); renderBring8(); azInit8(); opInit(); fjInit(); bubbleSync();
+  lz(drawRing, drawLayerChips, drawEraChips, drawTree, renderEnc, drawRegions6, drawBranchChips8, drawTopCities8, renderDeck8, renderThemes8, renderBTree8, renderGrades8, renderBring8, azInit8, opInit, fjInit, bubbleSync);
   const fromHash = applyHash();
-  if (!fromHash) selectCountry(countries[0]);
-  CS8.ready = true;
-  if (fromHash && st.country) CS8.open.add(st.country);
-  LS.picked = !!fromHash;
-  drawStrip();
+  lz(() => {
+    if (!fromHash) selectCountry(countries[0]);
+    CS8.ready = true;
+    if (fromHash && st.country) CS8.open.add(st.country);
+    LS.picked = !!fromHash;
+    drawStrip();
+  });
 
   /* تنقل الأقسام: شريط مثبّت، وتمييز القسم الحالي أثناء التمرير، وظهور تدريجي، وإمالة خفيفة للبطاقات */
   (function uxNav() {
@@ -5325,12 +5366,12 @@ function landHas(mask, x, y, dpr) {
       return { S, ox, oy, to: q => [ox + q.x * S, oy + q.y * S] };
     }
     function landPts(F, g) {
-      const mask = landMask(LAND, [F.S * dpr, 0, 0, F.S * dpr, F.ox * dpr, F.oy * dpr], Math.round(W * dpr), Math.round(H * dpr));
+      const mask = landMask(LAND, [F.S, 0, 0, F.S, F.ox, F.oy], Math.ceil(W), Math.ceil(H));
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       const out = [];
       for (let y = 0; y < H; y += g) for (let x = 0; x < W; x += g) {
         const jx = x + (rnd() - .5) * g * .7, jy = y + (rnd() - .5) * g * .7;
-        if (landHas(mask, jx, jy, dpr)) out.push([jx, jy]);
+        if (landHas(mask, jx, jy, 1)) out.push([jx, jy]);
       }
       return out;
     }
@@ -5437,7 +5478,7 @@ function landHas(mask, x, y, dpr) {
       for (let j = 0; j < nMed && k < N; j++) { const t = j / nMed * 6.2832 - 1.57, p = o[k++]; put(s, p, med[0] + Math.cos(t) * 9, med[1] + Math.sin(t) * 9, 2, 1); s.pulse.push(p); }
       const land = bg.pts;
       while (k < N) { const q = land.length ? land[Math.floor(rnd() * land.length)] : [med[0], med[1]]; put(s, o[k++], q[0], q[1], 3, 0.1 + rnd() * 0.14); }
-      s.labs.push({ t: `المدينة المنورة · ${nMed.toLocaleString('en-US')} أسر`, x: med[0], y: med[1], o: true, dy: 26 });
+      s.labs.push({ t: `المدينة المنورة · ${NUM(nMed)} أسر`, x: med[0], y: med[1], o: true, dy: 26 });
       return s;
     }
     function layout() {
@@ -5590,6 +5631,8 @@ function landHas(mask, x, y, dpr) {
   /* الأطلس جاهز: تُنفَّذ النقرة التي سبقت اكتمال التحميل (انظر index.html) */
   /* نص الحقل على الشاشة الضيقة أقصر، فلا ينقطع في وسط كلمة */
   if (matchMedia('(max-width: 719px)').matches) { const a = $('#askHQ'); if (a) a.placeholder = 'اسأل: وين الخزرج في مصر؟'; }
+  requestAnimationFrame(() => setTimeout(lzStep, 0));
+  if (document.hidden) setTimeout(lzStep, 0);
   if (window.__atlasGo) window.__atlasGo();
 
   /* بعد الجاهزية: تُجلب البيانات المؤجَّلة، ثم تُرسم الحدود ويُعاد رسم ما يعرض النصوص إن كان ظاهرًا */
@@ -5612,4 +5655,5 @@ function landHas(mask, x, y, dpr) {
     });
   }
   if (!TX.ok) setTimeout(() => txLoad(0), 400);
+  if (!RC.ok) setTimeout(() => rcLoad(0), 1500);
 })();
