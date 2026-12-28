@@ -404,7 +404,7 @@ function landHas(mask, x, y, dpr) {
   function actsHTML(fid) {
     const A = (D.acts || {})[fid] || [], M = (D.moves || {})[fid] || [], T = (D.mtypes || {})[fid] || [];
     if (!A.length && !M.length && !T.length) return '';
-    return (A.length ? `<div class="pd-sec"><h4>الأعمال والمناصب (${A.length})</h4>${A.map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${esc(a.p)} · «تاريخ قبائل الأنصار»، السطر ${esc(a.l)}</small></div>`).join('')}</div>` : '')
+    return (A.length ? `<div class="pd-sec"><h4>الأعمال والمناصب (${A.length})</h4>${A.map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${a.p ? esc(a.p) + ' · ' : ''}«تاريخ قبائل الأنصار»، السطر ${esc(a.l)}</small></div>`).join('')}</div>` : '')
       + ((M.length || T.length) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${M.map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · «تاريخ قبائل الأنصار»، السطر ${esc(m.l)}</small></div>`).join('')}${T.map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '');
   }
   function setList(list, label, famId) {
@@ -439,7 +439,7 @@ function landHas(mask, x, y, dpr) {
     box.innerHTML = st.list.length ? st.list.map((f, i) => {
       const on = st.focus && i === st.idx, now = nowPlaces(f), line = [f.t, f.b].filter(Boolean).join(' › ');
       return `<div class="mf${on ? ' on' : ''}" data-t="${tribeKey(f.t)}"><button type="button" class="mf-b" data-i="${i}" aria-pressed="${on}"><b>${esc(f.n)}</b><small>${line ? esc(line) + ' · ' : ''}${esc(EVF(f).l)}</small></button>`
-        + (on ? `<div class="mf-x"><p>${f.o ? `موطنها الأول: ${esc(f.o.p)}` : 'موطنها الأول لم يُذكر'}${now.length ? ` · وهي اليوم في: ${esc(placesTxt(now))}` : ''}</p><button type="button" class="mf-go" data-mf="${esc(f.id)}">افتح بطاقة الأسرة</button></div>` : '') + '</div>';
+        + (on ? `<div class="mf-x"><p>${f.o && f.o.p.indexOf('المدينة') !== 0 ? `منطلق الأنصار المدينة، وأصلها المذكور: ${esc(f.o.p)}` : 'منطلقها المدينة'}${now.length ? ` · وهي اليوم في: ${esc(placesTxt(now))}` : ''}</p><button type="button" class="mf-go" data-mf="${esc(f.id)}">افتح بطاقة الأسرة</button></div>` : '') + '</div>';
     }).join('') : '<p class="muted">لا توجد أسر هنا</p>';
     if (!same) $('#mlower').scrollTop = 0;
     const el = box.querySelector('.mf.on'); if (el) el.scrollIntoView({ block: 'nearest' });
@@ -464,40 +464,25 @@ function landHas(mask, x, y, dpr) {
     el.addEventListener('pointercancel', () => x0 = null);
   }
   /* maps: a docked mini-map and a full sheet; both follow the active family */
-  /* موضع الأصل المذكور: من المواضع، ثم من مواضع الأسر بالاسم نفسه، ثم من البلدان. ما لا موضع له يعود فارغًا */
-  const LOCN = {};
-  D.fams.forEach(f => f.s.forEach(s => { if (s.x != null && !LOCN[s.p]) LOCN[s.p] = [s.x, s.y]; }));
-  D.geo.forEach(g => { if (g.x != null && !LOCN[g.name]) LOCN[g.name] = [g.x, g.y]; });
-  function originPt(f) {
-    const o = f.o && f.o.p; if (!o) return null;
-    const op = D.places.find(p => p.x != null && (p.p === o || o.indexOf(p.p) === 0));
-    return op ? [op.x, op.y] : LOCN[o] || null;
+  /* طريق الأسرة محسوب في بياناتها (rt، يكتبه tools/build_routes.py): من المدينة إلى محطاتها، ثم مواضعها اليوم تتفرع من آخره.
+     كل موضع: [الاسم، التاريخ، س، ص، هل تاريخ الانتقال إليه مدوّن، هل هو محطة قديمة لا موضع اليوم] */
+  const rtW = f => (f && f.rt && f.rt.w) || [], rtA = f => (f && f.rt && f.rt.a) || [];
+  const rtXY = q => [q[2], q[3]], rtFar = (a, b) => Math.hypot(a[2] - b[2], a[3] - b[3]) > 1;
+  /* خطوط الطريق بترتيب رسمها: [من، إلى، هل هو مؤرخ، هل يصل إلى موضع اليوم] */
+  function rtLegs(f) {
+    const w = rtW(f), from = w[w.length - 1];
+    return [...rtA(f).filter(q => rtFar(from, q)).map(q => [rtXY(from), rtXY(q), q[4], 1]), ...w.slice(1).map((q, i) => [rtXY(w[i]), rtXY(q), q[4], 0])];
   }
-  /* way: الأصل ثم المحطات بترتيبها، وهو وحده طريق. now: مواضع اليوم، تتفرع من آخر الطريق ولا يصل بينها خط */
-  function routeParts(f) {
-    /* إن كان الأصل من مواضعها المرتّبة فله مكانه فيها، ولا يُقدَّم عليها */
-    const way = [], now = [], o = f && !f.s.some(s => s.k !== 'معاصر' && s.p === (f.o && f.o.p)) && originPt(f);
-    if (!f) return { way, now };
-    const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= 1;
-    const step = p => { if (!way.length || !near(way[way.length - 1], p)) way.push(p); };
-    if (o) step(o);
-    f.s.forEach(s => {
-      if (s.x == null) return;
-      const p = [s.x, s.y];
-      if (s.k !== 'معاصر') step(p); else if (!now.some(q => near(q, p))) now.push(p);
-    });
-    return { way, now };
-  }
-  const routePts = f => { const r = routeParts(f); return [...r.way, ...r.now]; };
-  /* خطوط الأسرة ونقاطها على الخريطة الكبيرة */
+  const rtName = q => { const n = q[0].split(/\s*[(·،؛:/]/)[0].trim() || q[0], m = { 'المدينة المنورة': 'المدينة', 'مكة المكرمة': 'مكة' }[n] || n; return m.length > 18 ? m.split(' و')[0] : m; };
+  const rtDate = q => q[1].replace(/\s*\(.*?\)/g, '');
+  const routePts = f => [...rtW(f), ...rtA(f)].map(rtXY);
+  /* خطوط الأسرة ونقاطها على الخريطة الكبيرة: المتصل انتقال مؤرخ، والمنقّط انتقال لم يُدوَّن تاريخه */
   function routeMarks(f, k) {
-    const { way, now } = routeParts(f), from = way[way.length - 1], sw = `stroke-width:${1.5 * k}px`;
-    let out = '';
-    if (from) now.forEach(q => { if (Math.hypot(q[0] - from[0], q[1] - from[1]) > 1) out += `<path class="direct" d="${curve([from, q])}" style="stroke-width:${1.8 * k}px"/>`; });
-    if (way.length > 1) out += `<path class="rt" d="${curve(way)}" style="stroke-width:${2.4 * k}px;stroke-dasharray:${6 * k} ${5 * k}"/>`;
-    way.forEach((q, i) => { out += `<circle class="rtdot" cx="${q[0]}" cy="${q[1]}" r="${(i ? 3.6 : 4.6) * k}" style="${sw}"/>`; });
-    now.forEach(q => { out += `<circle class="rtnow" cx="${q[0]}" cy="${q[1]}" r="${(now.length > 1 ? 4.4 : 5.5) * k}" style="${sw}"/>`; });
-    if (f.o && originPt(f) && routePts(f).length > 1) out += `<text class="plab" x="${way[0][0]}" y="${way[0][1] - 9 * k}" text-anchor="middle" font-size="${11 * k}" style="stroke-width:${3 * k}px;fill:var(--gold)">الأصل</text>`;
+    const w = rtW(f), a = rtA(f), sw = `stroke-width:${1.5 * k}px`;
+    let out = rtLegs(f).map(([p, q, ok, arm]) => `<path class="rt${ok ? '' : ' un'}" d="${curve([p, q])}" style="stroke-width:${(arm ? 1.8 : 2.6) * k}px${ok ? '' : `;stroke-dasharray:${.1 * k} ${5 * k}`}"/>`).join('');
+    w.forEach((q, i) => { out += `<circle class="rtdot" cx="${q[2]}" cy="${q[3]}" r="${(i ? 3.6 : 4.6) * k}" style="${sw}"/>`; });
+    a.forEach(q => { out += `<circle class="${q[5] ? 'rtdot' : 'rtnow'}" cx="${q[2]}" cy="${q[3]}" r="${(a.length > 1 ? 4.4 : 5.5) * k}" style="${sw}"/>`; });
+    if (routePts(f).length > 1) out += `<text class="plab" x="${w[0][2]}" y="${w[0][3] - 9 * k}" text-anchor="middle" font-size="${11 * k}" style="stroke-width:${3 * k}px;fill:var(--gold)">المنطلق</text>`;
     return out;
   }
   function fit(pts, pad, minW, ratio) {
@@ -550,6 +535,8 @@ function landHas(mask, x, y, dpr) {
       /* ومواضع الأسرة المختارة لا يغطيها اسم */
       if (!quiet) pts.forEach(([x, y]) => solid.push([x - 5 * k, y - 5 * k, x + 5 * k, y + 5 * k]));
       const names = vis.map(p => ({ x: p.x, y: p.y, r: rOf(p), t: p.p.split(/\s*[(·،؛:]/)[0].trim() || p.p, n: p.f.length }));
+      /* محطات الطريق التي ليست من مدن الأطلس اليوم */
+      if (!quiet) rtW(f).slice(1).forEach(q => { if (!vis.some(p => Math.hypot(p.x - q[2], p.y - q[3]) < 1)) names.push({ x: q[2], y: q[3], r: 3.6 * k, t: rtName(q), n: 1 }); });
       const nm = clusterNames8(names, k, placed, seen, solid, vb, wide ? (vis.length > 90 ? 14 : 30) : 24);
       html += geoLabels6(k, placed, solid, seen, vb, quiet ? [] : pts) + nm;
     }
@@ -574,8 +561,8 @@ function landHas(mask, x, y, dpr) {
     $('#miniCap').textContent = f ? f.n : 'خريطة الأطلس';
     const dock = document.querySelector('.fam-dock'); if (dock) dock.hidden = mapQuiet();
     if (!$('#sheet').hidden && LS.mode !== 'layers' && !mapQuiet()) famList8();
-    { $('#mapleg').innerHTML = f ? '<span><i style="background:var(--accent)"></i>موطن الأسرة اليوم</span>' + (routeParts(f).way.length ? '<span><i style="background:var(--gold)"></i>أصلها ومحطاتها</span>' : '') : '<span><i style="background:var(--accent)"></i>مدينة أو قرية فيها أسر، وكلما كبرت النقطة زادت الأسر</span>'; }
-    if (!$('#sheet').hidden && LS.mode !== 'layers') { paint($('#bigSvg'), true); $('#sheetTitle').textContent = LS.all ? 'كل الأطلس: نقاط وجود الأسر' : mapQuiet() ? 'المدينة المختارة: اضغط أي مدينة لعرض أسرها' : f ? (f.o ? `${f.n}: من ${f.o.p} إلى اليوم` : `${f.n}: موطنها اليوم`) : `${(placeBy[st.place] || {}).p || 'هذا الموضع'}: ${CNT(st.list.length, 'أسرة')} · اضغط أسرة لترى مسارها`; }
+    { $('#mapleg').innerHTML = f ? '<span><i style="background:var(--accent)"></i>موطن الأسرة اليوم</span>' + (rtW(f).length ? '<span><i style="background:var(--gold)"></i>المدينة ومحطاتها</span>' : '') + (rtLegs(f).some(l => l[2]) ? '<span><i class="ln"></i>انتقال مدوّن تاريخه</span>' : '') + (rtLegs(f).some(l => !l[2]) ? '<span><i class="ln un"></i>انتقال لم يُدوَّن تاريخه</span>' : '') : '<span><i style="background:var(--accent)"></i>مدينة أو قرية فيها أسر، وكلما كبرت النقطة زادت الأسر</span>'; }
+    if (!$('#sheet').hidden && LS.mode !== 'layers') { paint($('#bigSvg'), true); $('#sheetTitle').textContent = LS.all ? 'كل الأطلس: نقاط وجود الأسر' : mapQuiet() ? 'المدينة المختارة: اضغط أي مدينة لعرض أسرها' : f ? (rtLegs(f).length ? `${f.n}: من المدينة إلى اليوم` : `${f.n}: موطنها اليوم`) : `${(placeBy[st.place] || {}).p || 'هذا الموضع'}: ${CNT(st.list.length, 'أسرة')} · اضغط أسرة لترى مسارها`; }
   }
   /* عرض يدوي للمدن والكل: سحب للتحريك، وعجلة للتكبير، ونقرتان مزدوجتان للعودة */
   const MV = { on: false, cx: 0, cy: 0, w: 0, lastVB: null, drag: null };
@@ -816,7 +803,7 @@ function landHas(mask, x, y, dpr) {
   const DEG_DEF8 = {
     'مصادر قديمة متعددة': 'الانتساب مذكور في أكثر من مصدر قديم.',
     'مصدر مدوّن': 'الانتساب مذكور في مصدر مدوّن، دون جد مسمّى في رواية الأسرة.',
-    'وثيقة أسرية مؤرخة': 'بيد الأسرة وثيقة مؤرخة تثبت الانتساب.',
+    'وثيقة أسرية مؤرخة': 'لنسب الأسرة وثيقة مؤرخة، تحفظها الأسرة أو ذكرها كتاب.',
     'جد مسمّى في رواية الأسرة': 'رواية الأسرة تسمّي جدًا أنصاريًا، ولا يرد فيها نفي صريح.',
     'فرع من أسرة مقبولة': 'فرع متصل بأسرة في الأطلس، ودليله دليل أسرته الأم.',
     'رواية متوارثة عن تدوين قديم': 'رواية متوارثة، ويعود تدوينها إلى زمن قديم.',
@@ -984,7 +971,7 @@ function landHas(mask, x, y, dpr) {
     const basis = `<p>${esc(bsTxt(f) || 'لم يُذكر دليل النسب')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<p><small>المصدر: كتاب «تاريخ قبائل الأنصار في سائر البلدان والأقطار»، السطر ${esc(String(f.ln))} من نسخته الرقمية.</small></p>` : ''}${f.bn ? `<p><small>${esc(f.bn)}</small></p>` : ''}${f.dis ? '<p><small>اختُلف في نسبها بين المصادر.</small></p>' : ''}${f.via ? `<p><small>تُنقل عبر: ${esc(f.via)}</small></p>` : ''}${f.subs && f.subs.length ? `<p><small>من بيوتها: ${esc(f.subs.join('، '))}</small></p>` : ''}`;
     const places = (f.s || []).map(x => `<li>${esc(x.p || '')}${x.c ? '، ' + esc(x.c) : ''}${x.k ? ` <small>· ${esc(x.k)}</small>` : ''}</li>`).join('');
     beginLayer(f.n);
-    $('#pdBody').innerHTML = chips +
+    $('#pdBody').innerHTML = chips + (f.df ? `<div class="pd-sec"><p>${esc(f.df)}</p></div>` : '') +
       sec('النسب', basis) +
       sec('الفرع من', parent ? `<div class="li"><button type="button" data-fam="${esc(parent.id)}">${esc(parent.n)}</button></div>` : '') +
       sec('فروعها', kids.length ? `<div class="li">${kids.map(k => `<button type="button" data-fam="${esc(k.id)}">${esc(k.n)}</button>`).join('')}</div>` : '') +
@@ -1073,7 +1060,7 @@ function landHas(mask, x, y, dpr) {
       const cats = [...new Set(rows.map(a => a.c))];
       html = cats.map(c => {
         const L = rows.filter(a => a.c === c);
-        return `<div class="actg"><h4>${esc(c)} <small>${L.length}</small></h4>` + L.map(a => `<button class="ec" type="button" data-fid="${esc(a.fid)}"><span class="et">${esc(a.t)}</span><span class="em">${esc(a.fn)}</span><span class="en">${esc(a.p)} · «تاريخ قبائل الأنصار»، السطر ${esc(a.l)}</span></button>`).join('') + '</div>';
+        return `<div class="actg"><h4>${esc(c)} <small>${L.length}</small></h4>` + L.map(a => `<button class="ec" type="button" data-fid="${esc(a.fid)}"><span class="et">${esc(a.t)}</span><span class="em">${esc(a.fn)}</span><span class="en">${a.p ? esc(a.p) + ' · ' : ''}«تاريخ قبائل الأنصار»، السطر ${esc(a.l)}</span></button>`).join('') + '</div>';
       }).join('');
     } else {
       const S = D.sources.filter(s => !q || norm(s[0]).includes(q));
@@ -2066,7 +2053,7 @@ function landHas(mask, x, y, dpr) {
     openDialog(f.n, `<div class="pd-sec"><small>${esc(f.gs || '')}</small></div>` +
       (kids.length ? `<div class="pd-sec"><h4>فروعه المسجلة (${kids.length})</h4><div class="li">${kids.map(k => `<button type="button" data-fam="${esc(k.id)}">${esc(k.n)}</button>`).join('')}</div></div>` : '') +
       `<div class="pd-sec"><h4>مواضعه</h4><div class="li">${st || '<small>لا مواضع منصوصة</small>'}</div></div>` +
-      ((D.acts && D.acts[fid]) ? `<div class="pd-sec"><h4>الأعمال والمناصب (${D.acts[fid].length})</h4>${D.acts[fid].map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${esc(a.p)} · «تاريخ قبائل الأنصار»، السطر ${esc(a.l)}</small></div>`).join('')}</div>` : '') +
+      ((D.acts && D.acts[fid]) ? `<div class="pd-sec"><h4>الأعمال والمناصب (${D.acts[fid].length})</h4>${D.acts[fid].map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${a.p ? esc(a.p) + ' · ' : ''}«تاريخ قبائل الأنصار»، السطر ${esc(a.l)}</small></div>`).join('')}</div>` : '') +
       ((D.moves && D.moves[fid]) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${D.moves[fid].map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · «تاريخ قبائل الأنصار»، السطر ${esc(m.l)}</small></div>`).join('')}${((D.mtypes && D.mtypes[fid]) || []).map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '') +
       `<div class="pd-sec"><div class="li"><button type="button" id="tmap" data-tmap="${esc(fid)}">أسرها على الخريطة</button><button type="button" data-fam="${esc(fid)}">فتح البطاقة</button></div></div>`);
   }
@@ -2567,25 +2554,18 @@ function landHas(mask, x, y, dpr) {
       'نسبة أنصارية عامة': 'نسبة عامة بلا جد أو مصدر يبيّنها',
     };
     const basisOf = f => DEGP[f.bs] || 'بلا درجة إثبات مذكورة';
-    const KIND = { 'أصل': 'الأصل', 'محطة': 'محطة', 'معاصر': 'اليوم' };
-    /* from: النقطة التي يصل منها الخط. الأصل والمحطات متتابعة، ومواضع اليوم تتفرع من آخرها، فإن لم يُعلم أصل ولا محطة بقيت نقاطًا */
+    const KIND = { 'أصل': 'المنطلق', 'محطة': 'محطة', 'معاصر': 'اليوم' };
+    /* from: النقطة التي يصل منها الخط. المحطات متتابعة من المدينة، ومواضع اليوم تتفرع من آخرها. ok: انتقال مدوّن تاريخه */
     const journeyOf = f => {
-      const pts = [], near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) < 6;
-      const S8 = (f.s || []).filter(s => s.x != null).map(s => ({ s, q: s }));
-      const o = !S8.some(z => z.s.k !== 'معاصر' && z.s.p === (f.o && f.o.p)) && originPt(f);
-      if (o) pts.push({ k: 'أصل', n: f.o.p, x: o[0], y: o[1], from: null });
-      S8.filter(z => z.s.k !== 'معاصر').forEach(({ s, q }) => {
-        const last = pts[pts.length - 1];
-        /* موضعان متلاصقان على الخريطة مكان واحد، فلا يُرسم بينهما خط */
-        if (last && near(last, q)) return;
-        pts.push({ k: s.k === 'أصل' ? 'أصل' : 'محطة', n: s.b, x: q.x, y: q.y, from: last ? pts.length - 1 : null });
-      });
-      const end = pts.length ? pts.length - 1 : null;
-      S8.filter(z => z.s.k === 'معاصر').forEach(({ s, q }) => {
-        const by = end != null && near(pts[end], q);
-        if (by && pts[end].n === s.b) { pts[end].k = 'معاصر'; return; }
-        if (pts.some(p => p.arm && near(p, q))) return;
-        pts.push({ k: 'معاصر', n: s.b, x: q.x, y: q.y, from: by ? null : end, arm: true });
+      const near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) < 6;
+      const pt = (q, k, from, arm) => ({ k, n: rtName(q), d: rtDate(q), x: q[2], y: q[3], ok: !!q[4], from, arm });
+      const pts = rtW(f).map((q, i) => pt(q, i ? 'محطة' : 'أصل', i ? i - 1 : null, false)), end = pts.length - 1;
+      rtA(f).forEach(q => {
+        const n = pt(q, q[5] ? 'محطة' : 'معاصر', end, true), by = end >= 0 && near(pts[end], n);
+        if (by && pts[end].n === n.n) { if (end) pts[end].k = n.k; return; }
+        if (pts.some(p => p.arm && near(p, n))) return;
+        if (by) n.from = null;
+        pts.push(n);
       });
       return pts;
     };
@@ -2619,14 +2599,15 @@ function landHas(mask, x, y, dpr) {
       for (let i = 0; i < P.length; i++) {
         if (pts[i].from == null) continue;
         const f = bez(P[pts[i].from], P[i]), u = at(i);
-        ctx.setLineDash([3 * k, 6 * k]); ctx.strokeStyle = 'rgba(95,211,184,.22)'; ctx.lineWidth = 1.2 * k;
+        const ok = pts[i].ok, col = ok ? '#e4bb62' : '#d98a63';
+        ctx.setLineDash([3 * k, 6 * k]); ctx.strokeStyle = ok ? 'rgba(228,187,98,.22)' : 'rgba(217,138,99,.22)'; ctx.lineWidth = 1.2 * k;
         ctx.beginPath(); for (let j = 0; j <= 60; j++) { const [x, y] = f(j / 60); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
         ctx.stroke(); ctx.setLineDash([]);
         if (u > 0) {
-          ctx.strokeStyle = '#5fd3b8'; ctx.lineWidth = 2.4 * k; ctx.beginPath();
+          ctx.strokeStyle = col; ctx.lineWidth = 2.4 * k; ctx.lineCap = 'round'; ctx.setLineDash(ok ? [] : [.1, 5.5 * k]); ctx.beginPath();
           const n = Math.max(2, Math.round(60 * u));
           for (let j = 0; j <= n; j++) { const [x, y] = f(u * j / n); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
-          ctx.stroke();
+          ctx.stroke(); ctx.setLineDash([]);
           if (u < 1) heads.push(f(u));
         }
       }
@@ -2639,21 +2620,22 @@ function landHas(mask, x, y, dpr) {
       const free = b => b[0] >= X + 4 * k && b[2] <= X + W - 4 * k && b[1] >= Y + 4 * k && b[3] <= Y + H - 4 * k && !used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]);
       P.forEach((q, i) => {
         const p = pts[i], reached = at(i) >= 1;
-        const col = p.k === 'أصل' ? '#e4bb62' : p.k === 'معاصر' ? '#f7f1e4' : '#5fd3b8';
+        const col = p.k === 'معاصر' ? '#5fd3b8' : '#e4bb62';
         const r = (p.k === 'أصل' ? 6 : p.k === 'معاصر' ? 5.5 : 4.2) * k;
         ctx.globalAlpha = reached ? 1 : 0.3;
-        if (reached && p.k === 'معاصر') { ctx.fillStyle = 'rgba(247,241,228,.2)'; ctx.beginPath(); ctx.arc(q[0], q[1], r + 6 * k, 0, 6.2832); ctx.fill(); }
+        if (reached && p.k === 'معاصر') { ctx.fillStyle = 'rgba(95,211,184,.22)'; ctx.beginPath(); ctx.arc(q[0], q[1], r + 6 * k, 0, 6.2832); ctx.fill(); }
         ctx.fillStyle = col; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 6.2832); ctx.fill();
         ctx.globalAlpha = 1;
         if (reached) {
           ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
           ctx.font = `600 ${13 * k}px ${FONT}`; ctx.lineWidth = 3.5 * k; ctx.strokeStyle = 'rgba(4,10,8,.9)';
-          const w = ctx.measureText(p.n).width, in8 = q[0] < X + W / 2, kd = KIND[p.k] || '';
+          const in8 = q[0] < X + W / 2, kd = p.d || KIND[p.k] || '', nw = ctx.measureText(p.n).width;
+          ctx.font = `500 ${11 * k}px ${BODY}`; const dw = ctx.measureText(kd).width; ctx.font = `600 ${13 * k}px ${FONT}`;
           let put = null;
           for (const tall of [true, false]) {
             for (const l of [in8, !in8]) for (const dy of [0, -12, 12]) {
               if (put) break;
-              const tx = q[0] + (l ? 1 : -1) * 10 * k, ty = q[1] + (dy - 2) * k, x0 = l ? tx : tx - w;
+              const w = tall ? Math.max(nw, dw) : nw, tx = q[0] + (l ? 1 : -1) * 10 * k, ty = q[1] + (dy - 2) * k, x0 = l ? tx : tx - w;
               const b = [x0, ty - 8 * k, x0 + w, ty + (tall ? 22 : 8) * k];
               if (free(b)) put = { l, tx, ty, tall, b };
             }
@@ -2696,12 +2678,11 @@ function landHas(mask, x, y, dpr) {
     function show(f) {
       cur8 = f;
       const pts = journeyOf(f);
-      const steps = pts.map(p => `<li><b>${esc(KIND[p.k] || p.k)}</b><span>${esc(p.n)}</span></li>`).join('');
+      const steps = pts.map(p => `<li><b>${esc(KIND[p.k] || p.k)}</b><span>${esc(p.n)}${p.d ? ` <small>${esc(p.d)}</small>` : ''}</span></li>`).join('');
       let note;
-      const originNote = f.o && !originPt(f) ? ` أصلها المنصوص «${esc(f.o.p)}» لم يُرسم موضعه على الخريطة بعد.` : '';
-      if (pts.length >= 2 && !lined(pts)) note = '<p class="fj-note">هذه مواضع الأسرة اليوم. ولم يُذكر الطريق بينها، فتظهر نقاطًا بلا خط.' + originNote + '</p>';
-      else if (pts.length >= 2) note = '<p class="fj-note">الطريق هنا يمرّ بما هو منصوص للأسرة فقط، وما لم يُنصّ عليه لا يُرسم.' + originNote + '</p>';
-      else if (pts.length === 1) note = '<p class="fj-note">المعلوم عن هذه الأسرة حتى الآن موضع واحد، ولا طريق يُرسم بين موضعين.' + originNote + ' وبطاقتها تقرأ نسبها.</p>';
+      const key = pts.some(p => p.from != null) ? `<p class="fj-key">${rtKey(f)}</p>` : '';
+      if (pts.length >= 2) note = key + (f.rt.nt ? `<p class="fj-note">${esc(f.rt.nt)}</p>` : '');
+      else if (pts.length === 1) note = '<p class="fj-note">المعلوم عن هذه الأسرة حتى الآن موضع واحد، ولا طريق يُرسم بين موضعين. وبطاقتها تقرأ نسبها.</p>';
       else note = '<p class="fj-note">لا موضع منصوص لهذه الأسرة في الأطلس بعد. وبطاقتها تذكر ما هو معلوم من نسبها.</p>';
       out.innerHTML = `<article class="fj-card"><h3>${esc(f.n)}</h3>
         <p class="fj-note">${esc(f.t || '')}${f.b ? ' · ' + esc(f.b) : ''}</p>
@@ -3416,6 +3397,7 @@ function landHas(mask, x, y, dpr) {
     const v = EVOf(f.bs);
     /* مصدر مدوّن واختلاف بين المصادر: لا يُقال «ثابتة» */
     if (v.r === 1 && f.dis) return { ...v, g: v.l, l: 'مذكورة في مصدر مدوّن، واختُلف في نسبها', d: 'نسبها مذكور في مصدر مدوّن.' };
+    if (v.r === 2 && !f.c) return { ...v, d: 'تنتسب الأسرة إلى الأنصار، ونسبها قائم على روايتها.' };
     if (v.r !== 3) return v;
     const m = rootFam8(f), r = EVOf(m.bs).r;
     return r <= 1 ? { ...v, k: 'doc', l: 'فرع من أسرة موثّقة', d: `هي فرع من «${m.n}»، ونسب الأسرة الأم ${r ? 'ثابت بمصدر مدوّن' : 'ثابت بوثيقة أسرية مؤرخة'}.` }
@@ -3539,22 +3521,23 @@ function landHas(mask, x, y, dpr) {
 
   /* --- بطاقة الأسرة: رحلتها ودليل نسبها، قابلة للمشاركة --- */
   const MED_PT = (() => { const q = D.places.find(x => x.p === 'المدينة المنورة' && x.x != null); return q ? [q.x, q.y] : null; })();
-  /* الأسرة التي لم يُذكر أصلها تبدأ من المدينة منطلق الأنصار، كما في سطر البطاقة. ومن ذُكر أصلها ولا موضع له تظهر نقاطها بلا خط */
-  function famRoute(f) {
-    const { way, now } = routeParts(f);
-    if (MED_PT && !(f.o && f.o.p) && way.length + now.length && !(way[0] && Math.hypot(way[0][0] - MED_PT[0], way[0][1] - MED_PT[1]) <= 1)) way.unshift(MED_PT);
-    const from = way[way.length - 1];
-    return { way, now, arms: from ? now.filter(q => Math.hypot(q[0] - from[0], q[1] - from[1]) > 1).map(q => [from, q]) : [], all: [...way, ...now] };
+  /* مفتاح الخطوط: لا يُذكر إلا ما على الخريطة */
+  function rtKey(f) {
+    const L = rtLegs(f), g = (c, t) => `<span><i class="${c}"></i>${t}</span>`;
+    return (L.some(l => l[2]) ? g('ok', 'انتقال مدوّن تاريخه') : '') + (L.some(l => !l[2]) ? g('un', 'انتقال لم يُدوَّن تاريخه') : '') + (rtA(f).some(q => !q[5]) ? g('now', 'اليوم') : '');
   }
+  const RT_CH = { 3: ['الخروج من المدينة', '15–52هـ'], 5: ['رحلة الانتشار', 'ق2–13هـ'] };
   function famMapSVG(f) {
-    const { way, now, arms, all } = famRoute(f); if (!all.length) return '';
-    const vb = fit(all, 26, 110, 2.1), k = vb[2] / 360, a = way[0], many = now.length > 1;
-    const line = (P, w) => `<path d="${curve(P)}" fill="none" stroke="#e4bb62" stroke-width="${w * k}" stroke-dasharray="${5 * k} ${4 * k}" stroke-linecap="round"/>`;
-    return `<svg class="fk-map" viewBox="${vb.map(v => v.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="مواضع الأسرة على الخريطة">
+    const w = rtW(f), a = rtA(f), all = routePts(f); if (!all.length) return '';
+    const vb = fit(all, 26, 110, 1.7), k = vb[2] / 360, many = a.length > 1, Q = [...w, ...a], m = w[0], ch = RT_CH[f.rt.ch];
+    const old = [...w.slice(1), ...a.filter(q => q[5])], now = a.filter(q => !q[5]);
+    return `<svg class="fk-map way" viewBox="${vb.map(v => v.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="طريق الأسرة من المدينة إلى مواضعها اليوم">
       <path d="${D.land}" fill="rgba(159,216,198,.10)" stroke="rgba(159,216,198,.28)" stroke-width="${0.6 * k}"/>
-      ${arms.map(p => line(p, many ? 1.4 : 2.2)).join('')}${way.length > 1 ? line(way, 2.2) : ''}
-      ${way.slice(1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${2.6 * k}" fill="#e4bb62"/>`).join('')}${a ? `<circle cx="${a[0]}" cy="${a[1]}" r="${10 * k}" fill="#e4bb62" opacity=".2"/><circle cx="${a[0]}" cy="${a[1]}" r="${3.6 * k}" fill="#e4bb62"/>` : ''}
-      ${now.map(b => `<circle cx="${b[0]}" cy="${b[1]}" r="${(many ? 7 : 11) * k}" fill="#5fd3b8" opacity=".22"/><circle cx="${b[0]}" cy="${b[1]}" r="${(many ? 3.2 : 4) * k}" fill="#5fd3b8"/>`).join('')}</svg>`;
+      ${rtLegs(f).map(([p, q, ok, arm]) => `<path d="${curve([p, q])}" fill="none" stroke="${ok ? '#e4bb62' : '#d98a63'}" stroke-width="${(arm && many ? 1.4 : 2.3) * k}"${ok ? '' : ` stroke-dasharray="${.1 * k} ${(arm && many ? 4 : 5) * k}"`} stroke-linecap="round"/>`).join('')}
+      ${old.map(q => `<circle cx="${q[2]}" cy="${q[3]}" r="${2.8 * k}" fill="#e4bb62"/>`).join('')}<circle cx="${m[2]}" cy="${m[3]}" r="${10 * k}" fill="#e4bb62" opacity=".2"/><circle cx="${m[2]}" cy="${m[3]}" r="${3.6 * k}" fill="#e4bb62"/>
+      ${now.map(q => `<circle cx="${q[2]}" cy="${q[3]}" r="${(many ? 7 : 10) * k}" fill="#5fd3b8" opacity=".22"/><circle cx="${q[2]}" cy="${q[3]}" r="${(many ? 3.2 : 3.8) * k}" fill="#5fd3b8"/>`).join('')}
+      ${f.rt.lb.map(([i, x, y, d]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${13 * k}" stroke-width="${3 * k}">${esc(rtName(Q[i]))}${d ? ` <tspan font-size="${11.5 * k}">${esc(rtDate(Q[i]))}</tspan>` : ''}</text>`).join('')}</svg>
+      ${rtLegs(f).length ? `<p class="fk-key">${rtKey(f)}</p>` : ''}${f.rt.nt ? `<p class="fk-nt">${esc(f.rt.nt)}</p>` : ''}${ch ? `<button type="button" class="fk-ch" id="fkCh">أول انتقال مؤرخ لها في زمن «${ch[0]}» (<span class="nw">${ch[1]}</span>). <b>اقرأ الفصل ‹</b></button>` : ''}`;
   }
   /* أسرة لا طريق معلومًا لها: تعرض الخريطة مواضع أسر بطنها، ويُكتب صراحةً أنها ليست رحلة الأسرة نفسها */
   const gen8 = b => String(b).replace(/^بنو /, 'بني ');
@@ -3578,7 +3561,8 @@ function landHas(mask, x, y, dpr) {
       ${own ? `<circle cx="${own[0]}" cy="${own[1]}" r="${7.5 * k}" fill="none" stroke="#fff" stroke-width="${1.6 * k}"/><circle cx="${own[0]}" cy="${own[1]}" r="${3.4 * k}" fill="#fff"/>` : ''}</svg>
       <p class="fk-bj"><b>انتشار ${esc(gen8(B.b))}</b> ${say} والنقاط الخضراء مواضع أسر أخرى من بطنها (${B.n})، وليست طريق الأسرة نفسها.</p>`;
   }
-  function famFrom(f) { return f.o && f.o.p ? [f.o.p, 'الأصل'] : ['المدينة', 'منطلق الأنصار']; }
+  /* كل طريق يبدأ من المدينة، ومن ذُكر لها أصل آخر يُكتب تحتها كما ورد */
+  function famFrom(f) { const o = f.o && f.o.p; return ['المدينة', o && o.indexOf('المدينة') !== 0 ? 'منطلق الأنصار. الأصل المذكور: ' + o : 'منطلق الأنصار']; }
   function famTo(f) { const L = nowPlaces(f); return L.length ? [placesTxt(L), 'اليوم'] : f.tl || ['', '']; }
   /* صفحات البطون الثابتة، ومحتواها في tools/bellies.py (ويتحقق build_pages.py من تطابق القائمتين) */
   const BATN = {"بنو ساعدة":"saidah","بنو النجار":"najjar","بنو الحبلى":"hubla","بنو سلمة":"salimah","بنو زريق":"zurayq","بنو عبد الأشهل":"abd-al-ashhal","بنو حارثة":"harithah","بنو بياضة":"bayadah","بنو مالك الأغر بن ثعلبة":"malik-al-agharr","بنو عمرو بن عوف":"amr-bin-awf","بنو الحارث بن الخزرج":"harith-bin-khazraj"};
@@ -3676,7 +3660,7 @@ function landHas(mask, x, y, dpr) {
     FS.f = f; FS.step = 2; FS.img = null;
     const ev = EVF(f), [o1, o2] = famFrom(f), [t1, t2] = famTo(f), BS = bellySpread(f);
     const kids = D.fams.filter(x => x.par === f.id), parent = f.par && byId[f.par];
-    const gs = f.gs && f.gs !== 'مدوّنات ووثائق تاريخية عن الأسرة.' ? f.gs : '';
+    const gs = f.gs && !/^(مدوّنات ووثائق تاريخية عن الأسرة|تستند الرواية إلى نقل الأسرة اليوم)\.$/.test(f.gs) ? f.gs : '';
     const why = [ev.d, f.bn, gs].filter(Boolean).filter((x, i, A) => A.indexOf(x) === i).join(' ');
     const subsTxt = (f.subs || []).filter(n => !kids.some(k => k.n === n));
     $('#fshCard').innerHTML = `<button type="button" class="fk-back" data-step="1">→ كل الأسر</button>
@@ -3685,8 +3669,9 @@ function landHas(mask, x, y, dpr) {
         <span class="fk-tb">${esc([f.t, f.b, f.sub].filter(Boolean).join(' · ') || 'الأنصار')}</span>
         <h3 id="fkName" tabindex="-1">${esc(f.n)}</h3>
         ${f.c ? `<span class="fk-anc">الجدّ المذكور: ${esc(ancTxt(f))}</span>` : ''}
+        ${f.df ? `<p class="fk-df">${esc(f.df)}</p>` : ''}
         ${BS ? spreadSVG(f, BS) : famMapSVG(f)}
-        <div class="fk-route"><span><b>${esc(o1)}</b>${esc(o2)}</span><span class="ln" aria-hidden="true"></span><span>${t1 ? `<b>${esc(t1)}</b>${esc(t2)}` : '<b>اليوم</b>بالتواصل مع الأسرة'}</span></div>
+        <div class="fk-route"><span><b>${esc(o1)}</b>${esc(o2)}</span><span class="ln${rtLegs(f).some(l => !l[2]) || !f.rt ? ' un' : ''}" aria-hidden="true"></span><span>${t1 ? `<b>${esc(t1)}</b>${esc(t2)}` : '<b>اليوم</b>بالتواصل مع الأسرة'}</span></div>
         <div class="fk-ev">${evBadge(f)}<br><b>كيف عرفنا؟</b> ${esc(why || 'لم يُذكر تفصيل الدليل بعد.')}${f.dis ? ' <b>تنبيه:</b> اختُلف في نسبها بين المصادر.' : ''}</div>
       </article>
       <div class="fk-share"><button type="button" id="fkShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>شاركها مع العائلة</button><button type="button" class="sec" id="fkCopy">انسخ الرابط</button></div>
@@ -3707,6 +3692,7 @@ function landHas(mask, x, y, dpr) {
     try { history.replaceState(null, '', '#' + famHashKey8(f.id)); } catch (e) { /* بيئة مقيّدة */ }
     const leave = go => { FS.back = { id: f.id, y: $('#fshBody').scrollTop }; const l = FS.last; fshClose(); FS.last = l; go(f.id); };
     $('#fkMap').addEventListener('click', () => leave(openFam));
+    if ($('#fkCh')) $('#fkCh').addEventListener('click', () => leave(() => openNarrative8(f.rt.ch)));
     $('#fkFull').addEventListener('click', () => leave(openFamLayer));
     $('#fkShare').addEventListener('click', () => famShare(f));
     $('#fkCopy').addEventListener('click', () => famCopy(f, $('#fkCopy')));
@@ -3737,7 +3723,7 @@ function landHas(mask, x, y, dpr) {
         const x = c.getContext('2d'); if (!x || !c.toBlob) { rej(); return; }
         const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0f2a23'); g.addColorStop(1, '#06100d');
         x.fillStyle = g; x.fillRect(0, 0, W, H);
-        const R = { x: 60, y: 520, w: 960, h: 440 }, BS = bellySpread(f), own = BS && routePts(f).pop(), FR = BS ? null : famRoute(f), pts = BS ? [MED_PT, ...BS.pts, ...(own ? [own] : [])] : FR.all;
+        const R = { x: 60, y: 520, w: 960, h: 440 }, BS = bellySpread(f), own = BS && routePts(f).pop(), pts = BS ? [MED_PT, ...BS.pts, ...(own ? [own] : [])] : routePts(f);
         if (pts.length && typeof Path2D !== 'undefined') {
           const vb = fit(pts, 30, 120, R.w / R.h), sc = Math.min(R.w / vb[2], R.h / vb[3]);
           x.save(); x.beginPath(); x.rect(R.x, R.y, R.w, R.h); x.clip();
@@ -3750,10 +3736,10 @@ function landHas(mask, x, y, dpr) {
             x.strokeStyle = 'rgba(95,211,184,.4)'; x.lineWidth = 3 / sc; BS.pts.forEach(p => x.stroke(new Path2D(curve([MED_PT, p]))));
             BS.pts.forEach(p => dot(p, '#5fd3b8', 8)); dot(MED_PT, '#e4bb62', 11); if (own) dot(own, '#ffffff', 11);
           } else {
-            const many = FR.now.length > 1;
-            x.setLineDash([16 / sc, 12 / sc]); x.strokeStyle = '#e4bb62'; x.lineWidth = (many ? 3.6 : 6) / sc; FR.arms.forEach(p => x.stroke(new Path2D(curve(p))));
-            x.lineWidth = 6 / sc; if (FR.way.length > 1) x.stroke(new Path2D(curve(FR.way))); x.setLineDash([]);
-            FR.way.forEach((p, i) => dot(p, '#e4bb62', i ? 7 : 11)); FR.now.forEach(p => dot(p, '#5fd3b8', many ? 8 : 12));
+            const w = rtW(f), a = rtA(f), many = a.length > 1;
+            rtLegs(f).forEach(([p, q, ok, arm]) => { x.strokeStyle = ok ? '#e4bb62' : '#d98a63'; x.lineWidth = (arm && many ? 3.6 : 6) / sc; x.setLineDash(ok ? [] : [.1 / sc, 13 / sc]); x.stroke(new Path2D(curve([p, q]))); });
+            x.setLineDash([]);
+            w.forEach((q, i) => dot(rtXY(q), '#e4bb62', i ? 7 : 11)); a.forEach(q => dot(rtXY(q), q[5] ? '#e4bb62' : '#5fd3b8', many ? 8 : 12));
           }
           x.restore();
         }
@@ -3770,7 +3756,7 @@ function landHas(mask, x, y, dpr) {
         x.font = `700 34px ${FB}`; const ew = x.measureText(ev.l).width + 60;
         x.fillStyle = 'rgba(228,187,98,.16)'; x.beginPath(); if (x.roundRect) x.roundRect(W - 70 - ew, 1092, ew, 64, 32); else x.rect(W - 70 - ew, 1092, ew, 64); x.fill();
         x.fillStyle = '#e4bb62'; x.fillText(ev.l, W - 100, 1136);
-        x.fillStyle = '#9fe0cf'; x.font = `500 30px ${FB}`; x.fillText(BS ? 'الخريطة: انتشار ' + gen8(BS.b) + '، لا طريق الأسرة نفسها' : 'رحلة الأسرة ودليل نسبها في الأطلس', W - 70, 1260);
+        x.fillStyle = '#9fe0cf'; x.font = `500 30px ${FB}`; x.fillText(BS ? 'الخريطة: انتشار ' + gen8(BS.b) + '، لا طريق الأسرة نفسها' : rtLegs(f).some(l => !l[2]) ? 'المنقّط: انتقال لم يُدوَّن تاريخه' : 'رحلة الأسرة ودليل نسبها في الأطلس', W - 70, 1260);
         x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#5fd3b8'; x.font = `700 30px ${FB}`; x.fillText(location.host || 'alansar-atlas.com', 70, 1260);
         c.toBlob(b => b ? res(b) : rej(), 'image/png');
       } catch (e) { rej(e); }
@@ -3781,7 +3767,7 @@ function landHas(mask, x, y, dpr) {
   (function scaleInit() {
     const box = $('#evs'); if (!box) return;
     const G = [
-      ['وثيقة أسرية مؤرخة', 'تملك الأسرة وثيقة مؤرخة تذكر نسبها.'],
+      ['وثيقة أسرية مؤرخة', 'لنسب الأسرة وثيقة مؤرخة، تحفظها الأسرة أو ذكرها كتاب.'],
       ['ثابتة بمصدر مدوّن', 'يذكر نسبها كتاب أو مدوّنة.'],
       ['فرع من أسرة موثّقة في الأطلس', 'لأسرتها الأم وثيقة أو مصدر مدوّن.'],
       ['فرع من أسرة قائمة على روايتها', 'أسرتها الأم في الأطلس بحسب روايتها.'],
