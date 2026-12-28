@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """طريق كل أسرة من المدينة إلى مواضعها اليوم، ومعه ما عُرف تاريخه وما لم يُعرف.
 
-يحسب الحقل rt لكل أسرة في بيانات index.html، وتقرؤه الخرائط كلها: البطاقة والخريطة الكبيرة و«ارسم رحلة أسرة»
+يحسب الحقل rt لكل أسرة في بيانات tools/atlas.json، وتقرؤه الخرائط كلها: البطاقة والخريطة الكبيرة و«ارسم رحلة أسرة»
 وصفحة الأسرة وصورة الرابط. فلا تُحسب القاعدة في أكثر من موضع.
 
   rt.w   المواضع بترتيبها، وأولها المدينة: [الاسم، التاريخ، س، ص، هل تاريخ الانتقال إليه مدوّن]
@@ -18,14 +18,12 @@
 
 يُشغَّل بعد كل تعديل على البيانات، قبل بقية الأدوات:  python3 tools/build_routes.py
 """
-import json
-import os
 import re
 
+import atlas_data
 import build_pages as P
 
 MED = 'المدينة المنورة'
-OPEN = '<script id="data" type="application/json">'
 
 # مواضع يذكرها الطريق وليست في مواضع الأسر. الإسقاط: س = 170 + 8.5×الطول، ص = 480 − 10×العرض
 GEO = {
@@ -315,12 +313,7 @@ def branch_places(f, fams):
 
 
 def main():
-    path = os.path.join(P.ROOT, 'index.html')
-    with open(path, encoding='utf8') as fh:
-        html = fh.read()
-    i = html.index(OPEN) + len(OPEN)
-    j = html.index('</script>', i)
-    raw = json.loads(html[i:j])
+    raw = P.load()
     R, n = Routes(P.load()), 0
     for f in raw['fams']:
         rt = R.build(R.by[f['id']])
@@ -334,10 +327,7 @@ def main():
             n += 1
             f['tl'] = tl
     if n:
-        s = json.dumps(raw, ensure_ascii=False, separators=(',', ':'))
-        assert '</' not in s
-        with open(path, 'w', encoding='utf8') as fh:
-            fh.write(html[:i] + s + html[j:])
+        atlas_data.save(raw)
     L = [f['rt'] for f in raw['fams'] if f.get('rt')]
     g = [all(q[4] for q in r['w'][1:] + r.get('a', [])) for r in L]
     print(f'الطرق: {len(L)} أسرة، تغيّر منها {n} · كلها مؤرخ {sum(g)}')

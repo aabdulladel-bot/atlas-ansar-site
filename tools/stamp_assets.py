@@ -2,6 +2,7 @@
 """نسخ الملفات ببصمتها: كل نسخة من الصفحة تطلب ملفاتها هي، فلا تختلط نسختان أثناء النشر.
 
 ينسخ assets/app.js و assets/site.css إلى assets/v/<الاسم>.<بصمة>.<الامتداد>، ويجعل index.html يشير إليهما.
+وكذلك البيانات: tools/atlas.json إلى assets/v/data.<بصمة>.js.
 يبقى المصدر الذي يُحرَّر: assets/app.js و assets/site.css.
 وتبقى آخر النسخ السابقة (KEEP) من هذه الملفات ومن البيانات المؤجَّلة، ليجدها من فتح صفحة أقدم.
 الترتيب محفوظ في tools/versions.json، والأحدث أولًا.
@@ -15,8 +16,12 @@ import os
 import re
 import sys
 
+import atlas_data
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KEEP = 5
+DATA = re.compile(r'(<script src=")assets/v/data\.[0-9a-f]{12}\.js(" defer></script>)')
+OLD = re.compile(r'<script id="data" type="application/json">(.*?)</script>', re.S)
 REFS = {
     'app': ('assets/app.js', re.compile(r'(<script src=")assets/(?:v/app\.[0-9a-f]{12}|app)\.js(" defer></script>)')),
     'site': ('assets/site.css', re.compile(r'(<link rel="stylesheet" href=")assets/(?:v/site\.[0-9a-f]{12}|site)\.css(">)')),
@@ -40,6 +45,8 @@ def write(rel, text):
 
 def main():
     page = old_page = read('index.html')
+    if OLD.search(page):
+        sys.exit('في index.html بيانات بوسم id="data"، ومصدر البيانات tools/atlas.json. انقلها إليه واحذف الوسم')
     log = json.loads(read('tools/versions.json')) if os.path.exists(at('tools/versions.json')) else {}
     old_log = json.dumps(log)
 
@@ -54,11 +61,19 @@ def main():
         page, n = pat.subn(lambda m, rel=now[key]: m.group(1) + rel + m.group(2), page)
         if n != 1:
             sys.exit(f'توقعت إشارة واحدة إلى {src} في index.html، ووجدت {n}')
+    D = atlas_data.load()
+    body = atlas_data.script(D)
+    now['data'] = f'assets/v/data.{hashlib.sha256(body.encode()).hexdigest()[:12]}.js'
+    if not os.path.exists(at(now['data'])):
+        write(now['data'], body)
+    page, n = DATA.subn(lambda m: m.group(1) + now['data'] + m.group(2), page)
+    if n != 1:
+        sys.exit(f'توقعت إشارة واحدة إلى ملف البيانات في index.html، ووجدت {n}')
     for key in ('later', 'recs'):
-        m = re.search(rf'"{key}":"(assets/later/[0-9a-f]{{12}}\.json)"', page)
-        if not m or not os.path.exists(at(m.group(1))):
+        rel = D.get(key, '')
+        if not re.fullmatch(r'assets/later/[0-9a-f]{12}\.json', rel) or not os.path.exists(at(rel)):
             sys.exit('ملف البيانات المؤجَّلة غير موجود، شغّل split_data.py أولًا')
-        now[key] = m.group(1)
+        now[key] = rel
 
     for key, rel in now.items():
         log[key] = ([rel] + [r for r in log.get(key, []) if r != rel and os.path.exists(at(r))])[:KEEP]
