@@ -14,6 +14,7 @@ on:
       - tools/build_routes.py
       - tools/split_data.py
       - tools/stamp_assets.py
+      - tools/build_headers.py
   workflow_dispatch:
 
 permissions:
@@ -45,9 +46,11 @@ jobs:
           python3 tools/build_og.py
       - name: Build family pages
         run: python3 tools/build_pages.py
+      - name: Write the protection policy
+        run: python3 tools/build_headers.py
       - name: Commit if changed
         run: |
-          git add -A index.html fam batn sitemap.xml robots.txt assets/land.svg assets/later assets/og assets/v tools/versions.json tools/og.json
+          git add -A _headers index.html fam batn sitemap.xml robots.txt assets/land.svg assets/later assets/og assets/v tools/versions.json tools/og.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

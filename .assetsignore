@@ -1,0 +1,13 @@
+# ملفات البناء لا تُنشر في الموقع
+/tools/
+/.github/
+/.gitignore
+/wrangler.jsonc
+/_headers
+.git/
+.wrangler/
+node_modules/
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
