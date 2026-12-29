@@ -45,6 +45,7 @@ small { font-size: .85em; }
 .fk-tb { font-size: 14px; color: #5fd3b8; font-weight: 700; padding-inline-end: 96px; display: block; }
 .fk h1 { margin: 6px 0 2px; font-size: clamp(26px, 7vw, 36px); line-height: 1.25; color: #fff; }
 .fk-anc { display: block; font-size: 15px; color: #b9cdc6; }
+.fk-hon { display: block; margin-top: 2px; font-size: 15px; font-weight: 700; color: #e4bb62; }
 .fk-df { margin: 10px 0 2px; font-size: 16.5px; line-height: 1.85; color: #eef6f2; text-wrap: pretty; }
 .fk-map { display: block; width: 100%; height: auto; aspect-ratio: 2.1; margin: 14px 0 4px; border-radius: 16px; background: rgba(255,255,255,.03); }
 .fk-route { margin: 8px 0 4px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(40px, .45fr) minmax(0, 1fr); gap: 10px; align-items: center; font-size: 13.5px; color: #c9d9d3; }
@@ -115,6 +116,7 @@ small { font-size: .85em; }
 .thr li > b { display: block; font: 700 18px/1.5 var(--f-display); }
 .thr li p { margin: 2px 0 0; }
 .thr q { display: block; margin: 6px 0; font-size: 17.5px; line-height: 1.95; quotes: "«" "»"; }
+.thr .thr-hon { font-weight: 700; }
 .thr .thr-s { color: var(--muted); font-size: 14px; }
 .thr-go, .thr summary { display: inline-flex; align-items: center; min-height: 40px; color: var(--accent); font-size: 14.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; list-style: none; }
 .thr summary::-webkit-details-marker { display: none; }
