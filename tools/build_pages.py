@@ -130,6 +130,15 @@ def anc_txt(f):
     return (f.get('c') or '') + (f'، {f["cq"]}' if f.get('cq') else '')
 
 
+def anc_hon(f, ctx):
+    """سطر قصير عن الجدّ المذكور، مثل ancHon في app.js."""
+    c = ctx['thr']['C'].get(f.get('c')) if f.get('c') else None
+    p = ctx['D']['people'].get(c[0]) if c else None
+    if not p:
+        return ''
+    return p.get('hn') or (p.get('bk') or {}).get('t') or ('من أهل بدر' if p['cat'] == 'badr' else '')
+
+
 def now_places(f):
     return uniq([s.get('b') or s.get('p') for s in f['s'] if s['k'] == 'معاصر'])
 
@@ -299,7 +308,8 @@ def thread(f, ctx):
         p = D['people'][per[0]]
         nm = c if anc else p['name'].split(' (')[0]
         way.append(nm)
-        N.append(f'<li><small>{"الجدّ المذكور للأسرة" if anc else "صحابي من البطن"}</small><b>{esc(nm)}</b><p>'
+        N.append(f'<li><small>{"الجدّ المذكور للأسرة" if anc else "صحابي من البطن"}</small><b>{esc(nm)}</b>'
+                 + (f'<p class="thr-hon">★ {esc(anc_hon(f, ctx))}</p>' if anc and anc_hon(f, ctx) else '') + '<p>'
                  + ('دليل النسبة إليه مبيَّن في البطاقة أعلاه.' if anc else 'لم يُذكر للأسرة جدّ بعينه، وهذا صحابي من بطنها، لا جدّ لها.') + '</p></li>')
         r, x = T['rec'].get(per[1]) if per[1] else None, T['P'].get(c) if c else None
         if r:
@@ -332,7 +342,6 @@ def og_of(key):
 
 
 # ---------- الهيكل المشترك ----------
-CAT = {'badr': 'شهد بدرًا', 'badr_disputed': 'اختُلف في شهوده بدرًا', 'companion': 'صحابي', 'notable': 'من أعلام الأنصار'}
 
 SHARE_JS = """<script>
 (function(){var b=document.getElementById('share');if(!b)return;var n=document.getElementById('note');
@@ -417,6 +426,7 @@ def fam_page(f, ctx):
     origin = f['o']['p'] if f.get('o') and f['o'].get('p') else ''
     countries = uniq([s.get('c') for s in f['s'] if s['k'] == 'معاصر'])
     anc = ctx['anc'].get(f['id'])
+    hon = anc_hon(f, ctx)
 
     # الوصف للبحث والمشاركة
     d1 = f"{f['n']}: من أسر الأنصار" + (f'، من {gen(b)}' if b else '') + (f' من {t}' if t else '') + '.'
@@ -440,7 +450,7 @@ def fam_page(f, ctx):
 <span class="fk-stamp">أطلس الأنصار</span>
 <span class="fk-tb">{esc(tb)}</span>
 <h1 id="fkName">{esc(f['n'])}</h1>
-{f'<span class="fk-anc">الجدّ المذكور: {esc(anc_txt(f))}</span>' if f.get('c') else ''}
+{f'<span class="fk-anc">الجدّ المذكور: {esc(anc_txt(f))}</span>' if f.get('c') else ''}{f'<span class="fk-hon">★ {esc(hon)}</span>' if hon else ''}
 {f'<p class="fk-df">{esc(f["df"])}</p>' if f.get('df') else ''}
 {map_svg(f)}
 <div class="fk-route"><span><b>{esc(o1)}</b>{esc(o2)}</span><span class="ln{un}" aria-hidden="true"></span><span>{to_html}</span></div>
@@ -462,8 +472,8 @@ def fam_page(f, ctx):
         rows.append(('البطن', f'<a href="{bel_url(ctx, t, b)}">{esc(b)}</a>' + (f' · {esc(sub)}' if sub else '')))
     if f.get('c'):
         a_txt = esc(anc_txt(f))
-        if anc:
-            a_txt += f' <small>({esc(CAT.get(anc["cat"], ""))})</small>' if CAT.get(anc['cat']) else ''
+        if hon:
+            a_txt += f' <small>({esc(hon)})</small>'
         rows.append(('الجدّ المذكور', a_txt))
     if parent:
         rows.append(('فرع من', f'<a href="/fam/{key_of(parent["id"])}/">{esc(parent["n"])}</a>'))
@@ -503,7 +513,7 @@ def fam_page(f, ctx):
         men = ctx['bel_men'].get(b, [])
         parts = []
         if anc and f.get('c') and not thr_anc:
-            parts.append(f'<p>جدّها المذكور <b>{esc(anc["name"])}</b>' + (f'، {esc(CAT[anc["cat"]])}' if CAT.get(anc['cat']) else '') + '.</p>')
+            parts.append(f'<p>جدّها المذكور <b>{esc(anc["name"])}</b>' + (f'، {esc(hon)}' if hon else '') + '.</p>')
         if men:
             names = [m['name'] for m in men if not anc or m['name'] != anc['name']]
             shown = names[:8]
@@ -660,7 +670,8 @@ def bel_men(b, ctx):
         if nm in seen:
             continue
         seen.add(nm)
-        out.append((nm, p['cat']))
+        k = (p.get('bk') or {}).get('k')
+        out.append((f'{nm} ({k})' if k else nm, p['cat']))
     return out
 
 
@@ -793,7 +804,7 @@ def belly_page(b, ctx):
         had = f'<section class="box bt-had" aria-labelledby="h-had"><h2 id="h-had">{esc(b)} في الحديث</h2>{intro}<ol>{"".join(items)}</ol>{also}</section>'
 
     # الرجال
-    grp = [('badr', 'شهدوا بدرًا'), ('companion', 'صحابة آخرون'), ('notable', 'من أعلامه'), ('badr_disputed', 'اختُلف في شهودهم بدرًا')]
+    grp = [('badr', 'شهدوا بدرًا'), ('badr_disputed', 'اختُلف في شهودهم بدرًا'), ('companion', 'صحابة آخرون'), ('notable', 'من أعلامه')]
     men_sec = ''
     if men:
         parts = []
@@ -873,7 +884,7 @@ def main():
             if m and m.group(1) in by_id and m.group(1) not in anc:
                 anc[m.group(1)] = p
     # رجال كل بطن: أهل بدر أولًا ثم الصحابة ثم الأعلام
-    rank = {'badr': 0, 'companion': 1, 'notable': 2, 'badr_disputed': 3}
+    rank = {'badr': 0, 'badr_disputed': 1, 'companion': 2, 'notable': 3}
     bel_men = {}
     for p in sorted(D['people'].values(), key=lambda p: (rank.get(p['cat'], 9), p['name'])):
         if p.get('bc'):
