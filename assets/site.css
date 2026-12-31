@@ -1632,6 +1632,7 @@ body[data-room="tree"] .wrap > [data-room]:not([data-room="tree"]), body[data-ro
 .fj-key .un { border-top-color: var(--copper); }
 .fj-key .now { background: var(--accent); }
 /* من لم يشهد بدرًا وشهدها أبوه أو أخوه */
+.pbio { margin: 10px 0 6px; font-size: 16px; line-height: 1.9; color: var(--ink); }
 .bk8 { margin: 10px 0 8px; padding: 10px 14px; border: 1px solid #b07d1a; border-radius: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .bk8 small { flex-basis: 100%; color: var(--muted); font-size: 14px; line-height: 1.7; }
 .bk8 button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; min-height: 36px; }
