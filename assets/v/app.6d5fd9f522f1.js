@@ -1,4 +1,6 @@
-(function () {
+(function atlas() {
+  /* البيانات في ملف مستقل قبل هذا الملف. إن تعثّر وصولها أُعيد طلبها (انظر index.html)، ويبدأ الأطلس حين تصل */
+  if (!window.ATLAS_DATA) { addEventListener('atlas:data', atlas, { once: true }); return; }
 /* قناع الأرض: يُرسم الشكل مرة واحدة، ثم يُختبر كل نقطة بقراءة ألفا، بدل اختبار المسار لكل نقطة */
 function landMask(path, m, wPx, hPx) {
   const c = document.createElement('canvas'); c.width = wPx; c.height = hPx;
@@ -12,8 +14,7 @@ function landHas(mask, x, y, dpr) {
   if (px < 0 || py < 0 || px >= mask.w || py >= mask.h) return false;
   return mask.a[(py * mask.w + px) * 4 + 3] > 127;
 }
-  /* الأرقام بشكل واحد في الموقع كله، ولو كُتبت في المصدر بالشكل الآخر */
-  const D = JSON.parse(document.getElementById('data').textContent.replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660));
+  const D = window.ATLAS_DATA; // من tools/atlas.json، والأرقام فيها بشكل واحد (tools/atlas_data.py)
   /* بيانات مؤجَّلة (tools/split_data.py): نصوص الأحاديث وحدود الدول في ملف يُحمَّل بعد أن يجهز الأطلس؛
      وحتى يصل يظهر مكان النص سطر انتظار، وتُرسم الخريطة بلا حدود ثم تُضاف */
   const TX = { ok: !D.later, fail: false };
@@ -335,8 +336,8 @@ function landHas(mask, x, y, dpr) {
           const st = stats.get(k) || { q, n: { kh: 0, aw: 0, unk: 0 } };
           st.n[tr]++; stats.set(k, st);
           if (op && op !== q) {
-            const pk = op.p + '>' + q.p + '|' + tr + '|' + (f.dis ? 'd' : 'c');
-            const pe = paths.get(pk) || { a: op, b: q, tr, dis: !!f.dis, count: 0 };
+            const pk = op.p + '>' + q.p + '|' + tr;
+            const pe = paths.get(pk) || { a: op, b: q, tr, count: 0 };
             pe.count++; paths.set(pk, pe);
           }
         });
@@ -355,7 +356,7 @@ function landHas(mask, x, y, dpr) {
         tlCtx.beginPath();
         for (let i = 0; i <= 40; i++) { const [x, y] = f(i / 40); if (i === 0) tlCtx.moveTo(x, y); else tlCtx.lineTo(x, y); }
         tlCtx.globalAlpha = 0.55; tlCtx.strokeStyle = TLC[pe.tr]; tlCtx.lineWidth = Math.min(4, 0.9 + 0.5 * pe.count);
-        tlCtx.setLineDash(pe.dis ? [5, 5] : []); tlCtx.stroke(); tlCtx.setLineDash([]);
+        tlCtx.stroke();
         tlCtx.globalAlpha = 0.9; tlCtx.fillStyle = TLC[pe.tr]; tlCtx.beginPath(); tlCtx.arc(pb[0], pb[1], 2.2, 0, 6.2832); tlCtx.fill();
       });
       if (TL.origin) {
@@ -418,7 +419,7 @@ function landHas(mask, x, y, dpr) {
     const A = (D.acts || {})[fid] || [], M = (D.moves || {})[fid] || [], T = (D.mtypes || {})[fid] || [];
     if (!A.length && !M.length && !T.length) return '';
     return (A.length ? `<div class="pd-sec"><h4>الأعمال والمناصب (${A.length})</h4>${A.map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${a.p ? esc(a.p) + ' · ' : ''}«تاريخ قبائل الأنصار»، ص ${esc(a.l)}</small></div>`).join('')}</div>` : '')
-      + ((M.length || T.length) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${M.map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · «تاريخ قبائل الأنصار»، ص ${esc(m.l)}</small></div>`).join('')}${T.map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '');
+      + ((M.length || T.length) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${M.map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · ${m.l ? `«تاريخ قبائل الأنصار»، ص ${esc(m.l)}` : 'رواية الأسرة'}</small></div>`).join('')}${T.map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '');
   }
   function setList(list, label, famId) {
     LS.picked = true;
@@ -904,9 +905,9 @@ function landHas(mask, x, y, dpr) {
   }
   function clearGF() { setGF(null); }
   /* الموسوعة: الصحابة والأعلام، والبطون، والأسر، والمصادر، وبطاقة الشخص */
-  const CATL = { badr: 'بدري', badr_disputed: 'بدري (مختلف فيه)', companion: 'صحابي', notable: 'عَلَم', group: 'تكتل ذرية' };
+  const CATL = { badr: 'بدري', badr_disputed: 'اختُلف في شهوده بدرًا', companion: 'صحابي', notable: 'عَلَم', group: 'تكتل ذرية' };
   const CATC = { badr: '#b07d1a', badr_disputed: '#d6a94e', companion: '#2f6b4f', notable: '#3f5f8a', group: '#7a4f8f' };
-  const CATS = [['all', 'الكل'], ['badr', '★ البدريون'], ['badr_disputed', '☆ بدري مختلف فيه'], ['companion', 'صحابة'], ['notable', 'أعلام'], ['group', 'تكتلات الذرية']];
+  const CATS = [['all', 'الكل'], ['badr', '★ البدريون'], ['badr_disputed', '☆ اختُلف في شهودهم'], ['companion', 'صحابة'], ['notable', 'أعلام'], ['group', 'تكتلات الذرية']];
   /* لون الصحابي: لون قبيلته، ثم درجة منه تميّز شهوده: العقبة الأولى، ثم الثانية، ثم بدر */
   const SRCQ8 = {};
   D.pts.forEach(q => { if (q.id && q.srcs && q.srcs.length) (SRCQ8[q.id] = SRCQ8[q.id] || []).push(...q.srcs); });
@@ -933,7 +934,7 @@ function landHas(mask, x, y, dpr) {
     const a1 = AQ1_8.has(id);
     const ev = isB ? 'b' : a2 ? 'a2' : a1 ? 'a1' : /العقب/.test(all) ? 'gen' : 'none';
     const key = ev === 'a1' || ev === 'a2' || ev === 'b' ? ev : 'base';
-    const badrPart = EVL8[isB ? 'b' : ev] + (p.cat === 'badr_disputed' ? ' (مختلف فيه)' : '');
+    const badrPart = p.cat === 'badr_disputed' ? 'اختُلف في شهوده بدرًا' : EVL8[ev];
     const extra = isB && a2 ? EVL8.a2 : isB && a1 ? EVL8.a1 : '';
     const label = [tr === 'unk' && /^مولى/.test(p.tribe_src || '') ? 'مولى' : TRN8[tr], extra ? badrPart + ' · ' + extra : badrPart].filter(x => x && x.trim() && x.trim()[0] !== '(').join(' · ');
     const coreKey = isB && a2 ? 'a2' : isB && a1 ? 'a1' : key;
@@ -944,6 +945,11 @@ function landHas(mask, x, y, dpr) {
   const pname = id => (PEO[id] && PEO[id].name) || (D.pnames[id] && D.pnames[id][0]) || id;
   const pBtn = id => `<button type="button" data-pp="${esc(id)}">${esc(pname(id).split(' (')[0])}</button>`;
   const famIdsOf = p => [...new Set((p.fam || []).filter(x => String(x).startsWith('st:')).map(x => x.split(':')[1]))].filter(id => byId[id]);
+  /* من لم يشهد بدرًا وشهدها أبوه أو أخوه: يُنسب إلى البدري من بيته، ومعه المصدر */
+  const bkOf = p => (p && p.bk && p.bk.t) || '';
+  const bkHTML = p => !p.bk ? '' : `<div class="bk8"><b>★ ${esc(p.bk.t)}</b>${p.bk.p.length === 1 && PEO[p.bk.p[0]] ? `<button type="button" data-pp="${esc(p.bk.p[0])}">افتح ترجمته</button>` : p.bk.p.filter(i => PEO[i]).map(pBtn).join('')}${p.bk.s ? `<small>${esc(p.bk.s)}</small>` : ''}</div>`;
+  /* سطر قصير عن الجدّ المذكور للأسرة */
+  const ancHon = f => { const c = f.c && THR_C[f.c], p = c && PEO[c[0]]; return !p ? '' : p.hn || bkOf(p) || (p.cat === 'badr' ? 'من أهل بدر' : ''); };
   function openPerson(pid) {
     const p = PEO[pid]; if (!p) return;
     LAST8.type = 'per'; LAST8.id = pid;
@@ -954,11 +960,11 @@ function landHas(mask, x, y, dpr) {
     const desc = p.desc || [], fams = famIdsOf(p), recs = p.recs || [];
     const L = Object.fromEntries(D.layers.map(l => [l.key, l.short]));
     beginLayer(p.name);
-    const stLine = (p.stn ? `<small>${esc(p.stn)}</small>` : '') + (p.cat_src ? ` <small>${esc(p.cat_src)}</small>` : '') + (AQ2_8.has(pid) ? ' <small>العقبة الثانية: تسمية ابن هشام، ص454–466</small>' : '');
+    const stLine = (p.stn ? `<p class="pbio">${esc(p.stn)}</p>` : '') + ((p.sq || []).length ? `<details class="ev"><summary>نص الشاهد</summary>${p.sq.map(x => `<blockquote>«${esc(x[1])}» <small>${esc(x[0])}</small></blockquote>`).join('')}</details>` : '') + (p.cat_src ? ` <small>${esc(p.cat_src)}</small>` : '') + (AQ2_8.has(pid) ? ' <small>العقبة الثانية: تسمية ابن هشام، ص454–466</small>' : '');
     const PI8 = pInfo8(pid) || { col: 'var(--line)', label: '' };
     $('#pdBody').innerHTML = `
       <div class="pt-line" style="background:${PI8.col}"></div>
-      <div class="pd-sec"><span class="chipb" style="border-color:${CATC[p.cat] || 'var(--line)'}">${esc(CATL[p.cat] || '')}</span> <span class="chipb" style="border-color:${PI8.col}">${esc(PI8.label)}</span></div> ${stLine}
+      <div class="pd-sec"><span class="chipb" style="border-color:${CATC[p.cat] || 'var(--line)'}">${esc(/^badr/.test(p.cat) ? 'صحابي' : CATL[p.cat] || '')}</span> <span class="chipb" style="border-color:${PI8.col}">${esc(PI8.label)}</span></div> ${bkHTML(p)}${stLine}
       <div class="pd-sec"><h4>النسب</h4>
         <div>القبيلة: ${p.tribe ? esc(p.tribe) : /^(حليف|مولى)/.test(p.tribe_src || '') ? esc(p.tribe_src) : '<small>لم يُذكر في المصادر بعد</small>'}${p.tribe_src && (p.tribe || !/^(حليف|مولى)/.test(p.tribe_src)) ? ` <small>— ${esc(p.tribe_src)}</small>` : ''}</div>
         <div>البطن: ${p.belly ? esc(p.belly) : '<small>لم يُذكر في المصادر بعد</small>'}${p.belly_src ? ` <small>— ${esc(p.belly_src)}</small>` : ''}</div>
@@ -983,8 +989,8 @@ function landHas(mask, x, y, dpr) {
     const kids = D.fams.filter(x => x.par === fid);
     const parent = f.par ? byId[f.par] : null;
     const sec = (h, body) => body ? `<div class="pd-sec"><h4>${h}</h4>${body}</div>` : '';
-    const chips = `<div class="pd-sec">${f.t ? `<span class="chipb" style="border-color:${TRIBE_C8(f.t)}">${esc(f.t)}</span> ` : ''}${f.b ? `<span class="chipb">${esc(f.b)}${f.sub ? ' › ' + esc(f.sub) : ''}</span> ` : '<span class="chipb nob">البطن لم يُذكر</span> '}${f.c ? `<span class="chipb">الجدّ المذكور: ${esc(ancTxt(f))}</span>` : ''}</div>`;
-    const basis = `<p>${esc(bsTxt(f) || 'لم يُذكر دليل النسب')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<p><small>المصدر: كتاب «تاريخ قبائل الأنصار في سائر البلدان والأقطار»، ص ${esc(String(f.ln))}.</small></p>` : ''}${f.bn ? `<p><small>${esc(f.bn)}</small></p>` : ''}${f.dis ? '<p><small>اختُلف في نسبها بين المصادر.</small></p>' : ''}${f.via ? `<p><small>تُنقل عبر: ${esc(f.via)}</small></p>` : ''}${f.subs && f.subs.length ? `<p><small>من بيوتها: ${esc(f.subs.join('، '))}</small></p>` : ''}`;
+    const chips = `<div class="pd-sec">${f.t ? `<span class="chipb" style="border-color:${TRIBE_C8(f.t)}">${esc(f.t)}</span> ` : ''}${f.b ? `<span class="chipb">${esc(f.b)}${f.sub ? ' › ' + esc(f.sub) : ''}</span> ` : '<span class="chipb nob">البطن لم يُذكر</span> '}${f.c ? `<span class="chipb">الجدّ المذكور: ${esc(ancTxt(f))}</span>${ancHon(f) ? ` <span class="chipb">★ ${esc(ancHon(f))}</span>` : ''}` : ''}</div>`;
+    const basis = `<p>${esc(bsTxt(f) || 'لم يُذكر دليل النسب')}</p>${f.gs ? `<small>${esc(f.gs)}</small>` : ''}${f.nt ? `<p><small>${esc(f.nt)}</small></p>` : ''}${f.ln ? `<p><small>المصدر: كتاب «تاريخ قبائل الأنصار في سائر البلدان والأقطار»، ص ${esc(String(f.ln))}.</small></p>` : ''}${f.bn ? `<p><small>${esc(f.bn)}</small></p>` : ''}${f.via ? `<p><small>تُنقل عبر: ${esc(f.via)}</small></p>` : ''}${f.subs && f.subs.length ? `<p><small>من بيوتها: ${esc(f.subs.join('، '))}</small></p>` : ''}`;
     const places = (f.s || []).map(x => `<li>${esc(x.p || '')}${x.c ? '، ' + esc(x.c) : ''}${x.k ? ` <small>· ${esc(x.k)}</small>` : ''}</li>`).join('');
     beginLayer(f.n);
     $('#pdBody').innerHTML = chips + (f.df ? `<div class="pd-sec"><p>${esc(f.df)}</p></div>` : '') +
@@ -1053,7 +1059,7 @@ function landHas(mask, x, y, dpr) {
       n = L.length;
       const pH = ([id, p]) => {
         const c = [p.kids.length ? `أبناء ${p.kids.length}` : '', p.desc.length ? `ذرية ${p.desc.length}` : '', famIdsOf(p).length ? `أسر ${famIdsOf(p).length}` : ''].filter(Boolean).join(' · ') || 'لم تُذكر ذريته';
-        return `<button class="ec" type="button" data-pp="${esc(id)}" style="--c:${(pInfo8(id) || {}).col || 'var(--line)'}"><span class="et">${esc(p.name.split(' (')[0])}</span><span class="em">${esc(CATL[p.cat] || '')} · ${esc(p.tribe || 'قبيلة غير مذكورة')}</span><span class="en">${esc(c)}</span></button>`;
+        return `<button class="ec" type="button" data-pp="${esc(id)}" style="--c:${(pInfo8(id) || {}).col || 'var(--line)'}"><span class="et">${esc(p.name.split(' (')[0])}</span><span class="em">${esc(CATL[p.cat] || '')} · ${esc(p.tribe || 'قبيلة غير مذكورة')}</span>${bkOf(p) ? `<span class="em bk">★ ${esc(bkOf(p))}</span>` : ''}<span class="en">${esc(c)}</span></button>`;
       };
       html = ENC.cat === 'all' ? encGroups(L, pH) : L.map(pH).join('');
     } else if (ENC.sec === 'records') {
@@ -1625,7 +1631,7 @@ function landHas(mask, x, y, dpr) {
     return vis;
   }
   function sub4(n) {
-    if (n.kind === 'person') { const p = PEO[n.pid]; return [CATL[p.cat] || '', p.kids.length ? `أبناء ${p.kids.length}` : '', p.desc.length ? `ذرية ${p.desc.length}` : '', famIdsOf(p).length ? `أسر ${famIdsOf(p).length}` : ''].filter(Boolean).join(' · '); }
+    if (n.kind === 'person') { const p = PEO[n.pid]; return [bkOf(p) || CATL[p.cat] || '', p.kids.length ? `أبناء ${p.kids.length}` : '', p.desc.length ? `ذرية ${p.desc.length}` : '', famIdsOf(p).length ? `أسر ${famIdsOf(p).length}` : ''].filter(Boolean).join(' · '); }
     if (n.kind === 'tribe' || n.kind === 'belly' || n.kind === 'root') return [n.nPers ? `${PPL(n.nPers)}` : '', n.nBadr ? `★${n.nBadr} من أهل بدر` : '', n.nFam ? `${CNT(n.nFam, 'أسرة')}` : ''].filter(Boolean).join(' · ');
     if (n.kind === 'family') { const c = n.kids.filter(k => k.kind === 'family').length; return [c ? `${c} فرع` : '', (byId[n.fid] && byId[n.fid].gs) || ''].filter(Boolean).join(' · '); }
     if (n.kind === 'branch') return n.sub;
@@ -2089,7 +2095,7 @@ function landHas(mask, x, y, dpr) {
       (kids.length ? `<div class="pd-sec"><h4>فروعه المسجلة (${kids.length})</h4><div class="li">${kids.map(k => `<button type="button" data-fam="${esc(k.id)}">${esc(k.n)}</button>`).join('')}</div></div>` : '') +
       `<div class="pd-sec"><h4>مواضعه</h4><div class="li">${st || '<small>لا مواضع منصوصة</small>'}</div></div>` +
       ((D.acts && D.acts[fid]) ? `<div class="pd-sec"><h4>الأعمال والمناصب (${D.acts[fid].length})</h4>${D.acts[fid].map(a => `<div class="actrow"><b>${esc(a.c)}</b> ${esc(a.t)} <small>${a.p ? esc(a.p) + ' · ' : ''}«تاريخ قبائل الأنصار»، ص ${esc(a.l)}</small></div>`).join('')}</div>` : '') +
-      ((D.moves && D.moves[fid]) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${D.moves[fid].map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · «تاريخ قبائل الأنصار»، ص ${esc(m.l)}</small></div>`).join('')}${((D.mtypes && D.mtypes[fid]) || []).map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '') +
+      ((D.moves && D.moves[fid]) ? `<div class="pd-sec"><h4>الحركة من المدينة</h4>${D.moves[fid].map(m => `<div class="actrow">من ${esc(m.f)} إلى ${esc(m.t)} <small>${esc(m.d)} · ${esc(m.c)} · ${m.l ? `«تاريخ قبائل الأنصار»، ص ${esc(m.l)}` : 'رواية الأسرة'}</small></div>`).join('')}${((D.mtypes && D.mtypes[fid]) || []).map(x => `<div class="actrow"><b>حكم المحرّر وفق المعيار 21: ${esc(x.n)}</b> <small>${esc(x.m)} · ${esc(x.d)} · ${esc(x.e)}</small></div>`).join('')}</div>` : '') +
       `<div class="pd-sec"><div class="li"><button type="button" id="tmap" data-tmap="${esc(fid)}">أسرها على الخريطة</button><button type="button" data-fam="${esc(fid)}">فتح البطاقة</button></div></div>`);
   }
   function bellyPeople4(tribe, belly, anyBelly) {
@@ -2483,7 +2489,7 @@ function landHas(mask, x, y, dpr) {
     const tribes = AZ.tribes.map((t, ti) => ({ k: 'قبيلة', sub: `${CNT(t.bl.length, 'بطن')} · ${CNT(t.fams, 'أسرة')}`, label: t.name, act: () => cmGo('tribe', ti) }));
     const bellies = D.bellies.bellies.map((b, bi) => ({ k: 'بطن', sub: `${b.tribe} · ${PPL(b.people)}`, label: b.name, act: () => cmGo('belly', bi) }));
     const fams = D.fams.map(f => ({ k: 'أسرة', sub: [f.t, f.b].filter(Boolean).join(' · '), label: f.n, act: () => openFamLayer(f.id) }));
-    const ppl = Object.entries(PEO).filter(([, p]) => p.cat !== 'group').map(([id, p]) => ({ k: 'شخص', sub: p.tribe || '', label: p.name, act: () => openPerson(id) }));
+    const ppl = Object.entries(PEO).filter(([, p]) => p.cat !== 'group').map(([id, p]) => ({ k: 'شخص', sub: [p.tribe, bkOf(p)].filter(Boolean).join(' · '), label: p.name, act: () => openPerson(id) }));
     const cities = [...new Set(D.places.map(p => p.p))].filter(n => placeRecs8(n).length).map(n => {
       const pl = D.places.find(p => p.p === n);
       return { k: 'مدينة', sub: [pl.c, pl.ta].filter(Boolean).join(' · '), label: n, act: () => cmGoPlace(n) };
@@ -2722,7 +2728,7 @@ function landHas(mask, x, y, dpr) {
       else note = '<p class="fj-note">لا موضع منصوص لهذه الأسرة في الأطلس بعد. وبطاقتها تذكر ما هو معلوم من نسبها.</p>';
       out.innerHTML = `<article class="fj-card"><h3>${esc(f.n)}</h3>
         <p class="fj-note">${esc(f.t || '')}${f.b ? ' · ' + esc(f.b) : ''}</p>
-        <p class="fj-basis"><b>الإثبات:</b> ${esc(basisOf(f))}${f.dis ? '. اختُلف في نسبها بين المصادر' : ''}.</p>
+        <p class="fj-basis"><b>الإثبات:</b> ${esc(basisOf(f))}.</p>
         ${pts.length ? `<ol class="fj-steps">${steps}</ol>` : ''}
         ${note}
         <div class="fj-acts"><button type="button" data-fj="card">افتح البطاقة</button>${pts.length < 2 && bellySpread(f) ? '<button type="button" class="primary" data-fj="belly">انتشار بطنها على الخريطة</button>' : ''}${pts.length >= 2 ? '<button type="button" class="primary" data-fj="img">' + (lined(pts) ? 'صدّر صورة الرحلة' : 'صدّر صورة المواضع') + '</button>' : ''}</div></article>`;
@@ -2755,7 +2761,6 @@ function landHas(mask, x, y, dpr) {
       x.fillText([f.t, f.b].filter(Boolean).join(' · '), W - 70, 298);
       paint(x, 50, 340, W - 100, 760, pts, 1, 1.6);
       x.fillStyle = '#fbf7ee'; x.font = `600 40px ${BODY}`; x.fillText('الإثبات: ' + basisOf(f), W - 70, 1200);
-      if (f.dis) { x.fillStyle = '#f0a078'; x.font = `500 30px ${BODY}`; x.fillText('اختُلف في نسبها بين المصادر', W - 70, 1248); }
       x.fillStyle = 'rgba(238,246,242,.55)'; x.font = `400 27px ${BODY}`;
       x.fillText('المواضع منصوصة في الأطلس، والإثبات كما في بطاقة الأسرة.', W - 70, 1300);
       c.toBlob(bl => {
@@ -3433,8 +3438,6 @@ function landHas(mask, x, y, dpr) {
   function rootFam8(f) { const seen = new Set(); while (f && f.par && byId[f.par] && EVOf(f.bs).r === 3 && !seen.has(f.id)) { seen.add(f.id); f = byId[f.par]; } return f; }
   function EVF(f) {
     const v = EVOf(f.bs);
-    /* مصدر مدوّن واختلاف بين المصادر: لا يُقال «ثابتة» */
-    if (v.r === 1 && f.dis) return { ...v, g: v.l, l: 'مذكورة في مصدر مدوّن، واختُلف في نسبها', d: 'نسبها مذكور في مصدر مدوّن.' };
     if (v.r === 2 && !f.c) return { ...v, d: 'تنتسب الأسرة إلى الأنصار، ونسبها قائم على روايتها.' };
     if (v.r !== 3) return v;
     const m = rootFam8(f), r = EVOf(m.bs).r;
@@ -3634,7 +3637,7 @@ function landHas(mask, x, y, dpr) {
     }
     if (per) {
       const p = PEO[per[0]], r = thrPlace(f, per), nm = anc ? f.c : p.name.split(' (')[0];
-      N.push(`<li><small>${anc ? 'الجدّ المذكور للأسرة' : 'صحابي من البطن'}</small><b>${esc(nm)}</b><p>${anc ? 'دليل النسبة إليه مبيَّن في البطاقة أعلاه.' : 'لم يُذكر للأسرة جدّ بعينه، وهذا صحابي من بطنها، لا جدّ لها.'}</p><button type="button" data-th="per">سجلّه في الأطلس</button></li>`);
+      N.push(`<li><small>${anc ? 'الجدّ المذكور للأسرة' : 'صحابي من البطن'}</small><b>${esc(nm)}</b>${anc && ancHon(f) ? `<p class="thr-hon">★ ${esc(ancHon(f))}</p>` : ''}<p>${anc ? 'دليل النسبة إليه مبيَّن في البطاقة أعلاه.' : 'لم يُذكر للأسرة جدّ بعينه، وهذا صحابي من بطنها، لا جدّ لها.'}</p><button type="button" data-th="per">سجلّه في الأطلس</button></li>`);
       N.push(r ? `<li><small>${r.met ? 'مشهده' : 'موضعه'}</small><b>${esc(r.p)}</b>${r.q ? `<q>${esc(r.q)}</q>` : ''}${r.n ? `<p>${esc(r.n)}</p>` : ''}<p class="thr-s">${esc(r.s)}</p></li>`
         : '<li class="thr-x"><small>موضعه</small><p>لم يُسجَّل له موضع في الأطلس بعد.</p></li>');
     }
@@ -3706,11 +3709,11 @@ function landHas(mask, x, y, dpr) {
         <span class="fk-stamp">أطلس الأنصار</span>
         <span class="fk-tb">${esc([f.t, f.b, f.sub].filter(Boolean).join(' · ') || 'الأنصار')}</span>
         <h3 id="fkName" tabindex="-1">${esc(f.n)}</h3>
-        ${f.c ? `<span class="fk-anc">الجدّ المذكور: ${esc(ancTxt(f))}</span>` : ''}
+        ${f.c ? `<span class="fk-anc">الجدّ المذكور: ${esc(ancTxt(f))}</span>${ancHon(f) ? `<span class="fk-hon">★ ${esc(ancHon(f))}</span>` : ''}` : ''}
         ${f.df ? `<p class="fk-df">${esc(f.df)}</p>` : ''}
         ${BS ? spreadSVG(f, BS) : famMapSVG(f)}
         <div class="fk-route"><span><b>${esc(o1)}</b>${esc(o2)}</span><span class="ln${rtLegs(f).some(l => !l[2]) || !f.rt ? ' un' : ''}" aria-hidden="true"></span><span>${t1 ? `<b>${esc(t1)}</b>${esc(t2)}` : '<b>اليوم</b>بالتواصل مع الأسرة'}</span></div>
-        <div class="fk-ev">${evBadge(f)}<br><b>كيف عرفنا؟</b> ${esc(why || 'لم يُذكر تفصيل الدليل بعد.')}${f.dis ? ' <b>تنبيه:</b> اختُلف في نسبها بين المصادر.' : ''}</div>
+        <div class="fk-ev">${evBadge(f)}<br><b>كيف عرفنا؟</b> ${esc(why || 'لم يُذكر تفصيل الدليل بعد.')}</div>
       </article>
       <div class="fk-share"><button type="button" id="fkShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>شاركها مع العائلة</button><button type="button" class="sec" id="fkCopy">انسخ الرابط</button></div>
       <p class="fk-note" id="fkNote" aria-live="polite"></p>
@@ -3816,8 +3819,6 @@ function landHas(mask, x, y, dpr) {
     D.fams.forEach(f => { const v = EVF(f); G[v.r <= 1 ? v.r + 1 : v.r === 3 ? (v.k === 'doc' ? 3 : 4) : v.r === 2 ? 5 : 6].L.push(f); });
     const q = G[2].L.filter(f => /^الشاهد/.test(f.bn || '')).length;
     if (q) G[2].d += ` وفي ${AR(q)} منها ملاحظة على الشاهد، تجدها في بطاقة الأسرة.`;
-    const dq = G[2].L.filter(f => f.dis).length;
-    if (dq) G[2].d += dq === 1 ? ' وواحدة منها اختُلف في نسبها بين المصادر.' : ` و${AR(dq)} منها اختُلف في نسبها بين المصادر.`;
     box.innerHTML = G.map((g, i) => `<div class="evs-g" data-eg="${i}"><div class="evs-t"><h3 id="evsT${i}">${g.t}</h3><b>${AR(g.L.length)}</b><p>${g.d}</p><button type="button" class="evs-n" aria-expanded="false" aria-controls="evsL${i}">اعرض الأسماء</button></div>
       <div class="evs-l" id="evsL${i}" role="group" aria-labelledby="evsT${i}">${g.L.map((f, j) => `<button type="button" data-ef="${esc(f.id)}" tabindex="${j ? -1 : 0}" aria-label="${esc(f.n)}"><i aria-hidden="true"></i><span>${esc(f.n)}</span></button>`).join('')}</div></div>`).join('');
     const tip = $('#evsTip');
@@ -4178,7 +4179,7 @@ function landHas(mask, x, y, dpr) {
     if (!P.w.some(w => w.label !== 'بدر') && !P.a.length && has(/(^| )(ب|ل|و)?بدر( |$)|بدري|بدريين|البدريون/)) {
       const B = Object.values(PEO).filter(p => p.cat === 'badr'), Bd = Object.values(PEO).filter(p => p.cat === 'badr_disputed');
       const kh = B.filter(p => p.tribe === 'الخزرج').length, aw = B.filter(p => p.tribe === 'الأوس').length;
-      return { title: 'الأنصار في بدر', lead: `يسجّل الأطلس ${AR(B.length)} من الأنصار شهدوا بدرًا سنة 2هـ، منهم ${AR(kh)} من الخزرج و${AR(aw)} من الأوس${Bd.length ? `، و${AR(Bd.length)} آخرين مختلَف في شهودهم` : ''}.`, note: 'الأسماء من قوائم ابن إسحاق وابن هشام وغيرهما، ولكل اسم إحالته.', acts: [['preset:prophet', 'اعرضهم على الخريطة']] };
+      return { title: 'الأنصار في بدر', lead: `يسجّل الأطلس ${AR(B.length)} من الأنصار شهدوا بدرًا سنة 2هـ، منهم ${AR(kh)} من الخزرج و${AR(aw)} من الأوس${Bd.length ? `، و${AR(Bd.length)} آخرين اختُلف في شهودهم` : ''}.`, note: 'الأسماء من قوائم ابن إسحاق وابن هشام وغيرهما، ولكل اسم إحالته. ومن الصحابة من لم يشهدها وشهدها أبوه، مثل جابر بن عبد الله والنعمان بن بشير.', acts: [['preset:prophet', 'اعرضهم على الخريطة']] };
     }
     if (plain && has(/عقبه|بيعه|بايعو|بايعوا/))
       return { title: 'بيعة العقبة', lead: 'في موسم الحج لقي ستة من الخزرج النبيَّ ﷺ عند العقبة فآمنوا. وفي العام التالي بايعه اثنا عشر رجلًا (العقبة الأولى)، ثم ثلاثة وسبعون رجلًا وامرأتان (العقبة الثانية) على النصرة.', note: `بحسب سيرة ابن إسحاق. ويسمّي الأطلس ${AR(AQ1_8.size)} من أهل العقبة الأولى، و${AR(AQ2_8.size)} من أهل الثانية.`, acts: [['story:1', 'شاهد محطة «البيعة»']] };
@@ -4187,7 +4188,7 @@ function landHas(mask, x, y, dpr) {
       return { title: 'وقعة الحرّة (63هـ)', lead: 'في ذي الحجة سنة 63هـ دخل جيش يزيد المدينة. قاد عبد الله بن حنظلة الأنصار، فقدّم أبناءه واحدًا بعد واحد حتى قُتلوا، ثم قُتل. وعدّ خليفة بن خياط من قتلى الأنصار مئة وثلاثة وسبعين رجلًا.', note: n ? `ويصنّف الأطلس خروج ${AKN(n)} من المدينة ضمن «حركة الحرّة».` : '', acts: [['story:4', 'شاهد محطة «الحرّة»']] };
     }
     if (plain && !P.t.length && has(/(كيف|وش|ايش|ما) .*(عرفتم|تعرفون|تثبتون|تتحققون|دليل|الادله|اثبات)|(ما|وش) (هو )?(ال)?دليل/)) {
-      const m = new Map(); D.fams.forEach(f => { const v = EVF(f), l = v.g || v.l; m.set(l, (m.get(l) || 0) + 1); });
+      const m = new Map(); D.fams.forEach(f => { const v = EVF(f), l = v.l; m.set(l, (m.get(l) || 0) + 1); });
       return { title: 'كيف نعرف نسب الأسرة؟', lead: 'لكل أسرة في الأطلس دليل نسب، ونقول بوضوح نوعه: وثيقة أسرية مؤرخة، أو مصدر مدوّن، أو الاثنان معًا، أو رواية الأسرة نفسها.', bars: [...m].sort((a, b) => b[1] - a[1]).map(([l, n]) => ({ l, n })), acts: [['fams', 'ابحث عن أسرة وشف دليلها']] };
     }
     if (plain && !P.t.length && has(/(اضيف|اضافه|ضيف|اسجل|تسجيل|انضم).*(اسر|عايل|عائل)|(اسرتي|عايلتي|عائلتي|اسرتنا) (مو|ليست|غير|مب|ما هي) موجود/))
@@ -4282,7 +4283,7 @@ function landHas(mask, x, y, dpr) {
       const tmTxt = r.tm === 'now' ? '، بحسب مواطنها اليوم' : r.tm === 'old' ? '، بحسب محطاتها التاريخية' : '';
       const per = P.a.length === 1 && P.a[0].pid ? PEO[P.a[0].pid] : null;
       if (per) {
-        const tags = [per.tribe, per.belly ? akBeni(per.belly) : '', CATL[per.cat] || ''].filter(Boolean);
+        const tags = [per.tribe, per.belly ? akBeni(per.belly) : '', CATL[per.cat] || '', bkOf(per)].filter(Boolean);
         h += `<div class="ak-per"><b>${esc(akBase(per.name))}</b><small>${esc(tags.join(' · '))}</small></div>`;
       }
       const notes = P.w.map(w => w.note).filter(Boolean);

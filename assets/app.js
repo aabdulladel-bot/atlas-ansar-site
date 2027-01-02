@@ -960,7 +960,7 @@ function landHas(mask, x, y, dpr) {
     const desc = p.desc || [], fams = famIdsOf(p), recs = p.recs || [];
     const L = Object.fromEntries(D.layers.map(l => [l.key, l.short]));
     beginLayer(p.name);
-    const stLine = (p.stn ? `<small>${esc(p.stn)}</small>` : '') + (p.cat_src ? ` <small>${esc(p.cat_src)}</small>` : '') + (AQ2_8.has(pid) ? ' <small>العقبة الثانية: تسمية ابن هشام، ص454–466</small>' : '');
+    const stLine = (p.stn ? `<p class="pbio">${esc(p.stn)}</p>` : '') + ((p.sq || []).length ? `<details class="ev"><summary>نص الشاهد</summary>${p.sq.map(x => `<blockquote>«${esc(x[1])}» <small>${esc(x[0])}</small></blockquote>`).join('')}</details>` : '') + (p.cat_src ? ` <small>${esc(p.cat_src)}</small>` : '') + (AQ2_8.has(pid) ? ' <small>العقبة الثانية: تسمية ابن هشام، ص454–466</small>' : '');
     const PI8 = pInfo8(pid) || { col: 'var(--line)', label: '' };
     $('#pdBody').innerHTML = `
       <div class="pt-line" style="background:${PI8.col}"></div>
